@@ -1,4 +1,8 @@
 export {
+  ClassLessonsContent,
+  type ClassLessonsContentProps,
+} from './components/ClassLessonsContent';
+export {
   LessonCompleteModal,
   type LessonCompleteModalProps,
 } from './components/LessonCompleteModal';
