@@ -1,0 +1,112 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+
+import { ScreenContainer } from '@/components/layout';
+import { AppHeader, Avatar, Button, ConfirmModal, TextField } from '@/components/ui';
+import { useAuthStore, useToastStore } from '@/store';
+
+/**
+ * F095 (Chỉnh sửa hồ sơ · Mặc định & Đã thay đổi) + F106 (Xác nhận chưa lưu hồ sơ)
+ */
+export default function EditProfileScreen() {
+  const user = useAuthStore((s) => s.user);
+  const updateCurrentUser = useAuthStore((s) => s.updateCurrentUser);
+  const showToast = useToastStore((s) => s.show);
+  const showPreset = useToastStore((s) => s.showPreset);
+
+  const initialName = user?.fullName ?? 'Nguyễn Minh Anh';
+  const initialSchool = user?.school ?? 'Trường ĐH CNTT & TT Việt - Hàn (VKU)';
+  const initialPhone = user?.phone ?? '0905 123 456';
+
+  const [fullName, setFullName] = useState(initialName);
+  const [school, setSchool] = useState(initialSchool);
+  const [phone, setPhone] = useState(initialPhone);
+  const [unsavedModalOpen, setUnsavedModalOpen] = useState(false);
+
+  const isDirty =
+    fullName.trim() !== initialName ||
+    school.trim() !== initialSchool ||
+    phone.trim() !== initialPhone;
+
+  const handleBack = () => {
+    if (isDirty) {
+      setUnsavedModalOpen(true);
+    } else if (router.canGoBack()) {
+      router.back();
+    }
+  };
+
+  const handleSave = async () => {
+    if (!fullName.trim()) {
+      showPreset('required');
+      return;
+    }
+    await updateCurrentUser({
+      fullName: fullName.trim(),
+      school: school.trim(),
+      phone: phone.trim(),
+    });
+    showToast('Đã lưu thay đổi hồ sơ', 'success');
+    if (router.canGoBack()) router.back();
+  };
+
+  return (
+    <ScreenContainer className="bg-background">
+      <AppHeader
+        title="Chỉnh sửa hồ sơ"
+        subtitle={isDirty ? 'Có thay đổi chưa lưu' : undefined}
+        onBack={handleBack}
+      />
+
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          className="flex-1 px-5 pt-5"
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
+          <View className="flex-1 justify-between gap-6">
+            <View className="gap-5">
+              <View className="items-center gap-2">
+                <Avatar name={fullName || 'NH'} size="xl" />
+                <Text className="text-[12px] text-ink-secondary">{user?.email}</Text>
+              </View>
+
+              <View className="gap-3.5">
+                <TextField label="Họ và tên" required value={fullName} onChangeText={setFullName} />
+                <TextField label="Trường học" value={school} onChangeText={setSchool} />
+                <TextField
+                  label="Số điện thoại"
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                />
+              </View>
+            </View>
+
+            <Button
+              label="Lưu thay đổi"
+              disabled={!isDirty}
+              onPress={() => void handleSave()}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* F106 — Xác nhận chưa lưu hồ sơ */}
+      <ConfirmModal
+        visible={unsavedModalOpen}
+        title="Bỏ thay đổi chưa lưu?"
+        description="Bạn có thay đổi trong hồ sơ chưa được lưu. Nếu rời khỏi màn hình này, các chỉnh sửa sẽ bị mất."
+        confirmLabel="Rời đi"
+        cancelLabel="Tiếp tục sửa"
+        confirmVariant="danger"
+        onConfirm={() => {
+          setUnsavedModalOpen(false);
+          if (router.canGoBack()) router.back();
+        }}
+        onCancel={() => setUnsavedModalOpen(false)}
+      />
+    </ScreenContainer>
+  );
+}

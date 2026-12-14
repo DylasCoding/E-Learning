@@ -25,6 +25,15 @@ export const ROUTES = {
     MESSAGES: '/(student)/(tabs)/messages',
     PROFILE: '/(student)/(tabs)/profile',
   },
+  // Module 2: Student Class routes
+  STUDENT_CLASS: {
+    JOIN: '/(student)/class/join',
+    JOIN_QR: '/(student)/class/join-qr',
+    DETAIL: '/(student)/class/[id]',
+    ANNOUNCEMENT: '/(student)/class/announcement/[id]',
+    SESSION: '/(student)/class/session/[id]',
+    MATERIALS: '/(student)/class/materials/[id]',
+  },
   // Lecturer 5 Bottom Tabs
   LECTURER_TABS: {
     HOME: '/(lecturer)/(tabs)',
@@ -32,5 +41,16 @@ export const ROUTES = {
     GRADING: '/(lecturer)/(tabs)/grading',
     MESSAGES: '/(lecturer)/(tabs)/messages',
     PROFILE: '/(lecturer)/(tabs)/profile',
+  },
+  // Module 11: Shared Profile & Settings routes
+  SHARED: {
+    NOTIFICATIONS: '/(shared)/notifications',
+    EDIT_PROFILE: '/(shared)/edit-profile',
+    SETTINGS: '/(shared)/settings',
+    NOTIFICATION_SETTINGS: '/(shared)/notification-settings',
+    SECURITY: '/(shared)/security',
+    CHANGE_PASSWORD: '/(shared)/change-password',
+    HELP: '/(shared)/help',
+    SUPPORT_FORM: '/(shared)/support-form',
   },
 } as const;
