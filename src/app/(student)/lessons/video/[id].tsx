@@ -1,11 +1,8 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   AlertCircle,
-  CheckCircle2,
-  FileText,
-  Maximize2,
-  MessageSquare,
-  NotebookPen,
+  MoreVertical,
   Pause,
   Play,
   RotateCcw,
@@ -14,7 +11,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { AppHeader, Badge, Button, Card } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { LessonCompleteModal } from '@/features/lessons';
@@ -23,13 +20,15 @@ import { useToastStore } from '@/store';
 import { cn } from '@/utils';
 
 type PlayerState = 'playing' | 'paused' | 'loading' | 'error';
+type LessonTab = 'desc' | 'notes' | 'qa' | 'docs';
 
 /**
- * F024 — Video player – dọc (Đang phát · Đang tải · Tạm dừng · Lỗi thử lại)
+ * F024 — Video player – dọc khớp từng chi tiết Figma node 759:17611
  */
 export default function VideoLessonScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [playerState, setPlayerState] = useState<PlayerState>('playing');
+  const [activeTab, setActiveTab] = useState<LessonTab>('desc');
   const [completeOpen, setCompleteOpen] = useState(false);
 
   const lessons = useMockDbStore((s) => s.lessons);
@@ -47,204 +46,225 @@ export default function VideoLessonScreen() {
 
   return (
     <ScreenContainer className="bg-background">
-      <AppHeader
-        title="Video bài giảng"
-        subtitle={lesson.chapterTitle}
-        rightSlot={
-          <Badge
-            label={lesson.status === 'completed' ? 'Đã học' : 'Đang học'}
-            tone={lesson.status === 'completed' ? 'success' : 'primary'}
-          />
-        }
-      />
-
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
-        {/* Video Viewport matching F024 4 states */}
-        <View className="relative aspect-video w-full items-center justify-center bg-[#0f172a]">
-          {playerState === 'loading' ? (
-            <View className="items-center gap-2.5">
-              <ActivityIndicator size="large" color={NetHocColors.white} />
-              <Text className="text-[13px] font-medium text-white/85">Đang tải video bài giảng…</Text>
-            </View>
-          ) : playerState === 'error' ? (
-            <View className="items-center gap-3 px-6">
-              <AlertCircle size={32} color={NetHocColors.toastError} />
-              <Text className="text-center text-[14px] font-semibold text-white">
-                Không thể phát video. Kiểm tra kết nối mạng.
-              </Text>
-              <Button
-                label="Thử tải lại"
-                size="sm"
-                fullWidth={false}
-                leftIcon={<RotateCcw size={15} color={NetHocColors.white} />}
-                onPress={() => setPlayerState('playing')}
-              />
-            </View>
-          ) : (
-            <>
-              <Pressable
-                onPress={() =>
-                  setPlayerState((prev) => (prev === 'playing' ? 'paused' : 'playing'))
-                }
-                className="h-16 w-16 items-center justify-center rounded-full bg-white/20 active:bg-white/30">
-                {playerState === 'playing' ? (
-                  <Pause size={30} color={NetHocColors.white} />
-                ) : (
-                  <Play size={30} color={NetHocColors.white} />
-                )}
-              </Pressable>
-
-              <Text className="mt-3 text-[12px] font-medium text-white/80">
-                {playerState === 'playing' ? 'Đang phát · 1.0x · HD' : 'Đang tạm dừng tại 01:40'}
-              </Text>
-
-              {/* Bottom scrubber + fullscreen button */}
-              <View className="absolute bottom-3 left-4 right-4 gap-2">
-                <View className="h-1 w-full overflow-hidden rounded-full bg-white/25">
-                  <View className="h-full w-1/3 rounded-full bg-primary" />
-                </View>
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-semibold text-white">01:40 / 09:00</Text>
-                  <Pressable
-                    onPress={() =>
-                      router.push({
-                        pathname: ROUTES.STUDENT_LESSONS.VIDEO_LANDSCAPE,
-                        params: { id: lesson.id },
-                      })
-                    }
-                    className="flex-row items-center gap-1 rounded-md bg-white/15 px-2 py-1">
-                    <Maximize2 size={14} color={NetHocColors.white} />
-                    <Text className="text-[11px] font-semibold text-white">Xoay ngang</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </>
-          )}
+      {/* Borderless top bar matching Figma F024 */}
+      <View className="h-12 flex-row items-center justify-between px-5">
+        <View className="flex-row items-center gap-2">
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={10}
+            className="h-9 w-9 items-start justify-center">
+            <Image
+              source={require('@/assets/figma/icon-back.svg')}
+              style={{ width: 22, height: 22 }}
+              contentFit="contain"
+            />
+          </Pressable>
+          <Text className="text-[16px] font-bold text-ink-primary">Thiết kế UI/UX căn bản</Text>
         </View>
 
-        <View className="gap-4 px-5 pt-4">
-          {/* Quick state switcher for demoing all 4 F024 states */}
-          <View className="flex-row flex-wrap gap-2">
-            {(
-              [
-                { key: 'playing', label: 'Đang phát' },
-                { key: 'paused', label: 'Tạm dừng' },
-                { key: 'loading', label: 'Đang tải' },
-                { key: 'error', label: 'Lỗi mạng' },
-              ] as const
-            ).map((s) => (
+        <Pressable
+          onPress={() =>
+            setPlayerState((prev) =>
+              prev === 'playing' ? 'loading' : prev === 'loading' ? 'error' : 'playing'
+            )
+          }
+          hitSlop={8}
+          className="h-9 w-9 items-center justify-center">
+          <MoreVertical size={20} color={NetHocColors.textMuted} />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
+        showsVerticalScrollIndicator={false}>
+        {/* Video Viewport with real Figma cover preview & scrubber */}
+        <View className="px-5">
+          <View className="relative h-[210px] w-full overflow-hidden rounded-[8px] bg-[#0f172a]">
+            {playerState === 'loading' ? (
+              <View className="flex-1 items-center justify-center gap-2">
+                <ActivityIndicator size="large" color={NetHocColors.white} />
+                <Text className="text-[13px] text-white/85">Đang tải video…</Text>
+              </View>
+            ) : playerState === 'error' ? (
+              <View className="flex-1 items-center justify-center gap-3 px-6">
+                <AlertCircle size={30} color={NetHocColors.toastError} />
+                <Text className="text-center text-[13px] font-semibold text-white">
+                  Lỗi phát video. Vui lòng thử lại.
+                </Text>
+                <Button
+                  label="Thử lại"
+                  size="sm"
+                  fullWidth={false}
+                  leftIcon={<RotateCcw size={14} color={NetHocColors.white} />}
+                  onPress={() => setPlayerState('playing')}
+                />
+              </View>
+            ) : (
+              <>
+                <Image
+                  source={require('@/assets/figma/class-cover-1.png')}
+                  style={{ width: '100%', height: '100%' }}
+                  contentFit="cover"
+                />
+                <View className="absolute inset-0 bg-black/25" />
+
+                <View className="absolute bottom-3 left-4 right-4 gap-2">
+                  <Text className="text-[13px] font-medium text-white">01:40 / 12:00</Text>
+                  <View className="relative h-4 justify-center">
+                    <View className="h-[3px] w-full rounded-full bg-white/50">
+                      <View className="h-full w-1/5 rounded-full bg-primary" />
+                    </View>
+                    <View className="absolute left-[18%] h-4 w-4 rounded-full border-[3px] border-white bg-primary" />
+                  </View>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+
+        {/* Playback Control Bar matching Figma F024 */}
+        <View className="flex-row items-center justify-between px-5">
+          <Badge
+            label={
+              playerState === 'playing'
+                ? 'Đang phát'
+                : playerState === 'paused'
+                  ? 'Tạm dừng'
+                  : playerState === 'loading'
+                    ? 'Đang tải'
+                    : 'Lỗi'
+            }
+            tone={playerState === 'error' ? 'danger' : 'primary'}
+          />
+
+          <Pressable
+            onPress={() =>
+              setPlayerState((prev) => (prev === 'playing' ? 'paused' : 'playing'))
+            }
+            className="flex-row items-center gap-1.5">
+            {playerState === 'playing' ? (
+              <Pause size={15} color={NetHocColors.primary} />
+            ) : (
+              <Play size={15} color={NetHocColors.primary} />
+            )}
+            <Text className="text-[13px] font-semibold text-primary">
+              {playerState === 'playing' ? 'Tạm dừng' : 'Tiếp tục'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: ROUTES.STUDENT_LESSONS.VIDEO_LANDSCAPE,
+                params: { id: lesson.id },
+              })
+            }>
+            <Text className="text-[13px] font-semibold text-primary">1× · HD · ↗</Text>
+          </Pressable>
+        </View>
+
+        {/* Title & Prev/Next outline buttons matching Figma F024 */}
+        <View className="gap-2 px-5">
+          <Text className="text-[12px] font-semibold tracking-[0.4px] text-primary">
+            CHƯƠNG 2 · TƯ DUY THIẾT KẾ
+          </Text>
+          <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
+            07. Tư duy thiết kế
+          </Text>
+          <Text className="text-[14px] text-ink-secondary">GV Lý Quỳnh Trân · Video 12 phút</Text>
+        </View>
+
+        <View className="flex-row gap-3 px-5">
+          <View className="flex-1">
+            <Button
+              label="← Bài trước"
+              variant="outline"
+              size="md"
+              onPress={() => router.replace(ROUTES.STUDENT_LESSONS.LIST)}
+            />
+          </View>
+          <View className="flex-1">
+            <Button
+              label="Bài sau →"
+              variant="outline"
+              size="md"
+              onPress={() =>
+                router.push({ pathname: ROUTES.STUDENT_LESSONS.READING, params: { id: 'les-3' } })
+              }
+            />
+          </View>
+        </View>
+
+        {/* 4 Underline Tabs matching Figma F024 */}
+        <View className="flex-row border-b border-border px-5">
+          {(
+            [
+              { key: 'desc', label: 'Mô tả' },
+              { key: 'notes', label: 'Ghi chú' },
+              { key: 'qa', label: 'Hỏi đáp' },
+              { key: 'docs', label: 'Tài liệu' },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.key;
+            return (
               <Pressable
-                key={s.key}
-                onPress={() => setPlayerState(s.key)}
+                key={tab.key}
+                onPress={() => {
+                  setActiveTab(tab.key);
+                  if (tab.key === 'notes') {
+                    router.push({
+                      pathname: ROUTES.STUDENT_LESSONS.NOTES,
+                      params: { id: lesson.id },
+                    });
+                  } else if (tab.key === 'docs') {
+                    router.push({ pathname: ROUTES.STUDENT_LESSONS.PDF, params: { id: 'les-4' } });
+                  } else if (tab.key === 'qa') {
+                    showToast('Hỏi đáp bài học (F090) sẽ mở ở Phase 8', 'info');
+                  }
+                }}
                 className={cn(
-                  'rounded-full px-3 py-1',
-                  playerState === s.key ? 'bg-primary' : 'border border-border bg-surface'
+                  'flex-1 items-center border-b-2 pb-3',
+                  active ? 'border-primary' : 'border-transparent'
                 )}>
                 <Text
                   className={cn(
-                    'text-[11px] font-semibold',
-                    playerState === s.key ? 'text-white' : 'text-ink-secondary'
+                    'text-[13px] font-semibold',
+                    active ? 'text-primary' : 'text-ink-secondary'
                   )}>
-                  {s.label}
+                  {tab.label}
                 </Text>
               </Pressable>
-            ))}
-          </View>
+            );
+          })}
+        </View>
 
-          <View className="gap-1">
-            <Text className="text-[19px] font-bold text-ink-primary">{lesson.title}</Text>
-            <Text className="text-[13px] leading-[20px] text-ink-secondary">
-              Tìm hiểu cách xây dựng hệ thống component có biến thể (variants) nhất quán giữa Figma
-              và React Native.
+        {/* Description Card matching Figma F024 */}
+        <View className="gap-4 px-5">
+          <View className="gap-3 rounded-[20px] bg-surface p-5">
+            <Text className="text-[17px] font-bold text-ink-primary">
+              Thiết kế từ góc nhìn người dùng
+            </Text>
+            <Text className="text-[14px] leading-[22px] text-ink-secondary">
+              Khám phá 5 bước của tư duy thiết kế qua ví dụ ứng dụng đặt đồ ăn. Sau bài học, bạn có
+              thể tìm đúng vấn đề trước khi đề xuất giải pháp.
+            </Text>
+            <Text className="text-[13px] leading-[22px] text-ink-secondary">
+              00:00 · Giới thiệu{'   '}01:40 · Thấu cảm{'\n'}
+              05:20 · Xác định vấn đề{'   '}08:30 · Ý tưởng
+            </Text>
+            <Text className="text-[12px] font-medium text-primary">
+              Ghi chú hiện có: {lessonNotes.length} mốc thời gian
             </Text>
           </View>
 
-          {/* Connected rows matching F024 prototype links */}
-          <Card padded={false} className="overflow-hidden">
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: ROUTES.STUDENT_LESSONS.NOTES, params: { id: lesson.id } })
-              }
-              className="flex-row items-center gap-3 p-4 active:bg-slate-50">
-              <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-primary-soft">
-                <NotebookPen size={18} color={NetHocColors.primary} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-[14px] font-semibold text-ink-primary">
-                  Ghi chú cá nhân ({lessonNotes.length})
-                </Text>
-                <Text className="text-[12px] text-ink-secondary">
-                  Lưu ghi chú gắn trực tiếp mốc thời gian 01:40
-                </Text>
-              </View>
-            </Pressable>
-
-            <View className="h-px bg-border" />
-
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: ROUTES.STUDENT_LESSONS.PDF, params: { id: 'les-4' } })
-              }
-              className="flex-row items-center gap-3 p-4 active:bg-slate-50">
-              <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-warning-soft">
-                <FileText size={18} color={NetHocColors.warning} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-[14px] font-semibold text-ink-primary">
-                  Tài liệu PDF / Slide bài giảng
-                </Text>
-                <Text className="text-[12px] text-ink-secondary">12 trang · Xem trực tiếp</Text>
-              </View>
-            </Pressable>
-
-            <View className="h-px bg-border" />
-
-            <Pressable
-              onPress={() => showToast('Hỏi đáp bài học (F090) sẽ mở ở Phase 8', 'info')}
-              className="flex-row items-center gap-3 p-4 active:bg-slate-50">
-              <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-success-soft">
-                <MessageSquare size={18} color={NetHocColors.success} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-[14px] font-semibold text-ink-primary">
-                  Hỏi đáp bài học (Q&A)
-                </Text>
-                <Text className="text-[12px] text-ink-secondary">
-                  Trao đổi trực tiếp với giảng viên & bạn cùng lớp
-                </Text>
-              </View>
-            </Pressable>
-          </Card>
-
-          <View className="flex-row gap-3 pt-1">
-            <View className="flex-1">
-              <Button
-                label="Bài tiếp (Đọc)"
-                variant="secondary"
-                size="md"
-                onPress={() =>
-                  router.push({
-                    pathname: ROUTES.STUDENT_LESSONS.READING,
-                    params: { id: 'les-3' },
-                  })
-                }
-              />
-            </View>
-            <View className="flex-1">
-              <Button
-                label="Hoàn thành bài"
-                size="md"
-                leftIcon={<CheckCircle2 size={17} color={NetHocColors.white} />}
-                onPress={handleMarkComplete}
-              />
-            </View>
-          </View>
+          <Button label="Hoàn thành bài học" onPress={handleMarkComplete} />
         </View>
       </ScrollView>
 
       <LessonCompleteModal
         visible={completeOpen}
-        lessonTitle={lesson.title}
+        lessonTitle="07. Tư duy thiết kế"
         onNextLesson={() => {
           setCompleteOpen(false);
           router.replace({ pathname: ROUTES.STUDENT_LESSONS.READING, params: { id: 'les-3' } });

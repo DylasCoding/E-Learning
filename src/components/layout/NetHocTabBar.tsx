@@ -13,41 +13,53 @@ const TAB_ICONS: Record<
     active: ImageProps['source'];
     inactive: ImageProps['source'];
     center?: boolean;
+    width?: number;
+    height?: number;
   }
 > = {
   index: {
     active: require('@/assets/figma/tab-home-active.svg'),
     inactive: require('@/assets/figma/tab-home-inactive.svg'),
+    width: 22,
+    height: 22,
   },
   classes: {
     active: require('@/assets/figma/tab-class-active.svg'),
     inactive: require('@/assets/figma/tab-class-inactive.svg'),
+    width: 22,
+    height: 22,
   },
   assignments: {
     active: require('@/assets/figma/tab-pencil-blue.svg'),
     inactive: require('@/assets/figma/tab-pencil-blue.svg'),
     center: true,
+    width: 22,
+    height: 22,
   },
   grading: {
     active: require('@/assets/figma/tab-pencil-blue.svg'),
     inactive: require('@/assets/figma/tab-pencil-blue.svg'),
     center: true,
+    width: 22,
+    height: 22,
   },
   messages: {
-    active: require('@/assets/figma/tab-message-inactive.svg'),
+    active: require('@/assets/figma/tab-message-active.svg'),
     inactive: require('@/assets/figma/tab-message-inactive.svg'),
+    width: 22,
+    height: 22,
   },
   profile: {
-    active: require('@/assets/figma/icon-user-blue.svg'),
+    active: require('@/assets/figma/tab-profile-active.svg'),
     inactive: require('@/assets/figma/tab-profile-inactive.svg'),
+    width: 17,
+    height: 22,
   },
 };
 
 /**
  * Custom 5-tab bar matching Figma `ELearning / Navigation bar`:
- * - White surface with subtle top border
- * - Raised circular center floating button with blue pencil icon (Bài tập / Chấm bài)
- * - Exact Figma SVG icons
+ * Every tab keeps the exact same Figma vector shape between active (#2563EB) and inactive (#475569).
  */
 export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabBarProps) {
   return (
@@ -63,6 +75,8 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
 
         const isFocused = state.index === index;
         const iconSpec = TAB_ICONS[route.name] ?? TAB_ICONS.index;
+        const iconW = iconSpec.width ?? 22;
+        const iconH = iconSpec.height ?? 22;
 
         const onPress = () => {
           if (!isFocused) {
@@ -92,7 +106,7 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
                 }}>
                 <Image
                   source={iconSpec.active}
-                  style={{ width: 22, height: 22 }}
+                  style={{ width: iconW, height: iconH }}
                   contentFit="contain"
                 />
               </View>
@@ -100,7 +114,7 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
               <View className="h-6 items-center justify-center">
                 <Image
                   source={isFocused ? iconSpec.active : iconSpec.inactive}
-                  style={{ width: 22, height: 22 }}
+                  style={{ width: iconW, height: iconH }}
                   contentFit="contain"
                 />
               </View>

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Bell, BookOpen, ChevronRight } from 'lucide-react-native';
+import { BookOpen, ChevronRight } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,13 +18,11 @@ export default function StudentHomeScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);
   const announcements = useMockDbStore((s) => s.announcements);
-  const notifications = useMockDbStore((s) => s.notifications);
   const showToast = useToastStore((s) => s.show);
 
   const joinedClasses = classes.filter(
     (c) => c.status === 'active' && c.enrollmentStatus === 'joined'
   );
-  const unreadNoti = notifications.filter((n) => !n.read).length;
   const latestAnnouncement = announcements[0];
 
   const firstName = (user?.fullName ?? 'Nguyễn Minh Anh').split(' ').slice(-2).join(' ');
@@ -48,19 +46,9 @@ export default function StudentHomeScreen() {
                 </Text>
               </View>
 
-              <View className="flex-row items-center gap-2">
-                <Pressable
-                  onPress={() => router.push(ROUTES.SHARED.NOTIFICATIONS)}
-                  className="relative h-9 w-9 items-center justify-center rounded-full bg-white/15 active:bg-white/25">
-                  <Bell size={18} color={NetHocColors.white} />
-                  {unreadNoti > 0 ? (
-                    <View className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-toast-warning" />
-                  ) : null}
-                </Pressable>
-                <Pressable onPress={() => router.push(ROUTES.STUDENT_TABS.PROFILE)}>
-                  <Avatar name={user?.fullName ?? 'Minh Anh'} size="md" />
-                </Pressable>
-              </View>
+              <Pressable onPress={() => router.push(ROUTES.STUDENT_TABS.PROFILE)}>
+                <Avatar name={user?.fullName ?? 'Minh Anh'} size="md" />
+              </Pressable>
             </View>
           </SafeAreaView>
         </View>
