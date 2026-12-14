@@ -1,6 +1,10 @@
 import { Tabs } from 'expo-router';
+import type { ComponentProps } from 'react';
 
 import { NetHocTabBar } from '@/components/layout';
+
+type TabBarRenderer = NonNullable<ComponentProps<typeof Tabs>['tabBar']>;
+const renderTabBar: TabBarRenderer = (props) => <NetHocTabBar {...props} />;
 
 /**
  * Student 5 Bottom Tabs matching Figma `UI (Fixed Test)`:
@@ -9,8 +13,14 @@ import { NetHocTabBar } from '@/components/layout';
 export default function StudentTabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <NetHocTabBar {...props} />}
-      screenOptions={{ headerShown: false }}>
+      tabBar={renderTabBar}
+      detachInactiveScreens={false}
+      screenOptions={{
+        headerShown: false,
+        lazy: false,
+        freezeOnBlur: true,
+        animation: 'none',
+      }}>
       <Tabs.Screen name="index" options={{ title: 'Trang chủ' }} />
       <Tabs.Screen name="classes" options={{ title: 'Lớp học' }} />
       <Tabs.Screen name="assignments" options={{ title: 'Bài tập' }} />

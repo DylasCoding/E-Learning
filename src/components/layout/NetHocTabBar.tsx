@@ -108,6 +108,8 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
                   source={iconSpec.active}
                   style={{ width: iconW, height: iconH }}
                   contentFit="contain"
+                  cachePolicy="memory-disk"
+                  transition={0}
                 />
               </View>
             ) : (
@@ -116,6 +118,8 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
                   source={isFocused ? iconSpec.active : iconSpec.inactive}
                   style={{ width: iconW, height: iconH }}
                   contentFit="contain"
+                  cachePolicy="memory-disk"
+                  transition={0}
                 />
               </View>
             )}
