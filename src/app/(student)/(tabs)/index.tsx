@@ -176,7 +176,12 @@ export default function StudentHomeScreen() {
                 </View>
 
                 <Pressable
-                  onPress={() => router.push(ROUTES.STUDENT_TABS.ASSIGNMENTS)}
+                  onPress={() =>
+                    router.push({
+                      pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_DETAIL,
+                      params: { id: 'asg-1' },
+                    })
+                  }
                   className="gap-3 rounded-[18px] bg-surface p-4 active:opacity-90">
                   <View className="flex-row items-center gap-3">
                     <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft">

@@ -298,7 +298,15 @@ export default function StudentClassDetailScreen() {
             classAssignments.map((asg) => (
               <Card
                 key={asg.id}
-                onPress={() => router.push(ROUTES.STUDENT_TABS.ASSIGNMENTS)}
+                onPress={() =>
+                  router.push({
+                    pathname:
+                      asg.type === 'quiz'
+                        ? ROUTES.STUDENT_ASSIGNMENTS.QUIZ_INTRO
+                        : ROUTES.STUDENT_ASSIGNMENTS.ESSAY_DETAIL,
+                    params: { id: asg.id },
+                  })
+                }
                 className="gap-1.5">
                 <Text className="text-[15px] font-bold text-ink-primary">{asg.title}</Text>
                 <Text className="text-[12px] text-ink-secondary">Hạn nộp: {asg.dueDateLabel}</Text>

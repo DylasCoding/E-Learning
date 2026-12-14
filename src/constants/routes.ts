@@ -44,6 +44,17 @@ export const ROUTES = {
     NOTES: '/(student)/lessons/notes/[id]',
     OFFLINE: '/(student)/lessons/offline',
   },
+  // Module 4: Student Exercises & Test routes
+  STUDENT_ASSIGNMENTS: {
+    ESSAY_DETAIL: '/(student)/assignments/essay/[id]',
+    ESSAY_COMPOSE: '/(student)/assignments/compose/[id]',
+    ESSAY_CAMERA: '/(student)/assignments/camera',
+    ESSAY_SUCCESS: '/(student)/assignments/success',
+    QUIZ_INTRO: '/(student)/assignments/quiz/[id]',
+    QUIZ_TAKE: '/(student)/assignments/quiz/take/[id]',
+    QUIZ_RESULT: '/(student)/assignments/quiz/result/[id]',
+    QUIZ_REVIEW: '/(student)/assignments/quiz/review/[id]',
+  },
   // Lecturer 5 Bottom Tabs
   LECTURER_TABS: {
     HOME: '/(lecturer)/(tabs)',

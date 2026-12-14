@@ -501,6 +501,7 @@ interface MockDbStore extends MockDbSnapshot {
   addComment: (announcementId: string, authorName: string, content: string) => void;
   completeLesson: (lessonId: string) => void;
   toggleLessonDownload: (lessonId: string) => void;
+  submitAssignment: (assignmentId: string, submissionText?: string, score?: number) => void;
   addOrUpdateNote: (lessonId: string, timestampLabel: string, content: string, noteId?: string) => void;
   deleteNote: (noteId: string) => void;
   submitLeaveRequest: (req: Omit<MockLeaveRequest, 'id' | 'status' | 'createdAt'>) => MockLeaveRequest;
@@ -607,6 +608,20 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
     set((state) => ({
       lessons: state.lessons.map((l) =>
         l.id === lessonId ? { ...l, downloaded: !l.downloaded, sizeMb: l.sizeMb ?? 45 } : l
+      ),
+    })),
+
+  submitAssignment: (assignmentId, _submissionText, score) =>
+    set((state) => ({
+      assignments: state.assignments.map((a) =>
+        a.id === assignmentId
+          ? {
+              ...a,
+              status: score !== undefined ? 'graded' : 'submitted',
+              score: score ?? a.score,
+              submittedCount: a.submittedCount + 1,
+            }
+          : a
       ),
     })),
 
