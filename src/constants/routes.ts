@@ -72,6 +72,28 @@ export const ROUTES = {
     MESSAGES: '/(lecturer)/(tabs)/messages',
     PROFILE: '/(lecturer)/(tabs)/profile',
   },
+  // Module 6: Lecturer Class Management routes
+  LECTURER_CLASS: {
+    CREATE: '/(lecturer)/class/create',
+    CREATE_SUCCESS: '/(lecturer)/class/create-success',
+    DETAIL: '/(lecturer)/class/[id]',
+    SETTINGS: '/(lecturer)/class/settings/[id]',
+    STUDENTS: '/(lecturer)/class/students/[id]',
+    ADD_STUDENTS: '/(lecturer)/class/add-students/[id]',
+    STUDENT_PROFILE: '/(lecturer)/class/student-profile/[id]',
+    ATTENDANCE: '/(lecturer)/class/attendance/[id]',
+    ATTENDANCE_HISTORY: '/(lecturer)/class/attendance-history/[id]',
+    LEAVE_APPROVALS: '/(lecturer)/class/leave-approvals',
+    POST_ANNOUNCEMENT: '/(lecturer)/class/post-announcement/[id]',
+  },
+  // Module 7: Lecturer Lessons & Document routes
+  LECTURER_LESSONS: {
+    MANAGE: '/(lecturer)/lessons/manage',
+    CREATE: '/(lecturer)/lessons/create',
+    PUBLISH: '/(lecturer)/lessons/publish',
+    PREVIEW: '/(lecturer)/lessons/preview',
+    LIBRARY: '/(lecturer)/lessons/library',
+  },
   // Module 11: Shared Profile & Settings routes
   SHARED: {
     NOTIFICATIONS: '/(shared)/notifications',

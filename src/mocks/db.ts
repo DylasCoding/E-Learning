@@ -498,6 +498,10 @@ interface MockDbStore extends MockDbSnapshot {
     cls?: MockClass;
   };
   leaveClass: (classId: string) => void;
+  createClass: (input: { name: string; subject: string; semester: string; room: string }) => MockClass;
+  archiveClass: (classId: string) => void;
+  createAnnouncement: (classId: string, authorName: string, title: string, content: string, scheduled?: string) => void;
+  createLesson: (input: { classId: string; chapterTitle: string; title: string; type: MockLesson['type']; scheduledLabel?: string }) => void;
   addComment: (announcementId: string, authorName: string, content: string) => void;
   completeLesson: (lessonId: string) => void;
   toggleLessonDownload: (lessonId: string) => void;
@@ -552,6 +556,72 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
           ? { ...c, enrollmentStatus: 'not_joined', studentCount: Math.max(0, c.studentCount - 1) }
           : c
       ),
+    })),
+
+  createClass: ({ name, subject, semester, room }) => {
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const created: MockClass = {
+      id: `cls-${Date.now()}`,
+      code,
+      name,
+      subject,
+      semester,
+      lecturerId: 'lec-1',
+      lecturerName: 'Cô Lý Quỳnh Trân',
+      studentCount: 0,
+      lessonCount: 0,
+      completedLessons: 0,
+      scheduleText: 'Chưa xếp lịch',
+      room: room || 'Phòng A201',
+      status: 'active',
+      enrollmentStatus: 'joined',
+      coverColor: '#2563eb',
+    };
+    set((state) => ({ classes: [created, ...state.classes] }));
+    return created;
+  },
+
+  archiveClass: (classId) =>
+    set((state) => ({
+      classes: state.classes.map((c) =>
+        c.id === classId ? { ...c, status: 'archived' } : c
+      ),
+    })),
+
+  createAnnouncement: (classId, authorName, title, content, scheduled) =>
+    set((state) => ({
+      announcements: [
+        {
+          id: `ann-${Date.now()}`,
+          classId,
+          authorName,
+          authorRole: 'lecturer',
+          title,
+          content,
+          createdAt: scheduled ? `Hẹn giờ · ${scheduled}` : 'Vừa xong',
+          pinned: false,
+          comments: [],
+        },
+        ...state.announcements,
+      ],
+    })),
+
+  createLesson: ({ classId, chapterTitle, title, type, scheduledLabel }) =>
+    set((state) => ({
+      lessons: [
+        ...state.lessons,
+        {
+          id: `les-${Date.now()}`,
+          classId,
+          chapterTitle,
+          order: state.lessons.length + 1,
+          title,
+          type,
+          durationSeconds: 900,
+          status: scheduledLabel ? 'locked' : 'unlocked',
+          unlockAtLabel: scheduledLabel,
+        },
+      ],
     })),
 
   addComment: (announcementId, authorName, content) =>
