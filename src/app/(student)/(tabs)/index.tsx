@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { BookOpen, ChevronRight } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Badge, Card, EmptyState, SkeletonCard } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
@@ -14,6 +15,7 @@ import { useAuthStore, useDevScenarioStore } from '@/store';
  * F013 — Trang chủ sinh viên khớp từng chi tiết Figma node 759:18382
  */
 export default function StudentHomeScreen() {
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);
@@ -31,25 +33,26 @@ export default function StudentHomeScreen() {
 
   return (
     <View className="flex-1 bg-background">
+      <StatusBar style="light" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
         {/* Blue Hero Header matching Figma F013 */}
-        <View className="bg-primary pb-14">
-          <SafeAreaView edges={['top']} className="px-5 pt-2">
-            <View className="flex-row items-center justify-between py-3">
-              <View className="flex-1 pr-3">
-                <Text className="text-[24px] font-bold text-white" numberOfLines={1}>
-                  Xin chào, {firstName}!
-                </Text>
-                <Text className="mt-0.5 text-[14px] text-white/90">
-                  Mỗi ngày, tiến xa hơn cùng Nét Học.
-                </Text>
-              </View>
-
-              <Pressable onPress={() => router.push(ROUTES.STUDENT_TABS.PROFILE)}>
-                <Avatar name={user?.fullName ?? 'Minh Anh'} size="md" />
-              </Pressable>
+        <View
+          className="bg-primary pb-16"
+          style={{ paddingTop: Math.max(insets.top, 14) }}>
+          <View className="flex-row items-center justify-between px-5 py-3">
+            <View className="flex-1 pr-3">
+              <Text className="text-[24px] font-bold text-white" numberOfLines={1}>
+                Xin chào, {firstName}!
+              </Text>
+              <Text className="mt-0.5 text-[14px] text-white/90">
+                Mỗi ngày, tiến xa hơn cùng Nét Học.
+              </Text>
             </View>
-          </SafeAreaView>
+
+            <Pressable onPress={() => router.push(ROUTES.STUDENT_TABS.PROFILE)}>
+              <Avatar name={user?.fullName ?? 'Minh Anh'} size="md" />
+            </Pressable>
+          </View>
         </View>
 
         {/* Overlapping White Learning Summary Card */}

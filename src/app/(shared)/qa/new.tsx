@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft, MoreVertical } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMockDbStore } from '@/mocks/db';
 import { useAuthStore, useToastStore } from '@/store';
@@ -11,6 +12,7 @@ import { useAuthStore, useToastStore } from '@/store';
  * F090-N — Đặt câu hỏi mới khớp Figma 759:22855
  */
 export default function AskQuestionScreen() {
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const addQaQuestion = useMockDbStore((s) => s.addQaQuestion);
   const showToast = useToastStore((s) => s.show);
@@ -48,9 +50,12 @@ export default function AskQuestionScreen() {
 
   return (
     <View className="flex-1 bg-[#f8fafc]">
+      <StatusBar style="light" />
       {/* Blue Header matching Figma F090-N */}
-      <View className="bg-[#2563eb] pb-3">
-        <SafeAreaView edges={['top']} className="flex-row items-center gap-3 px-4 pt-2">
+      <View
+        className="bg-[#2563eb] pb-3"
+        style={{ paddingTop: Math.max(insets.top, 10) }}>
+        <View className="flex-row items-center gap-3 px-4 pt-1">
           <Pressable
             onPress={() => router.back()}
             className="h-[40px] w-[40px] items-center justify-center">
@@ -63,7 +68,7 @@ export default function AskQuestionScreen() {
           <View className="h-[40px] w-[40px] items-center justify-center">
             <MoreVertical size={20} color="#ffffff" />
           </View>
-        </SafeAreaView>
+        </View>
       </View>
 
       <ScrollView

@@ -5,21 +5,35 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter';
+import { Image as ExpoImage } from 'expo-image';
+import { cssInterop } from 'nativewind';
 import { useEffect, type PropsWithChildren } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Platform, useWindowDimensions, View } from 'react-native';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 
 import { ToastHost } from '@/components/ui/ToastHost';
 import { useAuthStore } from '@/store/useAuthStore';
 
+// Enable NativeWind `className` interop on third-party native primitives globally
+cssInterop(SafeAreaView, { className: 'style' });
+cssInterop(ExpoImage, { className: 'style' });
+
 /**
  * Root composition wrapper for app-level providers:
+ * - NativeWind cssInterop for SafeAreaView & expo-image
  * - Inter Google Fonts loader (matching Figma Nét Học typography)
  * - Auth session hydration
- * - SafeAreaProvider
+ * - SafeAreaProvider with initialWindowMetrics (prevents 0px top jump on mobile)
+ * - Responsive mobile canvas on wide desktop Web viewports
  * - Global ToastHost (all 13 Figma toast overlays)
  */
 export function AppProviders({ children }: PropsWithChildren) {
   const hydrate = useAuthStore((s) => s.hydrate);
+  const { width } = useWindowDimensions();
 
   useFonts({
     Inter_400Regular,
@@ -32,10 +46,31 @@ export function AppProviders({ children }: PropsWithChildren) {
     void hydrate();
   }, [hydrate]);
 
+  const isWideWeb = Platform.OS === 'web' && width > 480;
+
   return (
-    <SafeAreaProvider>
-      {children}
-      <ToastHost />
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      {isWideWeb ? (
+        <View className="flex-1 items-center bg-[#e2e8f0]">
+          <View
+            className="w-full flex-1 overflow-hidden bg-background"
+            style={{
+              maxWidth: 430,
+              shadowColor: '#0f172a',
+              shadowOpacity: 0.12,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 8 },
+            }}>
+            {children}
+            <ToastHost />
+          </View>
+        </View>
+      ) : (
+        <View className="flex-1 bg-background">
+          {children}
+          <ToastHost />
+        </View>
+      )}
     </SafeAreaProvider>
   );
 }

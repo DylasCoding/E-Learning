@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
@@ -14,6 +15,7 @@ import { cn } from '@/utils';
  * F087 — Tin nhắn — Danh sách (HS) khớp Figma node 759:22181
  */
 export default function StudentMessagesTab() {
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [query, setQuery] = useState('');
   const conversations = useMockDbStore((s) => s.conversations);
@@ -33,13 +35,16 @@ export default function StudentMessagesTab() {
 
   return (
     <View className="flex-1 bg-background">
+      <StatusBar style="light" />
       {/* Blue Header matching Figma F087 (HS) */}
-      <View className="bg-primary pb-5">
-        <SafeAreaView edges={['top']} className="gap-1.5 px-5 pt-3">
+      <View
+        className="bg-primary pb-5"
+        style={{ paddingTop: Math.max(insets.top, 14) }}>
+        <View className="gap-1.5 px-5 pt-2">
           <Text className="text-[11px] font-bold tracking-[0.8px] text-white/90">NÉT HỌC</Text>
           <Text className="text-[28px] font-bold text-white">Tin nhắn</Text>
           <Text className="text-[14px] text-white/90">Giữ kết nối, cùng nhau tiến bộ.</Text>
-        </SafeAreaView>
+        </View>
       </View>
 
       <ScrollView

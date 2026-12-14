@@ -63,7 +63,8 @@ export default function SplashScreenView() {
 
   return (
     <Pressable onPress={navigateNext} className="flex-1 bg-primary">
-      <SafeAreaView className="flex-1 items-center justify-between px-5 pb-6 pt-8">
+      <SafeAreaView className="flex-1">
+        <View className="flex-1 items-center justify-between px-5 pb-6 pt-8">
         <View className="w-full items-center pt-[112px]">
           <View className="flex-row items-center gap-[10px]">
             <View className="h-16 w-16 items-center justify-center rounded-[12px] bg-surface">
@@ -96,6 +97,7 @@ export default function SplashScreenView() {
         <Text className="text-center text-[12px] text-white">
           Nét Học - Kết nối lớp học, nuôi dưỡng tương lai
         </Text>
+        </View>
       </SafeAreaView>
     </Pressable>
   );

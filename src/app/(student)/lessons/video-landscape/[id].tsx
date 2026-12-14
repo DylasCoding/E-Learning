@@ -23,7 +23,8 @@ export default function VideoLandscapeScreen() {
     <Pressable
       onPress={() => setControlsVisible((v) => !v)}
       className="flex-1 bg-[#020617]">
-      <SafeAreaView className="flex-1 justify-between px-6 py-4">
+      <SafeAreaView className="flex-1">
+        <View className="flex-1 justify-between px-6 py-4">
         {controlsVisible ? (
           <View className="flex-row items-center justify-between">
             <View>
@@ -82,6 +83,7 @@ export default function VideoLandscapeScreen() {
         ) : (
           <View />
         )}
+        </View>
       </SafeAreaView>
     </Pressable>
   );
