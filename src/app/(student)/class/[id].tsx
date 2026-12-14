@@ -202,45 +202,69 @@ export default function StudentClassDetailScreen() {
               <EmptyState
                 icon={<BookOpen size={26} color={NetHocColors.primary} />}
                 title="Chưa có bài học"
-                description="Danh sách chương và bài học (Module 3) sẽ được hoàn thiện ở Phase 3."
+                description="Danh sách bài học của lớp sẽ sớm được giảng viên cập nhật."
               />
             </Card>
           ) : (
-            classLessons.map((les) => (
-              <Card
-                key={les.id}
-                onPress={() => {
-                  if (les.status === 'locked') {
-                    showPreset('lock', `${les.title} sẽ mở lúc ${les.unlockAtLabel}`);
-                  } else {
-                    showToast('Trình phát bài học (F024–F027) sẽ mở ở Phase 3', 'info');
-                  }
-                }}
-                className="flex-row items-center justify-between gap-3">
-                <View className="flex-1 gap-1">
-                  <Text className="text-[11px] font-semibold text-ink-secondary">
-                    {les.chapterTitle}
-                  </Text>
-                  <Text className="text-[14px] font-bold text-ink-primary">{les.title}</Text>
+            <>
+              <View className="flex-row gap-2.5">
+                <View className="flex-1">
+                  <Button
+                    label="Mở danh sách chương"
+                    variant="soft"
+                    size="sm"
+                    onPress={() => router.push(ROUTES.STUDENT_LESSONS.LIST)}
+                  />
                 </View>
-                <Badge
-                  label={
-                    les.status === 'completed'
-                      ? 'Đã học'
-                      : les.status === 'locked'
-                        ? 'Hẹn giờ'
-                        : 'Đang mở'
-                  }
-                  tone={
-                    les.status === 'completed'
-                      ? 'success'
-                      : les.status === 'locked'
-                        ? 'neutral'
-                        : 'primary'
-                  }
-                />
-              </Card>
-            ))
+                <View className="flex-1">
+                  <Button
+                    label="Bài đã tải (Offline)"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push(ROUTES.STUDENT_LESSONS.OFFLINE)}
+                  />
+                </View>
+              </View>
+              {classLessons.map((les) => (
+                <Card
+                  key={les.id}
+                  onPress={() => {
+                    if (les.status === 'locked') {
+                      showPreset('lock', `${les.title} sẽ mở lúc ${les.unlockAtLabel}`);
+                    } else if (les.type === 'video') {
+                      router.push({ pathname: ROUTES.STUDENT_LESSONS.VIDEO, params: { id: les.id } });
+                    } else if (les.type === 'reading') {
+                      router.push({ pathname: ROUTES.STUDENT_LESSONS.READING, params: { id: les.id } });
+                    } else {
+                      router.push({ pathname: ROUTES.STUDENT_LESSONS.PDF, params: { id: les.id } });
+                    }
+                  }}
+                  className="flex-row items-center justify-between gap-3">
+                  <View className="flex-1 gap-1">
+                    <Text className="text-[11px] font-semibold text-ink-secondary">
+                      {les.chapterTitle}
+                    </Text>
+                    <Text className="text-[14px] font-bold text-ink-primary">{les.title}</Text>
+                  </View>
+                  <Badge
+                    label={
+                      les.status === 'completed'
+                        ? 'Đã học'
+                        : les.status === 'locked'
+                          ? 'Hẹn giờ'
+                          : 'Đang mở'
+                    }
+                    tone={
+                      les.status === 'completed'
+                        ? 'success'
+                        : les.status === 'locked'
+                          ? 'neutral'
+                          : 'primary'
+                    }
+                  />
+                </Card>
+              ))}
+            </>
           )
         ) : null}
 

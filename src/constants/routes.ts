@@ -34,6 +34,16 @@ export const ROUTES = {
     SESSION: '/(student)/class/session/[id]',
     MATERIALS: '/(student)/class/materials/[id]',
   },
+  // Module 3: Student Lessons routes
+  STUDENT_LESSONS: {
+    LIST: '/(student)/lessons',
+    VIDEO: '/(student)/lessons/video/[id]',
+    VIDEO_LANDSCAPE: '/(student)/lessons/video-landscape/[id]',
+    READING: '/(student)/lessons/reading/[id]',
+    PDF: '/(student)/lessons/pdf/[id]',
+    NOTES: '/(student)/lessons/notes/[id]',
+    OFFLINE: '/(student)/lessons/offline',
+  },
   // Lecturer 5 Bottom Tabs
   LECTURER_TABS: {
     HOME: '/(lecturer)/(tabs)',

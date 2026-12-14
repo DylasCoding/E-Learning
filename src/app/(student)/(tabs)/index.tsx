@@ -204,12 +204,17 @@ export default function StudentHomeScreen() {
 
               {/* Section 3: Tiếp tục học */}
               <View className="gap-2.5">
-                <Text className="text-[17px] font-bold text-ink-primary">Tiếp tục học</Text>
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[17px] font-bold text-ink-primary">Tiếp tục học</Text>
+                  <Pressable onPress={() => router.push(ROUTES.STUDENT_LESSONS.LIST)}>
+                    <Text className="text-[12px] font-semibold text-primary">Tất cả bài học →</Text>
+                  </Pressable>
+                </View>
                 <Card
                   onPress={() =>
                     router.push({
-                      pathname: ROUTES.STUDENT_CLASS.DETAIL,
-                      params: { id: joinedClasses[0]?.id ?? 'cls-ux01' },
+                      pathname: ROUTES.STUDENT_LESSONS.VIDEO,
+                      params: { id: 'les-2' },
                     })
                   }
                   className="flex-row items-center gap-3.5">

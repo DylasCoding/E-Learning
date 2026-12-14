@@ -499,7 +499,10 @@ interface MockDbStore extends MockDbSnapshot {
   };
   leaveClass: (classId: string) => void;
   addComment: (announcementId: string, authorName: string, content: string) => void;
+  completeLesson: (lessonId: string) => void;
+  toggleLessonDownload: (lessonId: string) => void;
   addOrUpdateNote: (lessonId: string, timestampLabel: string, content: string, noteId?: string) => void;
+  deleteNote: (noteId: string) => void;
   submitLeaveRequest: (req: Omit<MockLeaveRequest, 'id' | 'status' | 'createdAt'>) => MockLeaveRequest;
   updateLeaveStatus: (leaveId: string, status: MockLeaveRequest['status']) => void;
   sendMessage: (conversationId: string, senderId: string, senderName: string, content: string) => void;
@@ -592,6 +595,25 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
         ],
       };
     }),
+
+  completeLesson: (lessonId) =>
+    set((state) => ({
+      lessons: state.lessons.map((l) =>
+        l.id === lessonId ? { ...l, status: 'completed' } : l
+      ),
+    })),
+
+  toggleLessonDownload: (lessonId) =>
+    set((state) => ({
+      lessons: state.lessons.map((l) =>
+        l.id === lessonId ? { ...l, downloaded: !l.downloaded, sizeMb: l.sizeMb ?? 45 } : l
+      ),
+    })),
+
+  deleteNote: (noteId) =>
+    set((state) => ({
+      notes: state.notes.filter((n) => n.id !== noteId),
+    })),
 
   submitLeaveRequest: (req) => {
     const created: MockLeaveRequest = {
