@@ -1,354 +1,275 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
-  AlertTriangle,
   CheckCircle2,
-  CloudUpload,
-  Eye,
-  FolderOpen,
+  ChevronRight,
+  Paperclip,
+  Pencil,
   RefreshCw,
+  Video,
 } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Badge, Button, TextField } from '@/components/ui';
-import { ROUTES } from '@/constants/routes';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetHocColors } from '@/constants/theme';
-import { type MockLesson } from '@/mocks';
+import { ROUTES } from '@/constants/routes';
 import { useToastStore } from '@/store';
-import { cn } from '@/utils';
 
-type UploadState = 'idle' | 'uploading' | 'error' | 'done';
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-/**
- * F064 (Tạo bài giảng có tự động lưu nháp) & F065 (Upload media: đang tải / lỗi / hoàn tất)
- */
-export default function CreateLessonScreen() {
+type LessonFormat = 'video' | 'reading' | 'pdf';
+
+export default function LecturerCreateLessonScreen() {
+  const { classId, title: initialTitle, attachedDoc } = useLocalSearchParams<{
+    classId?: string;
+    title?: string;
+    attachedDoc?: string;
+  }>();
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const [title, setTitle] = useState('Bài 05: Nguyên lý phân cấp thị giác trong Mobile UI');
-  const [chapter, setChapter] = useState('Chương 2 · Quy trình UX Research');
-  const [lessonType, setLessonType] = useState<MockLesson['type']>('video');
+  const [title, setTitle] = useState(initialTitle || 'Định nghĩa đạo hàm');
+  const [format, setFormat] = useState<LessonFormat>('video');
   const [description, setDescription] = useState(
-    'Tìm hiểu cách dùng kích thước chữ, độ tương phản và khoảng trắng để dẫn dắt mắt người dùng trên màn hình nhỏ.'
+    'Sinh viên nắm được định nghĩa đạo hàm tại một điểm, hiểu ý nghĩa hình học và vật lý của đạo hàm.'
   );
-  const [draftState, setDraftState] = useState<'saved' | 'saving'>('saved');
-
-  // F065 Upload state machine
-  const [uploadState, setUploadState] = useState<UploadState>('done');
-  const [uploadProgress, setUploadProgress] = useState(64);
-  const [uploadedFileName, setUploadedFileName] = useState(
-    'Bai05_Phan_cap_thi_giac_1080p.mp4'
-  );
-
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const scheduleDraftSave = () => {
-    setDraftState('saving');
-    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
-    draftTimerRef.current = setTimeout(() => {
-      setDraftState('saved');
-    }, 650);
-  };
+  const [savingState, setSavingState] = useState<'saved' | 'saving'>('saved');
+  const [lastSavedTime, setLastSavedTime] = useState('09:40');
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
 
-  const startMockUpload = () => {
-    setUploadState('uploading');
-    setUploadProgress(64);
-    setUploadedFileName(
-      lessonType === 'video'
-        ? 'Bai05_Phan_cap_thi_giac_1080p.mp4'
-        : 'Slide_Bai05_Visual_Hierarchy.pdf'
-    );
+  const triggerAutoSave = () => {
+    setSavingState('saving');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      setLastSavedTime(`${hh}:${mm}`);
+      setSavingState('saved');
+    }, 650);
   };
 
-  const handleContinuePublish = () => {
+  const handleSaveDraft = () => {
     if (!title.trim()) {
-      showPreset('required', 'Vui lòng nhập tên bài giảng');
+      showPreset('required');
       return;
     }
-    if (uploadState === 'uploading') {
-      showToast('Vui lòng đợi tệp tải lên hoàn tất', 'warning');
-      return;
-    }
-    if (uploadState === 'error') {
-      showToast('Tệp tải lên đang gặp lỗi, hãy thử tải lại trước khi đăng', 'warning');
+    showToast('Đã lưu bản nháp bài giảng.', 'success');
+    router.back();
+  };
+
+  const handleContinue = () => {
+    if (!title.trim()) {
+      showPreset('required');
       return;
     }
     router.push({
-      pathname: ROUTES.LECTURER_LESSONS.PUBLISH,
+      pathname: ROUTES.LECTURER_LESSONS.UPLOAD,
       params: {
+        classId: classId || 'cls-ux01',
         title: title.trim(),
-        chapter: chapter.trim() || 'Chương 1 · Nền tảng Design System',
-        type: lessonType,
+        type: format,
       },
     });
   };
 
   return (
-    <ScreenContainer className="bg-background">
-      {/* Header with auto-save draft indicator (F064) */}
-      <View className="h-12 flex-row items-center justify-between px-5">
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            className="h-9 w-9 items-start justify-center">
-            <Image
-              source={require('@/assets/figma/icon-back.svg')}
-              style={{ width: 22, height: 22 }}
-              contentFit="contain"
-            />
-          </Pressable>
-          <Text className="text-[16px] font-bold text-ink-primary">Tạo bài giảng</Text>
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+      {/* Header */}
+      <View className="bg-[#f8fafc] h-[56px] px-5 flex-row items-center gap-3">
+        <Pressable
+          onPress={() => router.back()}
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
+        </Pressable>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Tạo bài giảng</Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </View>
-
-        <Badge
-          label={draftState === 'saving' ? 'Đang lưu nháp…' : 'Nháp · Đã lưu'}
-          tone={draftState === 'saving' ? 'warning' : 'success'}
-        />
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 16 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {/* Basic Metadata Card */}
-        <View className="gap-4 rounded-[20px] bg-surface p-4">
-          <TextField
-            label="Tên bài giảng"
-            required
-            value={title}
-            onChangeText={(text) => {
-              setTitle(text);
-              scheduleDraftSave();
-            }}
-            placeholder="VD: Bài 05: Phân cấp thị giác trong Mobile UI"
-          />
-
-          <TextField
-            label="Thuộc chương"
-            value={chapter}
-            onChangeText={(text) => {
-              setChapter(text);
-              scheduleDraftSave();
-            }}
-            placeholder="VD: Chương 2 · Quy trình UX Research"
-          />
-
-          {/* Content Type Selector */}
-          <View className="gap-2">
-            <Text className="text-[13px] font-semibold text-ink-primary">Loại nội dung</Text>
-            <View className="flex-row gap-2">
-              {(
-                [
-                  { key: 'video', label: 'Video' },
-                  { key: 'reading', label: 'Bài đọc' },
-                  { key: 'pdf', label: 'Slide / PDF' },
-                ] as const
-              ).map((item) => {
-                const active = lessonType === item.key;
-                return (
-                  <Pressable
-                    key={item.key}
-                    onPress={() => {
-                      setLessonType(item.key);
-                      scheduleDraftSave();
-                    }}
-                    className={cn(
-                      'flex-1 items-center rounded-[12px] border py-2.5',
-                      active
-                        ? 'border-primary bg-primary-soft'
-                        : 'border-border bg-background'
-                    )}>
-                    <Text
-                      className={cn(
-                        'text-[13px] font-semibold',
-                        active ? 'text-primary' : 'text-ink-secondary'
-                      )}>
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 110, gap: 16 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Row: Nháp badge + Xem trước link */}
+        <View className="flex-row items-center justify-between">
+          <View className="bg-[#f1f5f9] px-2.5 py-1 rounded-full">
+            <Text className="text-[12px] font-semibold text-[#475569]">
+              {savingState === 'saving' ? 'Đang lưu…' : 'Nháp'}
+            </Text>
           </View>
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
+                params: {
+                  title: title.trim() || 'Định nghĩa đạo hàm',
+                  courseName: 'Giải tích 1 – Nhóm 02',
+                },
+              })
+            }
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Xem trước</Text>
+          </Pressable>
+        </View>
 
-          <View className="gap-1.5">
-            <Text className="text-[13px] font-semibold text-ink-primary">Mô tả nội dung</Text>
+        <Text className="text-[12px] text-[#475569]">
+          Giải tích 1 – Nhóm 02 · Chương 2 · ThS. Lý Quỳnh Trân
+        </Text>
+
+        {/* Tiêu đề bài giảng * */}
+        <View className="gap-1.5">
+          <Text className="text-[13px] font-semibold text-[#0f172a]">Tiêu đề bài giảng *</Text>
+          <View className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-3 justify-center">
             <TextInput
-              value={description}
-              onChangeText={(text) => {
-                setDescription(text);
-                scheduleDraftSave();
+              value={title}
+              onChangeText={(t) => {
+                setTitle(t);
+                triggerAutoSave();
               }}
-              multiline
-              textAlignVertical="top"
-              placeholder="Tóm tắt mục tiêu và nội dung chính của bài giảng…"
+              placeholder="Nhập tiêu đề bài giảng"
               placeholderTextColor="#94a3b8"
-              className="min-h-[96px] rounded-[14px] border border-border bg-background p-3.5 text-[14px] leading-[21px] text-ink-primary"
+              className="text-[14px] text-[#0f172a]"
             />
           </View>
         </View>
 
-        {/* F065 Media Upload Card with all 3 Figma states */}
-        <View className="gap-3.5 rounded-[20px] bg-surface p-4">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[15px] font-bold text-ink-primary">Tệp bài giảng & Media</Text>
-            <Pressable
-              onPress={() => router.push(ROUTES.LECTURER_LESSONS.LIBRARY)}
-              className="flex-row items-center gap-1">
-              <FolderOpen size={14} color={NetHocColors.primary} />
-              <Text className="text-[12px] font-semibold text-primary">Từ thư viện</Text>
-            </Pressable>
-          </View>
-
-          {uploadState === 'idle' ? (
-            <Pressable
-              onPress={startMockUpload}
-              className="items-center gap-2 rounded-[16px] border border-dashed border-primary bg-primary-soft/50 px-4 py-7">
-              <CloudUpload size={28} color={NetHocColors.primary} />
-              <Text className="text-[14px] font-bold text-primary">
-                Nhấn để chọn tệp tải lên
-              </Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Hỗ trợ MP4, PDF, PPTX · Tối đa 200 MB
-              </Text>
-            </Pressable>
-          ) : null}
-
-          {uploadState === 'uploading' ? (
-            <View className="gap-3 rounded-[16px] bg-primary-soft p-4">
-              <View className="flex-row items-center justify-between">
-                <Text className="flex-1 text-[13px] font-bold text-ink-primary" numberOfLines={1}>
-                  {uploadedFileName}
-                </Text>
-                <Text className="text-[12px] font-bold text-primary">
-                  Đang tải · {uploadProgress}%
-                </Text>
-              </View>
-              <View className="h-2 overflow-hidden rounded-full bg-surface">
-                <View
-                  style={{ width: `${uploadProgress}%` }}
-                  className="h-full rounded-full bg-primary"
-                />
-              </View>
-              <View className="flex-row items-center justify-between">
-                <Text className="text-[12px] text-ink-secondary">43.8 MB / 68.5 MB</Text>
-                <Pressable onPress={() => setUploadState('idle')}>
-                  <Text className="text-[12px] font-semibold text-[#b91c1c]">Hủy tải lên</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-
-          {uploadState === 'error' ? (
-            <View className="gap-3 rounded-[16px] bg-[#fee2e2] p-4">
-              <View className="flex-row items-center gap-2.5">
-                <AlertTriangle size={20} color={NetHocColors.error} />
-                <View className="flex-1">
-                  <Text className="text-[13px] font-bold text-[#b91c1c]">
-                    Lỗi tải lên · Mất kết nối mạng
-                  </Text>
-                  <Text className="text-[12px] text-[#b91c1c]/80" numberOfLines={1}>
-                    {uploadedFileName}
-                  </Text>
-                </View>
-              </View>
+        {/* Segmented Pill: Video | Bài đọc | PDF */}
+        <View className="bg-white border border-[#e2e8f0] rounded-full p-1 flex-row gap-1">
+          {(
+            [
+              { key: 'video', label: 'Video' },
+              { key: 'reading', label: 'Bài đọc' },
+              { key: 'pdf', label: 'PDF' },
+            ] as const
+          ).map((opt) => {
+            const active = format === opt.key;
+            return (
               <Pressable
+                key={opt.key}
                 onPress={() => {
-                  setUploadState('done');
-                  showToast('Tải tệp lên thành công', 'success');
+                  setFormat(opt.key);
+                  triggerAutoSave();
                 }}
-                className="flex-row items-center justify-center gap-1.5 self-start rounded-[10px] bg-surface px-3.5 py-2">
-                <RefreshCw size={14} color={NetHocColors.error} />
-                <Text className="text-[12px] font-bold text-[#b91c1c]">Thử tải lại</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          {uploadState === 'done' ? (
-            <View className="gap-2.5 rounded-[16px] bg-[#dcfce7] p-4">
-              <View className="flex-row items-center gap-2.5">
-                <CheckCircle2 size={20} color={NetHocColors.success} />
-                <View className="flex-1">
-                  <Text className="text-[13px] font-bold text-[#15803d]">
-                    Hoàn tất · Sẵn sàng sử dụng
-                  </Text>
-                  <Text className="text-[12px] text-[#15803d]/80" numberOfLines={1}>
-                    {uploadedFileName} · 68.5 MB
-                  </Text>
-                </View>
-              </View>
-              <Pressable onPress={() => setUploadState('idle')} className="self-start">
-                <Text className="text-[12px] font-semibold text-[#15803d] underline">
-                  Thay đổi tệp khác
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          {/* Quick F065 Upload State Switcher for Prototype QA */}
-          <View className="flex-row flex-wrap items-center gap-1.5 pt-1">
-            <Text className="text-[11px] font-medium text-ink-secondary">Trạng thái F065:</Text>
-            {(
-              [
-                { key: 'uploading', label: 'Đang tải 64%' },
-                { key: 'error', label: 'Lỗi mạng' },
-                { key: 'done', label: 'Hoàn tất' },
-              ] as const
-            ).map((st) => (
-              <Pressable
-                key={st.key}
-                onPress={() => {
-                  setUploadState(st.key);
-                  if (st.key === 'uploading') setUploadProgress(64);
-                }}
-                className={cn(
-                  'rounded-full px-2.5 py-1',
-                  uploadState === st.key ? 'bg-primary' : 'bg-background'
-                )}>
+                className={`flex-1 h-[44px] rounded-full items-center justify-center ${
+                  active ? 'bg-[#2563eb]' : 'bg-white'
+                }`}
+              >
                 <Text
-                  className={cn(
-                    'text-[11px] font-semibold',
-                    uploadState === st.key ? 'text-white' : 'text-ink-secondary'
-                  )}>
-                  {st.label}
+                  className={`text-[14px] font-semibold ${
+                    active ? 'text-white' : 'text-[#0f172a]'
+                  }`}
+                >
+                  {opt.label}
                 </Text>
               </Pressable>
-            ))}
+            );
+          })}
+        </View>
+
+        {/* Mô tả bài giảng */}
+        <View className="gap-2">
+          <Text className="text-[14px] font-semibold text-[#0f172a]">Mô tả bài giảng</Text>
+          <View className="bg-white border border-[#e2e8f0] rounded-[12px] p-[14px] min-h-[128px]">
+            <TextInput
+              value={description}
+              onChangeText={(t) => {
+                setDescription(t);
+                triggerAutoSave();
+              }}
+              multiline
+              textAlignVertical="top"
+              placeholder="Mô tả mục tiêu học tập của bài giảng..."
+              placeholderTextColor="#94a3b8"
+              className="text-[14px] text-[#0f172a] leading-[20px] min-h-[100px]"
+            />
           </View>
         </View>
-      </ScrollView>
 
-      {/* Bottom Dual Actions: Preview as Student (F067) + Continue Publish (F066) */}
-      <View className="gap-2.5 border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          variant="outline"
-          label="Xem trước như sinh viên"
-          leftIcon={<Eye size={16} color={NetHocColors.primary} />}
+        {/* Video đính kèm card -> F065 Upload */}
+        <Pressable
           onPress={() =>
             router.push({
-              pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
+              pathname: ROUTES.LECTURER_LESSONS.UPLOAD,
               params: {
-                title: title.trim() || 'Bài giảng mới',
-                chapter: chapter.trim() || 'Chương 1',
-                type: lessonType,
-                description: description.trim(),
+                classId: classId || 'cls-ux01',
+                title: title.trim() || 'Định nghĩa đạo hàm',
+                type: format,
               },
             })
           }
-        />
-        <Button label="Tiếp tục đăng & hẹn giờ →" onPress={handleContinuePublish} />
+          className="bg-[#dbeafe] rounded-[12px] p-3 flex-row items-center gap-3"
+        >
+          <Video size={24} color="#64748b" />
+          <View className="flex-1 gap-1">
+            <Text className="text-[14px] font-semibold text-[#0f172a]">
+              {attachedDoc || 'Dinh_nghia_dao_ham.mp4'}
+            </Text>
+            <Text className="text-[12px] text-[#475569]">20 phút · 142 MB · Đã tải lên</Text>
+          </View>
+          <Pencil size={20} color="#64748b" />
+        </Pressable>
+
+        {/* Tài liệu đi kèm card -> F068 Library */}
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: ROUTES.LECTURER_LESSONS.LIBRARY,
+              params: { classId: classId || 'cls-ux01' },
+            })
+          }
+          className="bg-white rounded-[12px] p-3 flex-row items-center gap-2.5"
+        >
+          <Paperclip size={20} color="#64748b" />
+          <View className="flex-1 gap-1">
+            <Text className="text-[14px] font-semibold text-[#0f172a]">
+              Bài tập đạo hàm cơ bản
+            </Text>
+            <Text className="text-[12px] text-[#475569]">10 câu · Đã gắn bài tập</Text>
+          </View>
+          <ChevronRight size={20} color="#64748b" />
+        </Pressable>
+
+        {/* Auto-save Status Row */}
+        <View className="flex-row items-center gap-2">
+          {savingState === 'saving' ? (
+            <RefreshCw size={18} color={NetHocColors.primary} />
+          ) : (
+            <CheckCircle2 size={18} color="#94a3b8" />
+          )}
+          <Text className="flex-1 text-[12px] text-[#475569]">
+            {savingState === 'saving'
+              ? 'Đang tự động lưu thay đổi…'
+              : `Đã lưu lúc ${lastSavedTime} · Chỉ giảng viên nhìn thấy`}
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Fixed Bottom Actions (2 Pill Buttons matching Figma F064) */}
+      <View className="bg-[#f8fafc] px-5 pt-3 pb-5 flex-row gap-2.5">
+        <Pressable
+          onPress={handleSaveDraft}
+          className="w-[140px] h-[52px] rounded-full border border-[#2563eb] bg-white items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-[#2563eb]">Lưu nháp</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleContinue}
+          className="flex-1 h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-white">Tiếp tục đăng</Text>
+        </Pressable>
       </View>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

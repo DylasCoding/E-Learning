@@ -498,9 +498,10 @@ interface MockDbStore extends MockDbSnapshot {
     cls?: MockClass;
   };
   leaveClass: (classId: string) => void;
-  createClass: (input: { name: string; subject: string; semester: string; room: string }) => MockClass;
+  createClass: (input: { name: string; subject: string; semester: string; room: string; scheduleText?: string }) => MockClass;
+  updateClass: (classId: string, patch: Partial<Pick<MockClass, 'name' | 'code' | 'subject' | 'room' | 'scheduleText'>>) => void;
   archiveClass: (classId: string) => void;
-  createAnnouncement: (classId: string, authorName: string, title: string, content: string, scheduled?: string) => void;
+  createAnnouncement: (classId: string, authorName: string, title: string, content: string, scheduled?: string, pinned?: boolean) => void;
   createLesson: (input: { classId: string; chapterTitle: string; title: string; type: MockLesson['type']; scheduledLabel?: string }) => void;
   addComment: (announcementId: string, authorName: string, content: string) => void;
   completeLesson: (lessonId: string) => void;
@@ -558,7 +559,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  createClass: ({ name, subject, semester, room }) => {
+  createClass: ({ name, subject, semester, room, scheduleText }) => {
     const code = Math.random().toString(36).slice(2, 8).toUpperCase();
     const created: MockClass = {
       id: `cls-${Date.now()}`,
@@ -571,7 +572,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       studentCount: 0,
       lessonCount: 0,
       completedLessons: 0,
-      scheduleText: 'Chưa xếp lịch',
+      scheduleText: scheduleText || 'Thứ Hai · Thứ Tư · 07:30–08:15',
       room: room || 'Phòng A201',
       status: 'active',
       enrollmentStatus: 'joined',
@@ -581,6 +582,11 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
     return created;
   },
 
+  updateClass: (classId, patch) =>
+    set((state) => ({
+      classes: state.classes.map((c) => (c.id === classId ? { ...c, ...patch } : c)),
+    })),
+
   archiveClass: (classId) =>
     set((state) => ({
       classes: state.classes.map((c) =>
@@ -588,7 +594,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  createAnnouncement: (classId, authorName, title, content, scheduled) =>
+  createAnnouncement: (classId, authorName, title, content, scheduled, pinned) =>
     set((state) => ({
       announcements: [
         {
@@ -599,7 +605,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
           title,
           content,
           createdAt: scheduled ? `Hẹn giờ · ${scheduled}` : 'Vừa xong',
-          pinned: false,
+          pinned: Boolean(pinned),
           comments: [],
         },
         ...state.announcements,

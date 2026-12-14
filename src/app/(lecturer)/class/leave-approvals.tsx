@@ -1,191 +1,221 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Calendar, Paperclip } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { CheckCheck, Paperclip } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Badge, EmptyState } from '@/components/ui';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetHocColors } from '@/constants/theme';
-import { getInitials } from '@/features/lecturer/mockData';
-import { type MockLeaveRequest, useMockDbStore } from '@/mocks';
+import { useMockDbStore, type MockLeaveRequest } from '@/mocks/db';
 import { useToastStore } from '@/store';
-import { cn } from '@/utils';
+import { getInitials } from '@/features/lecturer/mockData';
 
-type LeaveTab = 'pending' | 'processed';
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-/**
- * F061 — Duyệt đơn xin nghỉ khớp Figma node 759:27715
- * Đồng bộ trực tiếp với useMockDbStore.leaveRequests (cập nhật ngay sang màn hình SV F049)
- */
-export default function LeaveApprovalsScreen() {
+const ATTACHMENT_NAME_MAP: Record<number, string> = {
+  0: 'Giấy khám bệnh.jpg',
+  1: 'Lịch hẹn khám.pdf',
+  2: 'Don_xin_phep_gia_dinh.jpg',
+};
+
+export default function LecturerLeaveApprovalsScreen() {
   const leaveRequests = useMockDbStore((s) => s.leaveRequests);
   const updateLeaveStatus = useMockDbStore((s) => s.updateLeaveStatus);
   const showToast = useToastStore((s) => s.show);
 
-  const [activeTab, setActiveTab] = useState<LeaveTab>('pending');
+  const [filter, setFilter] = useState<'pending' | 'processed'>('pending');
 
-  const pendingItems = useMemo(
+  const pendingList = useMemo(
     () => leaveRequests.filter((lv) => lv.status === 'pending'),
     [leaveRequests]
   );
 
-  const processedItems = useMemo(
+  const processedList = useMemo(
     () => leaveRequests.filter((lv) => lv.status !== 'pending'),
     [leaveRequests]
   );
 
-  const handleDecision = (item: MockLeaveRequest, decision: 'approved' | 'rejected') => {
-    updateLeaveStatus(item.id, decision);
+  const handleDecision = (lv: MockLeaveRequest, status: 'approved' | 'rejected') => {
+    updateLeaveStatus(lv.id, status);
     showToast(
-      decision === 'approved'
-        ? `Đã duyệt đơn xin nghỉ của ${item.studentName}`
-        : `Đã từ chối đơn xin nghỉ của ${item.studentName}`,
-      decision === 'approved' ? 'success' : 'info'
+      status === 'approved'
+        ? `Đã duyệt đơn xin nghỉ của ${lv.studentName}.`
+        : `Đã từ chối đơn xin nghỉ của ${lv.studentName}.`,
+      status === 'approved' ? 'success' : 'info'
     );
   };
 
-  const renderStatusBadge = (status: MockLeaveRequest['status']) => {
-    if (status === 'approved') return <Badge label="Đã duyệt" tone="success" />;
-    if (status === 'rejected') return <Badge label="Đã từ chối" tone="danger" />;
-    if (status === 'cancelled') return <Badge label="SV đã hủy" tone="neutral" />;
-    return <Badge label="Chờ duyệt" tone="warning" />;
-  };
-
-  const visibleList = activeTab === 'pending' ? pendingItems : processedItems;
-
   return (
-    <ScreenContainer className="bg-background">
-      {/* Header matching Figma F061 */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+      {/* Header */}
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <Text className="text-[16px] font-bold text-ink-primary">Duyệt đơn xin nghỉ</Text>
-      </View>
-
-      {/* Segmented Pills matching Figma F061 */}
-      <View className="flex-row gap-2.5 px-5 pb-3 pt-2">
-        <Pressable
-          onPress={() => setActiveTab('pending')}
-          className={cn(
-            'flex-1 items-center rounded-full py-2.5',
-            activeTab === 'pending' ? 'bg-primary' : 'bg-surface'
-          )}>
-          <Text
-            className={cn(
-              'text-[13px] font-semibold',
-              activeTab === 'pending' ? 'text-white' : 'text-ink-secondary'
-            )}>
-            Chờ duyệt ({pendingItems.length})
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setActiveTab('processed')}
-          className={cn(
-            'flex-1 items-center rounded-full py-2.5',
-            activeTab === 'processed' ? 'bg-primary' : 'bg-surface'
-          )}>
-          <Text
-            className={cn(
-              'text-[13px] font-semibold',
-              activeTab === 'processed' ? 'text-white' : 'text-ink-secondary'
-            )}>
-            Đã xử lý ({processedItems.length})
-          </Text>
-        </Pressable>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Đơn xin nghỉ</Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
+        </View>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, gap: 14 }}
-        showsVerticalScrollIndicator={false}>
-        {visibleList.length === 0 ? (
-          <EmptyState
-            title={
-              activeTab === 'pending'
-                ? 'Không còn đơn nào chờ duyệt'
-                : 'Chưa có đơn đã xử lý'
-            }
-            description={
-              activeTab === 'pending'
-                ? 'Tất cả đơn xin nghỉ của sinh viên đã được xử lý xong.'
-                : 'Các đơn sau khi bạn duyệt hoặc từ chối sẽ xuất hiện tại đây.'
-            }
-          />
-        ) : (
-          visibleList.map((item) => (
-            <View key={item.id} className="gap-3.5 rounded-[20px] bg-surface p-4">
-              {/* Top row: Avatar + Student Name + Class/Status */}
-              <View className="flex-row items-center gap-3">
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-                  <Text className="text-[14px] font-bold text-primary">
-                    {getInitials(item.studentName)}
-                  </Text>
-                </View>
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text className="text-[24px] font-bold text-[#0f172a]">Đơn xin nghỉ của lớp</Text>
+        <Text className="text-[14px] text-[#475569]">
+          MAT101.01 – Toán cao cấp · Theo dõi và duyệt đơn
+        </Text>
 
-                <View className="flex-1">
-                  <Text className="text-[15px] font-bold text-ink-primary">
-                    {item.studentName}
-                  </Text>
-                  <Text className="text-[12px] text-ink-secondary" numberOfLines={1}>
-                    {item.className} · Gửi {item.createdAt}
-                  </Text>
-                </View>
+        {/* 2 Filter Chips */}
+        <View className="flex-row gap-2">
+          <Pressable
+            onPress={() => setFilter('pending')}
+            className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+              filter === 'pending'
+                ? 'bg-[#2563eb] border-[#2563eb]'
+                : 'bg-white border-[#e2e8f0]'
+            }`}
+          >
+            <Text
+              className={`text-[14px] font-medium ${
+                filter === 'pending' ? 'text-white' : 'text-[#475569]'
+              }`}
+            >
+              Chờ duyệt ({pendingList.length})
+            </Text>
+          </Pressable>
 
-                {renderStatusBadge(item.status)}
-              </View>
+          <Pressable
+            onPress={() => setFilter('processed')}
+            className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+              filter === 'processed'
+                ? 'bg-[#2563eb] border-[#2563eb]'
+                : 'bg-white border-[#e2e8f0]'
+            }`}
+          >
+            <Text
+              className={`text-[14px] font-medium ${
+                filter === 'processed' ? 'text-white' : 'text-[#475569]'
+              }`}
+            >
+              Đã xử lý ({processedList.length})
+            </Text>
+          </Pressable>
+        </View>
 
-              {/* Date + Reason box */}
-              <View className="gap-2 rounded-[14px] bg-background p-3.5">
-                <View className="flex-row items-center gap-1.5">
-                  <Calendar size={14} color={NetHocColors.primary} />
-                  <Text className="text-[12px] font-semibold text-primary">
-                    Xin nghỉ buổi ngày {item.sessionDate}
-                  </Text>
+        {/* Status Banner */}
+        <View className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
+          <Text className="text-[18px] text-[#0f172a]">↗</Text>
+          <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+            {pendingList.length > 0
+              ? `${pendingList.length} đơn xin nghỉ chờ duyệt`
+              : 'Tất cả đơn xin nghỉ đã được xử lý'}
+          </Text>
+        </View>
+
+        {/* Pending Section */}
+        {filter === 'pending' && (
+          <>
+            <Text className="text-[19px] font-bold text-[#0f172a] mt-1">Chờ duyệt</Text>
+
+            {pendingList.length === 0 ? (
+              <View className="bg-white rounded-[20px] p-6 items-center gap-2.5">
+                <View className="w-11 h-11 rounded-[12px] bg-[#dbeafe] items-center justify-center">
+                  <CheckCheck size={22} color={NetHocColors.primary} />
                 </View>
-                <Text className="text-[14px] leading-[20px] text-ink-primary">
-                  {item.reason}
+                <Text className="text-[17px] font-bold text-[#0f172a] text-center">
+                  Không còn đơn chờ duyệt
                 </Text>
-
-                {/* Attachment pill matching Figma F061 */}
-                <Pressable
-                  onPress={() => showToast('Đang mở tệp minh chứng đính kèm…', 'info')}
-                  className="mt-1 flex-row items-center gap-1.5 self-start rounded-full bg-primary-soft px-3 py-1.5">
-                  <Paperclip size={13} color={NetHocColors.primary} />
-                  <Text className="text-[12px] font-semibold text-primary">
-                    Giấy_xác_nhận_minh_chứng.pdf
-                  </Text>
-                </Pressable>
+                <Text className="text-[14px] text-[#475569] text-center">
+                  Mọi đơn xin nghỉ mới của sinh viên sẽ xuất hiện tại đây.
+                </Text>
               </View>
+            ) : (
+              <View className="gap-3">
+                {pendingList.map((lv, idx) => (
+                  <View key={lv.id} className="bg-white rounded-[20px] p-4 gap-3">
+                    <View className="flex-row items-center gap-3">
+                      <View className="w-[40px] h-[40px] rounded-full bg-[#dbeafe] border border-[#e2e8f0] items-center justify-center">
+                        <Text className="text-[14px] font-semibold text-[#0f172a]">
+                          {getInitials(lv.studentName)}
+                        </Text>
+                      </View>
+                      <View className="flex-1 gap-0.5">
+                        <Text className="text-[17px] font-bold text-[#0f172a]">
+                          {lv.studentName}
+                        </Text>
+                        <Text className="text-[12px] text-[#475569]">
+                          Xin nghỉ ngày {lv.sessionDate}
+                        </Text>
+                      </View>
+                    </View>
 
-              {/* Action buttons for pending items */}
-              {item.status === 'pending' ? (
-                <View className="flex-row gap-2.5">
-                  <Pressable
-                    onPress={() => handleDecision(item, 'approved')}
-                    className="flex-1 items-center rounded-[12px] bg-primary py-2.5 active:opacity-85">
-                    <Text className="text-[14px] font-semibold text-white">Duyệt</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleDecision(item, 'rejected')}
-                    className="flex-1 items-center rounded-[12px] bg-[#fee2e2] py-2.5 active:opacity-85">
-                    <Text className="text-[14px] font-semibold text-[#b91c1c]">Từ chối</Text>
-                  </Pressable>
+                    <Text className="text-[14px] text-[#0f172a] leading-[20px]">{lv.reason}</Text>
+
+                    <Pressable
+                      onPress={() => showToast('Đang mở tệp minh chứng đính kèm…', 'info')}
+                      className="bg-[#f1f5f9] h-[44px] rounded-[12px] px-3 flex-row items-center gap-2"
+                    >
+                      <Paperclip size={18} color={NetHocColors.textSecondary} />
+                      <Text className="flex-1 text-[12px] text-[#2563eb]" numberOfLines={1}>
+                        {ATTACHMENT_NAME_MAP[idx % 3] ?? 'Minh_chung_xin_nghi.pdf'}
+                      </Text>
+                    </Pressable>
+
+                    <View className="flex-row gap-3">
+                      <Pressable
+                        onPress={() => handleDecision(lv, 'approved')}
+                        className="flex-1 h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+                      >
+                        <Text className="text-[14px] font-semibold text-white">Duyệt</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => handleDecision(lv, 'rejected')}
+                        className="flex-1 h-[52px] rounded-[12px] bg-[#b91c1c] items-center justify-center"
+                      >
+                        <Text className="text-[14px] font-semibold text-white">Từ chối</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
+        )}
+
+        {/* Processed Section (shown below Pending or standalone when filter==='processed') */}
+        <Text className="text-[19px] font-bold text-[#0f172a] mt-2">Đã xử lý</Text>
+
+        {processedList.length === 0 ? (
+          <View className="bg-white rounded-[20px] p-5 items-center">
+            <Text className="text-[14px] text-[#475569]">Chưa có đơn xin nghỉ nào đã xử lý.</Text>
+          </View>
+        ) : (
+          <View className="gap-3">
+            {processedList.map((lv) => {
+              const isApproved = lv.status === 'approved';
+              return (
+                <View key={lv.id} className="bg-white rounded-[20px] p-4 gap-2">
+                  <Text className="text-[14px] font-semibold text-[#0f172a]">
+                    {lv.studentName} · {lv.sessionDate}
+                  </Text>
+                  <Text
+                    className={`text-[12px] ${isApproved ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}
+                  >
+                    {isApproved ? 'Đã duyệt · Nghỉ có phép' : 'Đã từ chối'}
+                  </Text>
+                  <Text className="text-[14px] text-[#475569]">Lý do: {lv.reason}</Text>
                 </View>
-              ) : null}
-            </View>
-          ))
+              );
+            })}
+          </View>
         )}
       </ScrollView>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

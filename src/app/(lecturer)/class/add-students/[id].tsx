@@ -1,194 +1,249 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertCircle, CheckCircle2, Copy } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { CloudUpload } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Button } from '@/components/ui';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetHocColors } from '@/constants/theme';
-import { useMockDbStore } from '@/mocks';
+import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
-const EMAIL_OR_CODE_REGEX =
-  /^(?:[^\s@]+@[^\s@]+\.[^\s@]+|[0-9]{2}[A-Za-z]{2,4}[0-9]{3,4})$/;
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-/**
- * F057 — Thêm sinh viên (nhập hàng loạt theo email/MSSV + báo lỗi định dạng dòng)
- */
-export default function AddStudentsScreen() {
+interface PreviewRow {
+  id: string;
+  name: string;
+  contact: string;
+  valid: boolean;
+  errorText?: string;
+}
+
+const VALID_ROWS: PreviewRow[] = [
+  { id: 'r1', name: 'Nguyễn Minh Anh', contact: 'minhanh@truong.vn', valid: true },
+  { id: 'r2', name: 'Trần Gia Bảo', contact: '0912345678', valid: true },
+  { id: 'r3', name: 'Lê Hoàng Nam', contact: 'nam@truong.vn', valid: true },
+];
+
+const ERROR_ROWS: PreviewRow[] = [
+  {
+    id: 'e1',
+    name: 'Phạm Ngọc Hà',
+    contact: 'ngoch@',
+    valid: false,
+    errorText: '! Email sai định dạng',
+  },
+  {
+    id: 'e2',
+    name: 'Vũ Đức Huy',
+    contact: '09123',
+    valid: false,
+    errorText: '! SĐT phải có 10 số',
+  },
+];
+
+export default function LecturerAddStudentsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const cls = classes.find((c) => c.id === id) ?? classes[0];
+  const cls = useMemo(
+    () => classes.find((c) => c.id === id) ?? classes[0],
+    [classes, id]
+  );
 
-  const [rawInput, setRawInput] = useState('');
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [contactInput, setContactInput] = useState('');
+  const [showErrorState, setShowErrorState] = useState(false);
+  const [manualRows, setManualRows] = useState<PreviewRow[]>([]);
 
-  const parsedLines = useMemo(() => {
-    const lines = rawInput
-      .split(/\r?\n/)
-      .map((line, index) => ({ lineNumber: index + 1, value: line.trim() }))
-      .filter((item) => item.value.length > 0);
-
-    const valid = lines.filter((item) => EMAIL_OR_CODE_REGEX.test(item.value));
-    const invalid = lines.filter((item) => !EMAIL_OR_CODE_REGEX.test(item.value));
-    return { lines, valid, invalid };
-  }, [rawInput]);
-
-  const handleSubmit = () => {
-    setHasSubmitted(true);
-    if (parsedLines.lines.length === 0) {
-      showPreset('required', 'Vui lòng nhập ít nhất 1 email hoặc MSSV');
+  const handleAddManual = () => {
+    const val = contactInput.trim();
+    if (!val) {
+      showPreset('required');
       return;
     }
-    if (parsedLines.invalid.length > 0) {
-      showToast(
-        `Có ${parsedLines.invalid.length} dòng chưa đúng định dạng, vui lòng kiểm tra lại`,
-        'warning'
-      );
-      return;
-    }
-    showToast(`Đã gửi lời mời tới ${parsedLines.valid.length} sinh viên`, 'success');
-    router.back();
+    const isValidEmail = val.includes('@') && val.includes('.');
+    const isValidPhone = /^\d{10}$/.test(val.replace(/\s+/g, ''));
+    const valid = isValidEmail || isValidPhone;
+
+    setManualRows((prev) => [
+      {
+        id: `m-${Date.now()}`,
+        name: val.includes('@') ? val.split('@')[0] : 'Sinh viên mới',
+        contact: val,
+        valid,
+        errorText: valid ? undefined : '! Định dạng email hoặc SĐT chưa hợp lệ',
+      },
+      ...prev,
+    ]);
+    if (!valid) setShowErrorState(true);
+    setContactInput('');
   };
 
+  const rows = useMemo(() => {
+    return showErrorState
+      ? [...manualRows, ...VALID_ROWS, ...ERROR_ROWS]
+      : [...manualRows.filter((r) => r.valid), ...VALID_ROWS];
+  }, [manualRows, showErrorState]);
+
+  const validTotalCount = 38 + manualRows.filter((r) => r.valid).length;
+  const errorCount = showErrorState ? 2 + manualRows.filter((r) => !r.valid).length : 0;
+
+  if (!cls) return null;
+
   return (
-    <ScreenContainer className="bg-background">
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
       {/* Header */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <View>
-          <Text className="text-[16px] font-bold text-ink-primary">Thêm sinh viên</Text>
-          <Text className="text-[12px] text-ink-secondary">{cls.name}</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Thêm sinh viên</Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </View>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 16 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {/* Quick invite code banner */}
-        <View className="flex-row items-center justify-between rounded-[18px] bg-primary-soft p-4">
-          <View className="flex-1 gap-0.5 pr-3">
-            <Text className="text-[12px] font-semibold text-primary">MÃ THAM GIA NHANH</Text>
-            <Text className="text-[18px] font-bold tracking-wider text-ink-primary">
-              {cls.code}
-            </Text>
-            <Text className="text-[12px] text-ink-secondary">
-              Sinh viên có thể nhập mã này để tự vào lớp
-            </Text>
+        className="flex-1 bg-white"
+        contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 110 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text className="text-[24px] font-bold text-[#0f172a]">Mời sinh viên vào lớp</Text>
+        <Text className="text-[14px] text-[#475569]">
+          {cls.code} – {cls.name} · Nhập liên hệ hoặc tải danh sách.
+        </Text>
+
+        {/* Manual Input */}
+        <View className="gap-1.5 mt-1">
+          <Text className="text-[14px] font-semibold text-[#0f172a]">Nhập email/SĐT</Text>
+          <View className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-3 justify-center">
+            <TextInput
+              value={contactInput}
+              onChangeText={setContactInput}
+              placeholder="Ví dụ: minhanh@truong.vn"
+              placeholderTextColor={NetHocColors.textSecondary}
+              autoCapitalize="none"
+              className="text-[14px] text-[#0f172a]"
+            />
           </View>
+        </View>
+
+        <Pressable
+          onPress={handleAddManual}
+          className="h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-[#2563eb]">+ Thêm vào danh sách</Text>
+        </Pressable>
+
+        <Text className="text-[12px] text-[#475569] mt-2">HOẶC NHẬP NHIỀU SINH VIÊN</Text>
+
+        {/* Excel Upload Zone */}
+        <View className="bg-[#dbeafe] border border-dashed border-[#cbd5e1] rounded-[12px] p-5 items-center gap-2">
+          <CloudUpload size={24} color={NetHocColors.primary} />
+          <Text className="text-[14px] font-semibold text-[#0f172a] text-center">
+            Danh_sach_{cls.code}.xlsx
+          </Text>
+          <Text className="text-[12px] text-[#475569] text-center">
+            Đã chọn · 40 dòng · 24 KB
+          </Text>
           <Pressable
-            onPress={() => showPreset('copy', `Đã sao chép mã lớp ${cls.code}`)}
-            className="flex-row items-center gap-1.5 rounded-[12px] bg-primary px-3.5 py-2.5 active:opacity-85">
-            <Copy size={14} color="#ffffff" />
-            <Text className="text-[12px] font-semibold text-white">Sao chép</Text>
+            onPress={() => setShowErrorState((v) => !v)}
+            className="bg-white px-4 py-1.5 rounded-full mt-1"
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Đổi tệp</Text>
           </Pressable>
         </View>
 
-        {/* Bulk entry card */}
-        <View className="gap-3 rounded-[20px] bg-surface p-4">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[14px] font-bold text-ink-primary">
-              Nhập danh sách email hoặc MSSV
-            </Text>
-            <Text className="text-[12px] text-ink-secondary">Mỗi dòng 1 sinh viên</Text>
-          </View>
+        <Pressable onPress={() => showPreset('excel')}>
+          <Text className="text-[14px] font-semibold text-[#2563eb]">Tải file mẫu Excel ↓</Text>
+        </Pressable>
 
-          <TextInput
-            value={rawInput}
-            onChangeText={(text) => {
-              setRawInput(text);
-              if (hasSubmitted) setHasSubmitted(false);
-            }}
-            multiline
-            textAlignVertical="top"
-            placeholder={'23ITB042\nnamth.23itb@vku.udn.vn\n23ITB067'}
-            placeholderTextColor="#94a3b8"
-            className="min-h-[150px] rounded-[14px] border border-border bg-background p-3.5 text-[14px] leading-[22px] text-ink-primary"
-          />
-
-          {/* Quick sample buttons for testing valid/invalid states */}
-          <View className="flex-row flex-wrap gap-2">
-            <Pressable
-              onPress={() => {
-                setRawInput('23ITB201\nlinhnt.23itb@vku.udn.vn\n23ITB205');
-                setHasSubmitted(false);
-              }}
-              className="rounded-full bg-primary-soft px-3 py-1.5">
-              <Text className="text-[12px] font-semibold text-primary">Điền mẫu hợp lệ</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                setRawInput('23ITB201\nemail-sai-dinh-dang\n23ITB205\n@@@123');
-                setHasSubmitted(true);
-              }}
-              className="rounded-full bg-[#fef3c7] px-3 py-1.5">
-              <Text className="text-[12px] font-semibold text-[#a45309]">
-                Thử trạng thái báo lỗi
+        {/* Status Banner */}
+        {showErrorState ? (
+          <>
+            <View className="bg-[#fee2e2] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
+              <Text className="text-[18px] text-[#b91c1c] font-bold">!</Text>
+              <Text className="flex-1 text-[14px] font-semibold text-[#b91c1c]">
+                40 dòng · {validTotalCount} hợp lệ · {errorCount} dòng lỗi
               </Text>
-            </Pressable>
-          </View>
-        </View>
+            </View>
 
-        {/* Validation Result Summary */}
-        {parsedLines.lines.length > 0 ? (
-          <View className="gap-2.5">
-            {parsedLines.valid.length > 0 ? (
-              <View className="flex-row items-center gap-2.5 rounded-[14px] bg-[#dcfce7] px-4 py-3">
-                <CheckCircle2 size={18} color={NetHocColors.success} />
-                <Text className="flex-1 text-[13px] font-semibold text-[#15803d]">
-                  {parsedLines.valid.length} sinh viên hợp lệ sẵn sàng thêm vào lớp
+            <Pressable
+              onPress={() => {
+                setShowErrorState(false);
+                setManualRows((prev) => prev.filter((r) => r.valid));
+                showToast('Đã bỏ qua các dòng lỗi trong danh sách.', 'info');
+              }}
+              className="h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
+            >
+              <Text className="text-[14px] font-semibold text-[#2563eb]">Bỏ qua dòng lỗi</Text>
+            </Pressable>
+          </>
+        ) : (
+          <View className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
+            <Text className="text-[18px] text-[#0f172a]">↗</Text>
+            <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+              40 dòng · {validTotalCount} hợp lệ · 2 dòng cần kiểm tra
+            </Text>
+          </View>
+        )}
+
+        {/* Preview Table */}
+        <Text className="text-[19px] font-bold text-[#0f172a] mt-1">Xem trước danh sách</Text>
+
+        <View className="rounded-[12px] overflow-hidden border border-[#e2e8f0]">
+          {/* Table Heading */}
+          <View className="bg-[#dbeafe] p-3 flex-row gap-2">
+            <Text className="w-[118px] text-[12px] text-[#0f172a]">Họ tên</Text>
+            <Text className="flex-1 text-[12px] text-[#0f172a]">Email/SĐT · Hợp lệ</Text>
+          </View>
+
+          {/* Table Rows */}
+          {rows.map((row) => (
+            <View
+              key={row.id}
+              className={`p-3 flex-row gap-2 border-b border-[#e2e8f0] ${
+                row.valid ? 'bg-white' : 'bg-[#fee2e2]'
+              }`}
+            >
+              <Text className="w-[118px] text-[14px] text-[#0f172a]">{row.name}</Text>
+              <View className="flex-1 gap-1">
+                <Text className="text-[14px] text-[#475569]">{row.contact}</Text>
+                <Text
+                  className={`text-[12px] ${row.valid ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}
+                >
+                  {row.valid ? '✓ Hợp lệ' : row.errorText}
                 </Text>
               </View>
-            ) : null}
+            </View>
+          ))}
+        </View>
 
-            {(hasSubmitted || parsedLines.invalid.length > 0) &&
-            parsedLines.invalid.length > 0 ? (
-              <View className="gap-2 rounded-[16px] bg-[#fee2e2] p-4">
-                <View className="flex-row items-center gap-2">
-                  <AlertCircle size={18} color={NetHocColors.error} />
-                  <Text className="text-[13px] font-bold text-[#b91c1c]">
-                    {parsedLines.invalid.length} dòng không hợp lệ
-                  </Text>
-                </View>
-                {parsedLines.invalid.map((item) => (
-                  <Text
-                    key={`${item.lineNumber}-${item.value}`}
-                    className="text-[12px] text-[#b91c1c]">
-                    • Dòng {item.lineNumber}: &ldquo;{item.value}&rdquo; — Sai định dạng email/MSSV
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+        <Text className="text-[12px] text-[#475569] leading-[18px]">
+          Hiển thị {rows.length}/40 dòng · {validTotalCount} sinh viên hợp lệ sẽ được thêm. Hai
+          dòng lỗi không được nhập.
+        </Text>
       </ScrollView>
 
-      {/* Bottom Submit CTA */}
-      <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          label={
-            parsedLines.valid.length > 0
-              ? `Thêm ${parsedLines.valid.length} sinh viên vào lớp`
-              : 'Thêm sinh viên vào lớp'
-          }
-          onPress={handleSubmit}
-        />
+      {/* Fixed Primary Action */}
+      <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
+        <Pressable
+          onPress={() => {
+            showToast(`Đã thêm ${validTotalCount} sinh viên vào lớp ${cls.code}.`, 'success');
+            router.back();
+          }}
+          className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-white">
+            Thêm {validTotalCount} sinh viên
+          </Text>
+        </Pressable>
       </View>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

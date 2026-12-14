@@ -1,152 +1,184 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { MessageSquare, Send } from 'lucide-react-native';
-import { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Badge, Button } from '@/components/ui';
-import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
-import { getInitials, INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
+import { getInitials, INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
 
-/**
- * F058 — Hồ sơ sinh viên trong lớp (chuyên cần, điểm TB, bài nộp, ghi chú GV)
- */
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
+
 export default function LecturerStudentProfileScreen() {
-  const { id } = useLocalSearchParams<{ id?: string; classId?: string }>();
+  const { id, classId } = useLocalSearchParams<{ id?: string; classId?: string }>();
+  const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
 
-  const student =
-    INITIAL_CLASS_STUDENTS.find((s) => s.id === id) ?? INITIAL_CLASS_STUDENTS[0];
-
-  const [lecturerNote, setLecturerNote] = useState(
-    student.riskLevel === 'warning'
-      ? 'Cần nhắc nộp bổ sung bài tập tuần 6 và theo dõi chuyên cần.'
-      : 'Tích cực phát biểu, hoàn thiện prototype đúng chuẩn.'
+  const student = useMemo(
+    () => INITIAL_CLASS_STUDENTS.find((s) => s.id === id) ?? INITIAL_CLASS_STUDENTS[0],
+    [id]
   );
 
+  const cls = useMemo(
+    () => classes.find((c) => c.id === classId) ?? classes[0],
+    [classes, classId]
+  );
+
+  const [privateNote, setPrivateNote] = useState(student.privateNote);
+
   return (
-    <ScreenContainer className="bg-background">
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
       {/* Header */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <Text className="text-[16px] font-bold text-ink-primary">Hồ sơ sinh viên</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Hồ sơ sinh viên</Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
+        </View>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 16 }}
-        showsVerticalScrollIndicator={false}>
-        {/* Student Identity Card */}
-        <View className="items-center gap-2.5 rounded-[20px] bg-surface p-5">
-          <View className="h-16 w-16 items-center justify-center rounded-full bg-primary-soft">
-            <Text className="text-[20px] font-bold text-primary">
+        className="flex-1 bg-white"
+        contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Student Identity */}
+        <View className="flex-row items-center gap-4">
+          <View className="w-[40px] h-[40px] rounded-full bg-[#dbeafe] border border-[#e2e8f0] items-center justify-center">
+            <Text className="text-[14px] font-semibold text-[#0f172a]">
               {getInitials(student.name)}
             </Text>
           </View>
-          <View className="items-center gap-1">
-            <Text className="text-[18px] font-bold text-ink-primary">{student.name}</Text>
-            <Text className="text-[13px] text-ink-secondary">
-              {student.studentCode} · {student.email}
+          <View className="flex-1 gap-0.5">
+            <Text className="text-[24px] font-bold text-[#0f172a] leading-[30px]">
+              {student.name}
             </Text>
-          </View>
-          <Badge
-            label={student.riskLevel === 'warning' ? 'Cần quan tâm' : 'Tiến độ tốt'}
-            tone={student.riskLevel === 'warning' ? 'warning' : 'success'}
-          />
-        </View>
-
-        {/* 3 KPI Metrics */}
-        <View className="flex-row gap-2.5">
-          <View className="flex-1 items-center gap-1 rounded-[18px] bg-surface p-3.5">
-            <Text className="text-[11px] font-semibold text-ink-secondary">Chuyên cần</Text>
-            <Text className="text-[20px] font-bold text-primary">
-              {student.attendanceRate}%
-            </Text>
-          </View>
-          <View className="flex-1 items-center gap-1 rounded-[18px] bg-surface p-3.5">
-            <Text className="text-[11px] font-semibold text-ink-secondary">Điểm TB</Text>
-            <Text className="text-[20px] font-bold text-ink-primary">
-              {student.gpa.toFixed(1)}
-            </Text>
-          </View>
-          <View className="flex-1 items-center gap-1 rounded-[18px] bg-surface p-3.5">
-            <Text className="text-[11px] font-semibold text-ink-secondary">Bài đã nộp</Text>
-            <Text className="text-[20px] font-bold text-[#15803d]">
-              {student.submittedCount}/{student.totalAssignments}
+            <Text className="text-[14px] text-[#475569]">
+              {cls ? `${cls.code} – ${cls.name}` : 'MAT101.01 – Toán cao cấp'} ·{' '}
+              {student.studentCode}
             </Text>
           </View>
         </View>
 
-        {/* Recent submissions */}
-        <View className="gap-3 rounded-[20px] bg-surface p-4">
-          <Text className="text-[15px] font-bold text-ink-primary">Bài nộp gần đây</Text>
-          {student.recentSubmissions.length === 0 ? (
-            <Text className="text-[13px] text-ink-secondary">Chưa có bài nộp nào.</Text>
-          ) : (
-            student.recentSubmissions.map((sub) => (
-              <View
-                key={sub.id}
-                className="flex-row items-center justify-between rounded-[14px] bg-background px-3.5 py-3">
-                <View className="flex-1 pr-3">
-                  <Text className="text-[14px] font-semibold text-ink-primary">{sub.title}</Text>
-                  <Text className="mt-0.5 text-[12px] text-ink-secondary">{sub.date}</Text>
-                </View>
-                {sub.status === 'graded' ? (
-                  <Badge label={sub.score ?? 'Đã chấm'} tone="success" />
-                ) : sub.status === 'submitted' ? (
-                  <Badge label="Chờ chấm" tone="primary" />
-                ) : (
-                  <Badge label="Chưa nộp" tone="danger" />
-                )}
-              </View>
-            ))
-          )}
+        {/* Section Title */}
+        <Text className="text-[19px] font-bold text-[#0f172a] mt-1">Tổng quan học tập</Text>
+
+        {/* Metric 1: ĐIỂM TRUNG BÌNH */}
+        <View className="bg-[#f8fafc] rounded-[20px] p-[18px] h-[100px] justify-between">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[12px] text-[#475569]">ĐIỂM TRUNG BÌNH</Text>
+            <Text className="text-[12px] text-[#2563eb]">{student.gpaNote}</Text>
+          </View>
+          <View className="flex-row items-baseline gap-1">
+            <Text className="text-[24px] font-bold text-[#0f172a]">
+              {student.gpa.toFixed(1).replace('.', ',')}
+            </Text>
+            <Text className="text-[12px] text-[#475569]">/ 10</Text>
+          </View>
+          <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
+            <View
+              className="h-full rounded-full bg-[#2563eb]"
+              style={{ width: `${Math.min(100, student.gpa * 10)}%` }}
+            />
+          </View>
         </View>
 
-        {/* Lecturer private note */}
-        <View className="gap-3 rounded-[20px] bg-surface p-4">
-          <Text className="text-[15px] font-bold text-ink-primary">Ghi chú của giảng viên</Text>
-          <TextInput
-            value={lecturerNote}
-            onChangeText={setLecturerNote}
-            multiline
-            textAlignVertical="top"
-            placeholder="Nhập nhận xét hoặc lưu ý riêng cho sinh viên này…"
-            placeholderTextColor="#94a3b8"
-            className="min-h-[88px] rounded-[14px] border border-border bg-background p-3 text-[14px] text-ink-primary"
-          />
+        {/* Metric 2: CHUYÊN CẦN (interactive -> F084) */}
+        <Pressable
+          onPress={() =>
+            showToast('Báo cáo chi tiết sinh viên (F084) sẽ kết nối ở Phase 7.', 'info')
+          }
+          className="bg-[#f8fafc] rounded-[20px] p-[18px] h-[100px] justify-between"
+        >
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[12px] text-[#475569]">CHUYÊN CẦN</Text>
+            <Text className="text-[12px] text-[#2563eb]">
+              {student.attendedSessions}/{student.totalSessions} buổi
+            </Text>
+          </View>
+          <Text className="text-[24px] font-bold text-[#0f172a]">
+            {student.attendanceRate}%
+          </Text>
+          <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
+            <View
+              className="h-full rounded-full bg-[#2563eb]"
+              style={{ width: `${student.attendanceRate}%` }}
+            />
+          </View>
+        </Pressable>
+
+        {/* Metric 3: BÀI CHƯA NỘP */}
+        <View className="bg-[#f8fafc] rounded-[20px] p-[18px] h-[100px] justify-between">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[12px] text-[#475569]">BÀI CHƯA NỘP</Text>
+            <Text className="text-[12px] text-[#2563eb]">
+              {student.missingAssignments > 0 ? 'Cần nhắc nhở' : 'Hoàn thành tốt'}
+            </Text>
+          </View>
+          <View className="flex-row items-baseline gap-1">
+            <Text className="text-[24px] font-bold text-[#0f172a]">
+              {student.missingAssignments}
+            </Text>
+            <Text className="text-[12px] text-[#475569]">bài</Text>
+          </View>
+          <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
+            <View
+              className="h-full rounded-full bg-[#2563eb]"
+              style={{
+                width: `${Math.round(
+                  (student.submittedCount / Math.max(1, student.totalAssignments)) * 100
+                )}%`,
+              }}
+            />
+          </View>
+        </View>
+
+        {/* Private Note */}
+        <View className="gap-2 mt-1">
+          <Text className="text-[14px] font-semibold text-[#0f172a]">
+            Ghi chú riêng của giảng viên
+          </Text>
+          <View className="bg-white border border-[#e2e8f0] rounded-[12px] p-[14px] min-h-[128px]">
+            <TextInput
+              value={privateNote}
+              onChangeText={setPrivateNote}
+              multiline
+              textAlignVertical="top"
+              placeholder="Nhập ghi chú riêng về tiến độ học tập..."
+              placeholderTextColor="#94a3b8"
+              className="text-[14px] text-[#0f172a] leading-[20px] min-h-[100px]"
+            />
+          </View>
+          <Text className="text-[12px] text-[#475569]">Chỉ mình bạn thấy</Text>
+        </View>
+
+        {/* 2 Pill Actions matching Figma */}
+        <View className="gap-3 mt-1">
           <Pressable
-            onPress={() => showToast('Đã lưu ghi chú giảng viên', 'success')}
-            className="flex-row items-center justify-center gap-1.5 self-end rounded-[12px] bg-primary-soft px-4 py-2">
-            <Send size={14} color={NetHocColors.primary} />
-            <Text className="text-[13px] font-semibold text-primary">Lưu ghi chú</Text>
+            onPress={() =>
+              showToast(`Chat 1-1 với ${student.name} (F088) sẽ mở ở Phase 8.`, 'info')
+            }
+            className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-white">Nhắn tin</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() =>
+              showToast(`Báo cáo chi tiết của ${student.name} (F084) sẽ mở ở Phase 7.`, 'info')
+            }
+            className="h-[52px] rounded-full border border-[#2563eb] bg-white items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Xem báo cáo</Text>
           </Pressable>
         </View>
       </ScrollView>
-
-      {/* Bottom Message CTA */}
-      <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          label="Nhắn tin cho sinh viên"
-          leftIcon={<MessageSquare size={16} color="#ffffff" />}
-          onPress={() => {
-            showToast(`Mở hội thoại với ${student.name}`, 'info');
-            router.push(ROUTES.LECTURER_TABS.MESSAGES);
-          }}
-        />
-      </View>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

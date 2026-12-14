@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Filter action">
+<path d="M0 12C0 5.37258 5.37258 0 12 0H36C42.6274 0 48 5.37258 48 12V36C48 42.6274 42.6274 48 36 48H12C5.37258 48 0 42.6274 0 36V12Z" fill="#DBEAFE"/>
+<path id="Filter icon" d="M22 17H15M24 31H15M26 15V17M26 17V19M26 17H33M28 29V31M28 31V33M28 31H33M33 24H24M20 22V24M20 24V26M20 24H15" stroke-width="1.8" stroke="#2563EB"/>
+</g>
+</svg>

@@ -1,153 +1,155 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronRight } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
+import { useMockDbStore } from '@/mocks/db';
 import { INITIAL_ATTENDANCE_HISTORY } from '@/features/lecturer/mockData';
-import { useMockDbStore } from '@/mocks';
 
-/**
- * F060 — Lịch sử điểm danh theo từng buổi học
- */
-export default function AttendanceHistoryScreen() {
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
+
+const MONTHS: { key: '10' | '9' | '8'; label: string }[] = [
+  { key: '10', label: 'Tháng 10' },
+  { key: '9', label: 'Tháng 9' },
+  { key: '8', label: 'Tháng 8' },
+];
+
+export default function LecturerAttendanceHistoryScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
-  const cls = classes.find((c) => c.id === id) ?? classes[0];
+  const [month, setMonth] = useState<'10' | '9' | '8'>('10');
 
-  const [expandedId, setExpandedId] = useState<string | null>(
-    INITIAL_ATTENDANCE_HISTORY[0]?.id ?? null
+  const cls = useMemo(
+    () => classes.find((c) => c.id === id) ?? classes[0],
+    [classes, id]
   );
 
-  const avgRate = Math.round(
-    (INITIAL_ATTENDANCE_HISTORY.reduce(
-      (acc, item) => acc + (item.present + item.late) / item.total,
-      0
-    ) /
-      INITIAL_ATTENDANCE_HISTORY.length) *
-      100
+  const sessions = useMemo(
+    () => INITIAL_ATTENDANCE_HISTORY.filter((s) => s.month === month),
+    [month]
   );
+
+  const stats = useMemo(() => {
+    const present = sessions.reduce((acc, s) => acc + s.present, 0);
+    const total = sessions.reduce((acc, s) => acc + s.total, 0);
+    const absent = sessions.reduce((acc, s) => acc + s.absent, 0);
+    const late = sessions.reduce((acc, s) => acc + s.late, 0);
+    const excused = sessions.reduce((acc, s) => acc + s.excused, 0);
+    const pct = total > 0 ? (present / total) * 100 : 0;
+    return { present, total, absent, late, excused, pct };
+  }, [sessions]);
+
+  if (!cls) return null;
 
   return (
-    <ScreenContainer className="bg-background">
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
       {/* Header */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <View>
-          <Text className="text-[16px] font-bold text-ink-primary">Lịch sử điểm danh</Text>
-          <Text className="text-[12px] text-ink-secondary">{cls.name}</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+          Lịch sử điểm danh
+        </Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </View>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 14 }}
-        showsVerticalScrollIndicator={false}>
-        {/* Overview Soft-Blue Banner */}
-        <View className="flex-row items-center justify-between rounded-[20px] bg-primary-soft p-4">
-          <View className="gap-1">
-            <Text className="text-[12px] font-semibold text-primary">TỶ LỆ CHUYÊN CẦN LỚP</Text>
-            <Text className="text-[24px] font-bold text-ink-primary">{avgRate}%</Text>
-            <Text className="text-[12px] text-ink-secondary">
-              {INITIAL_ATTENDANCE_HISTORY.length} buổi đã lưu điểm danh
-            </Text>
-          </View>
-          <View className="h-12 w-12 items-center justify-center rounded-full bg-surface">
-            <CalendarDays size={22} color={NetHocColors.primary} />
-          </View>
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text className="text-[24px] font-bold text-[#0f172a]">Chuyên cần của lớp</Text>
+        <Text className="text-[14px] text-[#475569]">
+          {cls.code} – {cls.name} · Năm học 2026–2027
+        </Text>
+
+        {/* Month Filter Chips */}
+        <View className="flex-row gap-2">
+          {MONTHS.map((m) => {
+            const active = month === m.key;
+            return (
+              <Pressable
+                key={m.key}
+                onPress={() => setMonth(m.key)}
+                className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+                  active ? 'bg-[#2563eb] border-[#2563eb]' : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text
+                  className={`text-[14px] font-medium ${
+                    active ? 'text-white' : 'text-[#475569]'
+                  }`}
+                >
+                  {m.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
+        {/* Monthly Attendance Summary Card */}
+        <View className="bg-white rounded-[20px] p-[18px] gap-3">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[12px] text-[#475569]">TỶ LỆ CÓ MẶT</Text>
+            <Text className="text-[12px] text-[#2563eb]">
+              {stats.present}/{stats.total} lượt
+            </Text>
+          </View>
+
+          <Text className="text-[24px] font-bold text-[#0f172a]">
+            {stats.pct.toFixed(2).replace('.', ',')}%
+          </Text>
+
+          <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
+            <View
+              className="h-full rounded-full bg-[#2563eb]"
+              style={{ width: `${Math.min(100, stats.pct)}%` }}
+            />
+          </View>
+
+          <Text className="text-[12px] text-[#475569]">
+            {sessions.length} buổi học · {stats.absent} vắng · {stats.late} trễ · {stats.excused}{' '}
+            có phép
+          </Text>
+        </View>
+
+        {/* Section Title */}
+        <Text className="text-[19px] font-bold text-[#0f172a] mt-1">Các buổi đã điểm danh</Text>
+
         {/* Session Cards */}
-        {INITIAL_ATTENDANCE_HISTORY.map((session) => {
-          const isOpen = expandedId === session.id;
-          const rate = Math.round(((session.present + session.late) / session.total) * 100);
-          const presentPct = (session.present / session.total) * 100;
-          const latePct = (session.late / session.total) * 100;
-          const excusedPct = (session.excused / session.total) * 100;
-          const absentPct = (session.absent / session.total) * 100;
-
-          return (
-            <Pressable
-              key={session.id}
-              onPress={() => setExpandedId(isOpen ? null : session.id)}
-              className="gap-3 rounded-[20px] bg-surface p-4">
-              <View className="flex-row items-start justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="text-[12px] font-semibold text-primary">
-                    {session.dateLabel} · {session.slotLabel}
-                  </Text>
-                  <Text className="mt-0.5 text-[15px] font-bold text-ink-primary">
-                    {session.topic}
-                  </Text>
-                </View>
-                <View className="flex-row items-center gap-1.5">
-                  <Text className="text-[14px] font-bold text-[#15803d]">{rate}%</Text>
-                  {isOpen ? (
-                    <ChevronUp size={18} color={NetHocColors.textSecondary} />
-                  ) : (
-                    <ChevronDown size={18} color={NetHocColors.textSecondary} />
-                  )}
-                </View>
+        {sessions.map((item) => (
+          <Pressable
+            key={item.id}
+            onPress={() =>
+              router.push({ pathname: ROUTES.LECTURER_CLASS.ATTENDANCE, params: { id: cls.id } })
+            }
+            className="bg-white rounded-[20px] p-4 gap-3"
+          >
+            <View className="flex-row items-center gap-5 min-h-[56px]">
+              <Text className="text-[24px] font-medium text-[#475569]">{item.orderLabel}</Text>
+              <View className="flex-1 gap-1">
+                <Text className="text-[14px] font-semibold text-[#0f172a]">{item.dateLabel}</Text>
+                <Text className="text-[12px] text-[#2563eb]">{item.slotLabel}</Text>
               </View>
-
-              {/* Stacked Progress Bar */}
-              <View className="h-2.5 flex-row overflow-hidden rounded-full bg-background">
-                <View style={{ width: `${presentPct}%` }} className="bg-[#15803d]" />
-                <View style={{ width: `${latePct}%` }} className="bg-[#d97706]" />
-                <View style={{ width: `${excusedPct}%` }} className="bg-[#2563eb]" />
-                <View style={{ width: `${absentPct}%` }} className="bg-[#dc2626]" />
+              <View className="w-[44px] h-[44px] rounded-full bg-[#2563eb] items-center justify-center">
+                <ChevronRight size={22} color="#ffffff" />
               </View>
-
-              <View className="flex-row flex-wrap items-center justify-between gap-2">
-                <Text className="text-[12px] font-medium text-[#15803d]">
-                  Có mặt: {session.present}
-                </Text>
-                <Text className="text-[12px] font-medium text-[#b91c1c]">
-                  Vắng: {session.absent}
-                </Text>
-                <Text className="text-[12px] font-medium text-[#a45309]">
-                  Trễ: {session.late}
-                </Text>
-                <Text className="text-[12px] font-medium text-primary">
-                  Có phép: {session.excused}
-                </Text>
-              </View>
-
-              {isOpen ? (
-                <View className="mt-1 gap-2.5 border-t border-border pt-3">
-                  <Text className="text-[12px] text-ink-secondary">
-                    Sĩ số buổi học: {session.total} sinh viên · Ghi nhận đầy đủ trạng thái chuyên cần.
-                  </Text>
-                  <Pressable
-                    onPress={() =>
-                      router.push({
-                        pathname: ROUTES.LECTURER_CLASS.ATTENDANCE,
-                        params: { id: cls.id },
-                      })
-                    }
-                    className="self-start rounded-[10px] bg-primary-soft px-3.5 py-2">
-                    <Text className="text-[12px] font-semibold text-primary">
-                      Chỉnh sửa điểm danh buổi này
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </Pressable>
-          );
-        })}
+            </View>
+            <Text className="text-[12px] text-[#475569]">
+              Có mặt {item.present} · Vắng {item.absent} · Trễ {item.late} · Phép {item.excused}
+            </Text>
+          </Pressable>
+        ))}
       </ScrollView>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

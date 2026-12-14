@@ -1,53 +1,71 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, Check, Send } from 'lucide-react-native';
+import { Calendar, Check, CheckCircle2, Clock, Video } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScreenContainer } from '@/components/layout';
-import { Badge, Button, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { type MockLesson, useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
-import { cn } from '@/utils';
+
+const PUBLISH_GROUPS = [
+  { id: 'cls-ux01', name: 'Giải tích 1 – Nhóm 02', shortName: 'Nhóm 02', studentCount: 60 },
+  { id: 'cls-rn02', name: 'Giải tích 1 – Nhóm 03', shortName: 'Nhóm 03', studentCount: 58 },
+  { id: 'cls-gt04', name: 'Giải tích 1 – Nhóm 04', shortName: 'Nhóm 04', studentCount: 55 },
+];
 
 /**
- * F066 (Đăng & hẹn giờ cho nhiều nhóm lớp) & F066-S (Đăng bài giảng thành công)
+ * F066 (BottomSheet Đăng & hẹn giờ) & F066-S (Đã hẹn giờ / Đã đăng bài giảng thành công)
  */
 export default function PublishLessonScreen() {
-  const { title, chapter, type } = useLocalSearchParams<{
+  const { classId, title, chapter, type } = useLocalSearchParams<{
+    classId?: string;
     title?: string;
     chapter?: string;
     type?: string;
   }>();
 
-  const classes = useMockDbStore((s) => s.classes);
   const createLesson = useMockDbStore((s) => s.createLesson);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const activeClasses = useMemo(
-    () => classes.filter((c) => c.status === 'active'),
-    [classes]
-  );
-
   const [selectedIds, setSelectedIds] = useState<string[]>([
-    activeClasses[0]?.id ?? 'cls-ux01',
+    PUBLISH_GROUPS.some((g) => g.id === classId) ? (classId as string) : PUBLISH_GROUPS[0].id,
+    PUBLISH_GROUPS[1].id,
   ]);
-  const [publishMode, setPublishMode] = useState<'now' | 'schedule'>('now');
-  const [scheduleDate, setScheduleDate] = useState('16/10/2026');
-  const [scheduleTime, setScheduleTime] = useState('08:00');
+  const [publishMode, setPublishMode] = useState<'now' | 'schedule'>('schedule');
+  const [scheduleDate, setScheduleDate] = useState('15/10/2026');
+  const [scheduleTime, setScheduleTime] = useState('07:00');
+  const [notifyStudents, setNotifyStudents] = useState(true);
   const [publishedSuccess, setPublishedSuccess] = useState(false);
 
-  const lessonTitle = title || 'Bài 05: Nguyên lý phân cấp thị giác trong Mobile UI';
-  const chapterTitle = chapter || 'Chương 2 · Quy trình UX Research';
+  const lessonTitle = title || 'Định nghĩa đạo hàm';
+  const chapterTitle = chapter || 'Chương 2 · Đạo hàm và vi phân';
   const lessonType: MockLesson['type'] =
     type === 'reading' || type === 'pdf' ? type : 'video';
 
-  const toggleClass = (classId: string) => {
+  const formatSummary =
+    lessonType === 'video'
+      ? 'Video · 20 phút'
+      : lessonType === 'pdf'
+        ? 'PDF · 12 trang'
+        : 'Bài đọc · 10 phút';
+
+  const selectedGroups = useMemo(
+    () => PUBLISH_GROUPS.filter((g) => selectedIds.includes(g.id)),
+    [selectedIds]
+  );
+
+  const totalStudents = useMemo(
+    () => selectedGroups.reduce((sum, g) => sum + g.studentCount, 0),
+    [selectedGroups]
+  );
+
+  const toggleGroup = (groupId: string) => {
     setSelectedIds((prev) =>
-      prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]
+      prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId]
     );
   };
 
@@ -60,9 +78,9 @@ export default function PublishLessonScreen() {
     const scheduledLabel =
       publishMode === 'schedule' ? `Mở lúc ${scheduleTime} · ${scheduleDate}` : undefined;
 
-    for (const classId of selectedIds) {
+    for (const targetClassId of selectedIds) {
       createLesson({
-        classId,
+        classId: targetClassId,
         chapterTitle,
         title: lessonTitle,
         type: lessonType,
@@ -72,205 +90,324 @@ export default function PublishLessonScreen() {
 
     showToast(
       publishMode === 'schedule'
-        ? `Đã hẹn giờ mở bài cho ${selectedIds.length} lớp`
-        : `Đã đăng bài giảng tới ${selectedIds.length} lớp`,
+        ? `Đã hẹn giờ đăng cho ${selectedIds.length} nhóm lớp`
+        : `Đã đăng bài giảng tới ${selectedIds.length} nhóm lớp`,
       'success'
     );
     setPublishedSuccess(true);
   };
 
-  // F066-S: Success state
+  // F066-S: Success state matching Figma frame
   if (publishedSuccess) {
+    const isScheduled = publishMode === 'schedule';
     return (
-      <ScreenContainer className="bg-background">
-        <View className="flex-1 items-center justify-center px-6">
-          <View className="w-full items-center gap-4 rounded-[24px] bg-surface p-6">
+      <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
+        {/* Header */}
+        <View className="h-[56px] flex-row items-center gap-3 bg-[#f8fafc] px-5">
+          <Pressable
+            onPress={() => router.replace(ROUTES.LECTURER_LESSONS.MANAGE)}
+            className="h-[44px] w-[44px] items-start justify-center">
             <Image
-              source={require('@/assets/figma/icon-check-success.svg')}
-              style={{ width: 64, height: 64 }}
+              source={require('@/assets/figma/icon-back.svg')}
+              style={{ width: 24, height: 24 }}
               contentFit="contain"
             />
+          </Pressable>
+          <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Tạo bài giảng</Text>
+        </View>
 
-            <View className="items-center gap-1.5">
-              <Text className="text-center text-[20px] font-bold text-ink-primary">
-                {publishMode === 'schedule'
-                  ? 'Đã hẹn giờ đăng bài giảng!'
-                  : 'Đăng bài giảng thành công!'}
-              </Text>
-              <Text className="text-center text-[14px] leading-[20px] text-ink-secondary">
-                &ldquo;{lessonTitle}&rdquo; đã được áp dụng cho {selectedIds.length} nhóm lớp.
-              </Text>
-            </View>
-
-            <View className="w-full gap-2 rounded-[16px] bg-primary-soft p-4">
-              <Text className="text-[12px] font-semibold text-primary">THÔNG TIN XUẤT BẢN</Text>
-              <Text className="text-[13px] font-semibold text-ink-primary">{chapterTitle}</Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Trạng thái:{' '}
-                {publishMode === 'schedule'
-                  ? `Tự động mở lúc ${scheduleTime} ngày ${scheduleDate}`
-                  : 'Hiển thị ngay cho sinh viên'}
-              </Text>
-            </View>
-
-            <View className="w-full gap-2.5 pt-2">
-              <Button
-                label="Về quản lý bài giảng"
-                onPress={() => router.replace(ROUTES.LECTURER_LESSONS.MANAGE)}
-              />
-              <Button
-                variant="outline"
-                label="Xem trước như sinh viên"
-                onPress={() =>
-                  router.push({
-                    pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
-                    params: { title: lessonTitle, chapter: chapterTitle, type: lessonType },
-                  })
-                }
-              />
-            </View>
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 28,
+            paddingBottom: 140,
+            gap: 20,
+            alignItems: 'center',
+          }}
+          showsVerticalScrollIndicator={false}>
+          {/* 72x72 soft-blue circular icon container */}
+          <View className="h-[72px] w-[72px] items-center justify-center rounded-full bg-[#dbeafe]">
+            {isScheduled ? (
+              <Clock size={34} color={NetHocColors.primary} />
+            ) : (
+              <CheckCircle2 size={34} color={NetHocColors.primary} />
+            )}
           </View>
-        </View>
-      </ScreenContainer>
-    );
-  }
 
-  return (
-    <ScreenContainer className="bg-background">
-      {/* Header */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
-        </Pressable>
-        <Text className="text-[16px] font-bold text-ink-primary">Đăng & hẹn giờ bài giảng</Text>
-      </View>
-
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 16 }}
-        showsVerticalScrollIndicator={false}>
-        {/* Lesson preview summary */}
-        <View className="gap-1.5 rounded-[18px] bg-primary-soft p-4">
-          <Badge
-            label={lessonType === 'video' ? 'Video' : lessonType === 'pdf' ? 'Slide PDF' : 'Bài đọc'}
-            tone="primary"
-          />
-          <Text className="mt-1 text-[16px] font-bold text-ink-primary">{lessonTitle}</Text>
-          <Text className="text-[12px] text-ink-secondary">{chapterTitle}</Text>
-        </View>
-
-        {/* Multi-select class groups */}
-        <View className="gap-3 rounded-[20px] bg-surface p-4">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[15px] font-bold text-ink-primary">Chọn nhóm lớp áp dụng</Text>
-            <Text className="text-[12px] font-semibold text-primary">
-              Đã chọn {selectedIds.length}/{activeClasses.length}
+          <View className="items-center gap-2 px-2">
+            <Text className="text-center text-[24px] font-bold tracking-[-0.5px] text-[#0f172a]">
+              {isScheduled ? 'Đã hẹn giờ đăng bài giảng' : 'Đã đăng bài giảng'}
+            </Text>
+            <Text className="text-center text-[14px] leading-[20px] text-[#475569]">
+              {isScheduled
+                ? `Bài giảng sẽ tự động đăng lúc ${scheduleTime} ngày ${scheduleDate} cho các nhóm đã chọn.`
+                : 'Bài giảng đã hiển thị cho sinh viên ở các nhóm lớp đã chọn.'}
             </Text>
           </View>
 
-          {activeClasses.map((cls) => {
-            const checked = selectedIds.includes(cls.id);
-            return (
-              <Pressable
-                key={cls.id}
-                onPress={() => toggleClass(cls.id)}
-                className={cn(
-                  'flex-row items-center gap-3 rounded-[14px] border p-3.5',
-                  checked ? 'border-primary bg-primary-soft/50' : 'border-border bg-background'
-                )}>
-                <View
-                  className={cn(
-                    'h-5 w-5 items-center justify-center rounded-[6px] border',
-                    checked ? 'border-primary bg-primary' : 'border-slate-300 bg-surface'
-                  )}>
-                  {checked ? <Check size={13} color="#ffffff" /> : null}
-                </View>
-                <View className="flex-1">
-                  <Text className="text-[14px] font-bold text-ink-primary">{cls.name}</Text>
-                  <Text className="text-[12px] text-ink-secondary">
-                    Mã {cls.code} · {cls.studentCount} sinh viên
+          {/* Soft-blue Summary Card */}
+          <View className="w-full gap-3 rounded-[20px] bg-[#dbeafe] p-4">
+            <View className="self-start rounded-full bg-white px-2.5 py-1">
+              <Text className="text-[12px] font-semibold text-[#2563eb]">
+                {isScheduled ? 'Đã hẹn giờ' : 'Đã đăng'}
+              </Text>
+            </View>
+
+            <View className="gap-1">
+              <Text className="text-[17px] font-bold text-[#0f172a]">{lessonTitle}</Text>
+              <Text className="text-[12px] text-[#475569]">
+                Chương 2 · ThS. Lý Quỳnh Trân
+              </Text>
+            </View>
+
+            <View className="h-[1px] bg-[#bfdbfe]" />
+
+            <View className="gap-2">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-[#475569]">Nội dung</Text>
+                <Text className="text-[13px] font-semibold text-[#0f172a]">{formatSummary}</Text>
+              </View>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-[#475569]">Lớp nhận bài</Text>
+                <Text className="text-[13px] font-semibold text-[#0f172a]">
+                  {selectedGroups.map((g) => g.shortName).join(', ')}
+                </Text>
+              </View>
+              {isScheduled ? (
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[13px] text-[#475569]">Thời gian đăng</Text>
+                  <Text className="text-[13px] font-semibold text-[#2563eb]">
+                    {scheduleTime} · {scheduleDate}
                   </Text>
                 </View>
+              ) : null}
+            </View>
+
+            <Text className="pt-1 text-[12px] leading-[18px] text-[#475569]">
+              {notifyStudents
+                ? `Sinh viên (${totalStudents} người) sẽ nhận thông báo khi bài giảng được đăng.`
+                : 'Không gửi thông báo tự động khi bài giảng được đăng.'}
+            </Text>
+          </View>
+        </ScrollView>
+
+        {/* Bottom 2 Fixed Buttons matching Figma F066-S */}
+        <View className="gap-2.5 bg-[#f8fafc] px-5 pb-5 pt-3">
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
+                params: {
+                  title: lessonTitle,
+                  chapter: chapterTitle,
+                  type: lessonType,
+                  courseName: selectedGroups[0]?.name ?? 'Giải tích 1 – Nhóm 02',
+                },
+              })
+            }
+            className="h-[52px] items-center justify-center rounded-[12px] bg-[#2563eb]">
+            <Text className="text-[14px] font-semibold text-white">Xem bài giảng</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.replace(ROUTES.LECTURER_LESSONS.MANAGE)}
+            className="h-[52px] items-center justify-center rounded-[12px] border border-[#2563eb] bg-white">
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Về quản lý bài giảng</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // F066: Dimmed Tạo bài giảng backdrop + BottomSheet Đăng & hẹn giờ
+  return (
+    <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
+      {/* Background faint preview of F064 Tạo bài giảng */}
+      <View className="flex-1">
+        <View className="h-[56px] flex-row items-center gap-3 px-5 opacity-40">
+          <Image
+            source={require('@/assets/figma/icon-back.svg')}
+            style={{ width: 24, height: 24 }}
+            contentFit="contain"
+          />
+          <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Tạo bài giảng</Text>
+        </View>
+
+        <View className="gap-3 px-5 pt-2 opacity-40">
+          <Text className="text-[12px] text-[#475569]">
+            Giải tích 1 – Nhóm 02 · Chương 2 · ThS. Lý Quỳnh Trân
+          </Text>
+          <View className="flex-row items-center gap-3 rounded-[12px] bg-[#dbeafe] p-3">
+            <Video size={22} color="#64748b" />
+            <View className="flex-1">
+              <Text className="text-[14px] font-semibold text-[#0f172a]">
+                Dinh_nghia_dao_ham.mp4
+              </Text>
+              <Text className="text-[12px] text-[#475569]">20 phút · 142 MB · Đã tải lên</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Dimmed overlay + anchored BottomSheet */}
+        <View className="absolute inset-0 justify-end bg-[#0f172a66]">
+          <Pressable className="flex-1" onPress={() => router.back()} />
+
+          <View className="max-h-[86%] rounded-t-[32px] bg-white px-5 pb-6 pt-3">
+            {/* Sheet handle */}
+            <View className="mb-3 h-[4px] w-[40px] self-center rounded-full bg-[#e2e8f0]" />
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ gap: 16, paddingBottom: 8 }}>
+              {/* Sheet Title */}
+              <View className="gap-1">
+                <Text className="text-[24px] font-bold tracking-[-0.5px] text-[#0f172a]">
+                  Đăng & hẹn giờ
+                </Text>
+                <Text className="text-[13px] text-[#475569]">
+                  {lessonTitle} · {formatSummary.replace(' · ', ' ')}
+                </Text>
+              </View>
+
+              {/* Multi-group Checkboxes */}
+              <View className="gap-2.5">
+                <Text className="text-[13px] font-semibold text-[#0f172a]">
+                  Chọn nhóm đăng · Đã chọn {selectedIds.length} nhóm
+                </Text>
+
+                {PUBLISH_GROUPS.map((group) => {
+                  const checked = selectedIds.includes(group.id);
+                  return (
+                    <Pressable
+                      key={group.id}
+                      onPress={() => toggleGroup(group.id)}
+                      className={`flex-row items-center gap-3 rounded-[14px] border p-3.5 ${
+                        checked
+                          ? 'border-[#2563eb] bg-[#dbeafe]'
+                          : 'border-[#e2e8f0] bg-white'
+                      }`}>
+                      <View
+                        className={`h-[20px] w-[20px] items-center justify-center rounded-[6px] border ${
+                          checked
+                            ? 'border-[#2563eb] bg-[#2563eb]'
+                            : 'border-[#cbd5e1] bg-white'
+                        }`}>
+                        {checked ? <Check size={14} color="#ffffff" /> : null}
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-[14px] font-semibold text-[#0f172a]">
+                          {group.name}
+                        </Text>
+                        <Text className="text-[12px] text-[#475569]">
+                          {group.studentCount} sinh viên
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Timing Radio Row */}
+              <View className="gap-2.5">
+                <Text className="text-[13px] font-semibold text-[#0f172a]">Thời điểm đăng</Text>
+                <View className="flex-row gap-2.5">
+                  {(
+                    [
+                      { key: 'now', label: 'Đăng ngay' },
+                      { key: 'schedule', label: 'Hẹn giờ' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = publishMode === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => setPublishMode(opt.key)}
+                        className={`h-[44px] flex-1 flex-row items-center gap-2.5 rounded-[12px] border px-3.5 ${
+                          active
+                            ? 'border-[#2563eb] bg-[#dbeafe]'
+                            : 'border-[#e2e8f0] bg-white'
+                        }`}>
+                        <View
+                          className={`h-[18px] w-[18px] items-center justify-center rounded-full border ${
+                            active ? 'border-[#2563eb]' : 'border-[#cbd5e1]'
+                          }`}>
+                          {active ? (
+                            <View className="h-[10px] w-[10px] rounded-full bg-[#2563eb]" />
+                          ) : null}
+                        </View>
+                        <Text
+                          className={`text-[14px] font-semibold ${
+                            active ? 'text-[#2563eb]' : 'text-[#0f172a]'
+                          }`}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {publishMode === 'schedule' ? (
+                  <View className="flex-row gap-2.5 pt-1">
+                    <View className="flex-1 gap-1">
+                      <Text className="text-[12px] text-[#475569]">Ngày đăng</Text>
+                      <View className="h-[44px] flex-row items-center gap-2 rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] px-3">
+                        <Calendar size={16} color="#64748b" />
+                        <TextInput
+                          value={scheduleDate}
+                          onChangeText={setScheduleDate}
+                          placeholder="DD/MM/YYYY"
+                          className="flex-1 text-[14px] text-[#0f172a]"
+                        />
+                      </View>
+                    </View>
+                    <View className="flex-1 gap-1">
+                      <Text className="text-[12px] text-[#475569]">Giờ đăng</Text>
+                      <View className="h-[44px] flex-row items-center gap-2 rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] px-3">
+                        <Clock size={16} color="#64748b" />
+                        <TextInput
+                          value={scheduleTime}
+                          onChangeText={setScheduleTime}
+                          placeholder="HH:mm"
+                          className="flex-1 text-[14px] text-[#0f172a]"
+                        />
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Left-Switch Notification Toggle */}
+              <View className="gap-1.5">
+                <View className="flex-row items-center gap-3">
+                  <Switch
+                    value={notifyStudents}
+                    onValueChange={setNotifyStudents}
+                    trackColor={{ false: '#cbd5e1', true: '#2563eb' }}
+                    thumbColor="#ffffff"
+                  />
+                  <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+                    Gửi thông báo cho sinh viên
+                  </Text>
+                </View>
+                <Text className="text-[12px] text-[#475569]">
+                  Thông báo tới {totalStudents} sinh viên khi bài được đăng.
+                </Text>
+              </View>
+
+              {/* Primary Pill CTA */}
+              <Pressable
+                onPress={handlePublish}
+                className="mt-1 h-[48px] items-center justify-center rounded-full bg-[#2563eb]">
+                <Text className="text-[14px] font-semibold text-white">
+                  {publishMode === 'schedule'
+                    ? `Hẹn giờ đăng cho ${selectedIds.length} nhóm`
+                    : `Đăng ngay cho ${selectedIds.length} nhóm`}
+                </Text>
               </Pressable>
-            );
-          })}
+            </ScrollView>
+          </View>
         </View>
-
-        {/* Schedule Mode Card */}
-        <View className="gap-3 rounded-[20px] bg-surface p-4">
-          <Text className="text-[15px] font-bold text-ink-primary">Thời điểm xuất bản</Text>
-
-          <Pressable
-            onPress={() => setPublishMode('now')}
-            className={cn(
-              'flex-row items-center gap-3 rounded-[14px] border p-3.5',
-              publishMode === 'now'
-                ? 'border-primary bg-primary-soft/50'
-                : 'border-border bg-background'
-            )}>
-            <Send size={18} color={NetHocColors.primary} />
-            <View className="flex-1">
-              <Text className="text-[14px] font-bold text-ink-primary">Đăng ngay bây giờ</Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Sinh viên có thể học và tải bài ngay lập tức
-              </Text>
-            </View>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setPublishMode('schedule')}
-            className={cn(
-              'flex-row items-center gap-3 rounded-[14px] border p-3.5',
-              publishMode === 'schedule'
-                ? 'border-primary bg-primary-soft/50'
-                : 'border-border bg-background'
-            )}>
-            <CalendarClock size={18} color={NetHocColors.primary} />
-            <View className="flex-1">
-              <Text className="text-[14px] font-bold text-ink-primary">Hẹn giờ mở bài</Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Bài học hiển thị trạng thái khóa cho đến giờ hẹn
-              </Text>
-            </View>
-          </Pressable>
-
-          {publishMode === 'schedule' ? (
-            <View className="flex-row gap-3 pt-1">
-              <View className="flex-1">
-                <TextField
-                  label="Ngày mở bài"
-                  value={scheduleDate}
-                  onChangeText={setScheduleDate}
-                  placeholder="DD/MM/YYYY"
-                />
-              </View>
-              <View className="flex-1">
-                <TextField
-                  label="Giờ mở bài"
-                  value={scheduleTime}
-                  onChangeText={setScheduleTime}
-                  placeholder="HH:mm"
-                />
-              </View>
-            </View>
-          ) : null}
-        </View>
-      </ScrollView>
-
-      {/* Bottom Submit CTA */}
-      <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          label={publishMode === 'schedule' ? 'Xác nhận hẹn giờ đăng' : 'Đăng bài giảng ngay'}
-          onPress={handlePublish}
-        />
       </View>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

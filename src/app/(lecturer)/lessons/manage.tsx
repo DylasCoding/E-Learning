@@ -1,361 +1,500 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
+  BookOpen,
+  Check,
   ChevronDown,
-  Eye,
-  FileText,
-  FolderOpen,
-  GripVertical,
-  MoreVertical,
-  PlayCircle,
-  Plus,
+  ChevronRight,
+  Folder,
+  PlusCircle,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Badge, BottomSheet, Button, EmptyState } from '@/components/ui';
-import { ROUTES } from '@/constants/routes';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
-import { type MockLesson, useMockDbStore } from '@/mocks';
-import { cn } from '@/utils';
+import { ROUTES } from '@/constants/routes';
+import { useMockDbStore } from '@/mocks/db';
+import { useToastStore } from '@/store';
 
-type LessonStatusFilter = 'all' | 'published' | 'scheduled' | 'draft';
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
+const GRIP_ICON = require('@/assets/figma/icon-grip-vertical.svg');
 
-interface LecturerLessonItem {
+interface ManagedLesson {
   id: string;
-  chapterTitle: string;
+  chapterId: string;
+  orderLabel: string;
   title: string;
-  type: MockLesson['type'];
-  durationLabel: string;
-  publishState: 'published' | 'scheduled' | 'draft';
-  scheduleNote?: string;
+  status: 'published' | 'scheduled' | 'draft';
+  formatLabel: string;
+  metaLine: string;
 }
 
-/**
- * F063 — Quản lý bài giảng khớp Figma node 759:21457
- */
-export default function LecturerManageLessonsScreen() {
+interface ManagedChapter {
+  id: string;
+  title: string;
+}
+
+const COURSE_OPTIONS = [
+  { id: 'course-gt1', label: 'Giải tích 1 – Nhóm 02', empty: false },
+  { id: 'course-dstt', label: 'Đại số tuyến tính – Nhóm 01', empty: true },
+];
+
+const INITIAL_CHAPTERS: ManagedChapter[] = [
+  { id: 'ch-1', title: 'Chương 1 · Giới hạn và liên tục' },
+  { id: 'ch-2', title: 'Chương 2 · Đạo hàm và vi phân' },
+];
+
+const INITIAL_LESSONS: ManagedLesson[] = [
+  {
+    id: 'ml-1',
+    chapterId: 'ch-1',
+    orderLabel: '01',
+    title: '01. Khái niệm giới hạn dãy số',
+    status: 'published',
+    formatLabel: 'Video · 15 phút',
+    metaLine: 'Đã xem 45/60 sinh viên',
+  },
+  {
+    id: 'ml-2',
+    chapterId: 'ch-1',
+    orderLabel: '02',
+    title: '02. Giới hạn hàm số một biến',
+    status: 'scheduled',
+    formatLabel: 'Bài đọc',
+    metaLine: '07:00 · 20/10/2026 · Chưa đăng',
+  },
+  {
+    id: 'ml-3',
+    chapterId: 'ch-2',
+    orderLabel: '03',
+    title: '03. Định nghĩa đạo hàm',
+    status: 'draft',
+    formatLabel: 'Video · 20 phút',
+    metaLine: 'Chỉ giảng viên nhìn thấy · Chưa đăng',
+  },
+];
+
+const CLASS_TABS = ['Bảng tin', 'Bài giảng', 'Bài tập', 'Sinh viên'] as const;
+
+export default function LecturerLessonsManageScreen() {
+  const { classId } = useLocalSearchParams<{ classId?: string }>();
   const classes = useMockDbStore((s) => s.classes);
-  const storeLessons = useMockDbStore((s) => s.lessons);
+  const showToast = useToastStore((s) => s.show);
 
-  const activeClasses = useMemo(
-    () => classes.filter((c) => c.status === 'active'),
-    [classes]
+  const cls = useMemo(
+    () => classes.find((c) => c.id === classId) ?? classes[0],
+    [classes, classId]
   );
 
-  const [selectedClassId, setSelectedClassId] = useState(
-    activeClasses[0]?.id ?? classes[0]?.id ?? 'cls-ux01'
-  );
-  const [statusFilter, setStatusFilter] = useState<LessonStatusFilter>('all');
-  const [showClassSheet, setShowClassSheet] = useState(false);
-  const [showMenuSheet, setShowMenuSheet] = useState(false);
+  const [selectedCourseId, setSelectedCourseId] = useState(COURSE_OPTIONS[0].id);
+  const [coursePickerOpen, setCoursePickerOpen] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [chapters, setChapters] = useState<ManagedChapter[]>(INITIAL_CHAPTERS);
+  const [lessons, setLessons] = useState<ManagedLesson[]>(INITIAL_LESSONS);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [actionLesson, setActionLesson] = useState<ManagedLesson | null>(null);
 
-  const selectedClass =
-    classes.find((c) => c.id === selectedClassId) ?? activeClasses[0] ?? classes[0];
+  const selectedCourse =
+    COURSE_OPTIONS.find((c) => c.id === selectedCourseId) ?? COURSE_OPTIONS[0];
+  const isEmpty = selectedCourse.empty || lessons.length === 0;
 
-  const mappedLessons = useMemo<LecturerLessonItem[]>(() => {
-    const classStoreLessons = storeLessons.filter((l) => l.classId === selectedClass.id);
-    const items: LecturerLessonItem[] = classStoreLessons.map((l) => {
-      const mins = Math.max(1, Math.round(l.durationSeconds / 60));
-      const publishState: LecturerLessonItem['publishState'] = l.unlockAtLabel
-        ? 'scheduled'
-        : 'published';
-      return {
-        id: l.id,
-        chapterTitle: l.chapterTitle,
-        title: l.title,
-        type: l.type,
-        durationLabel:
-          l.type === 'video'
-            ? `Video · ${mins} phút`
-            : l.type === 'pdf'
-              ? 'Slide PDF'
-              : `Bài đọc · ${mins} phút`,
-        publishState,
-        scheduleNote: l.unlockAtLabel,
-      };
-    });
-
-    // Include one realistic draft item for UX01 so all 3 Figma badges (Đã đăng / Hẹn giờ / Nháp) are visible
-    if (selectedClass.id === 'cls-ux01') {
-      items.push({
-        id: 'les-draft-1',
-        chapterTitle: 'Chương 2 · Quy trình UX Research',
-        title: 'Bài 05: Thực hành tổng hợp Persona & Empathy Map',
-        type: 'reading',
-        durationLabel: 'Bài đọc · Đang soạn',
-        publishState: 'draft',
+  const handleTabPress = (tab: (typeof CLASS_TABS)[number]) => {
+    if (tab === 'Bài giảng') return;
+    if (tab === 'Bảng tin') {
+      router.push({ pathname: ROUTES.LECTURER_CLASS.DETAIL, params: { id: cls?.id ?? 'cls-ux01' } });
+      return;
+    }
+    if (tab === 'Sinh viên') {
+      router.push({
+        pathname: ROUTES.LECTURER_CLASS.STUDENTS,
+        params: { id: cls?.id ?? 'cls-ux01' },
       });
+      return;
     }
+    showToast('Danh sách bài đã giao (F069) sẽ hoàn thiện ở Phase 7.', 'info');
+  };
 
-    return items;
-  }, [storeLessons, selectedClass.id]);
+  const handleAddChapter = () => {
+    const nextNum = chapters.length + 1;
+    setChapters((prev) => [
+      ...prev,
+      { id: `ch-${Date.now()}`, title: `Chương ${nextNum} · Tích phân và ứng dụng` },
+    ]);
+    showToast(`Đã thêm Chương ${nextNum}.`, 'success');
+  };
 
-  const filteredLessons = useMemo(() => {
-    if (statusFilter === 'all') return mappedLessons;
-    return mappedLessons.filter((l) => l.publishState === statusFilter);
-  }, [mappedLessons, statusFilter]);
-
-  const chapters = useMemo(() => {
-    const map = new Map<string, LecturerLessonItem[]>();
-    for (const item of filteredLessons) {
-      const existing = map.get(item.chapterTitle) ?? [];
-      existing.push(item);
-      map.set(item.chapterTitle, existing);
-    }
-    return Array.from(map.entries());
-  }, [filteredLessons]);
-
-  const renderPublishBadge = (state: LecturerLessonItem['publishState']) => {
-    if (state === 'published') return <Badge label="Đã đăng" tone="success" />;
-    if (state === 'scheduled') return <Badge label="Hẹn giờ" tone="warning" />;
-    return <Badge label="Nháp" tone="neutral" />;
+  const handleMoveLesson = (lesson: ManagedLesson, dir: -1 | 1) => {
+    setLessons((prev) => {
+      const idx = prev.findIndex((l) => l.id === lesson.id);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [removed] = copy.splice(idx, 1);
+      copy.splice(target, 0, removed);
+      return copy;
+    });
+    setActionLesson(null);
   };
 
   return (
-    <ScreenContainer className="bg-background">
-      {/* Header matching Figma F063 */}
-      <View className="h-12 flex-row items-center justify-between px-5">
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            className="h-9 w-9 items-start justify-center">
-            <Image
-              source={require('@/assets/figma/icon-back.svg')}
-              style={{ width: 22, height: 22 }}
-              contentFit="contain"
-            />
-          </Pressable>
-          <Text className="text-[16px] font-bold text-ink-primary">Quản lý bài giảng</Text>
-        </View>
-
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+      {/* Header */}
+      <View className="bg-[#f8fafc] h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
-          onPress={() => setShowMenuSheet(true)}
-          hitSlop={10}
-          className="h-9 w-9 items-center justify-center">
-          <MoreVertical size={20} color={NetHocColors.textPrimary} />
+          onPress={() => router.back()}
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
+        </Pressable>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Bài giảng</Text>
+        <Pressable
+          onPress={() => setHeaderMenuOpen(true)}
+          className="w-[44px] h-[44px] items-center justify-center"
+        >
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </Pressable>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 28, gap: 16 }}
-        showsVerticalScrollIndicator={false}>
-        {/* Title + Course Dropdown */}
-        <View className="gap-3 px-5 pt-1">
-          <Text className="text-[22px] font-bold leading-[28px] text-ink-primary">
-            Quản lý bài giảng học phần.
-          </Text>
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 110, gap: 20 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text className="text-[26px] font-bold text-[#0f172a] leading-[32px]">
+          Quản lý bài giảng học phần.
+        </Text>
 
+        {/* Course Selector Dropdown (F063 default <-> empty prototype switch) */}
+        <View className="gap-1.5">
+          <Text className="text-[13px] text-[#0f172a]">Học phần</Text>
           <Pressable
-            onPress={() => setShowClassSheet(true)}
-            className="flex-row items-center justify-between rounded-[14px] bg-surface px-4 py-3">
-            <View className="flex-1 pr-2">
-              <Text className="text-[11px] font-semibold text-ink-secondary">HỌC PHẦN</Text>
-              <Text className="text-[14px] font-bold text-ink-primary" numberOfLines={1}>
-                {selectedClass.name}
-              </Text>
-            </View>
-            <ChevronDown size={18} color={NetHocColors.textSecondary} />
+            onPress={() => setCoursePickerOpen(true)}
+            className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-4 flex-row items-center justify-between"
+          >
+            <Text className="text-[14px] text-[#0f172a]">{selectedCourse.label}</Text>
+            <ChevronDown size={16} color="#94a3b8" />
           </Pressable>
         </View>
 
-        {/* Underline Filter Tabs matching Figma F063 */}
-        <View className="flex-row border-b border-border px-5">
-          {(
-            [
-              { key: 'all', label: 'Tất cả' },
-              { key: 'published', label: 'Đã đăng' },
-              { key: 'scheduled', label: 'Hẹn giờ' },
-              { key: 'draft', label: 'Nháp' },
-            ] as const
-          ).map((tab) => {
-            const active = statusFilter === tab.key;
+        {/* 4 Underline Class Tabs */}
+        <View className="flex-row border-b border-[#e2e8f0]">
+          {CLASS_TABS.map((t) => {
+            const active = t === 'Bài giảng';
             return (
               <Pressable
-                key={tab.key}
-                onPress={() => setStatusFilter(tab.key)}
-                className={cn(
-                  'flex-1 items-center border-b-2 pb-3',
-                  active ? 'border-primary' : 'border-transparent'
-                )}>
+                key={t}
+                onPress={() => handleTabPress(t)}
+                className="flex-1 h-[44px] items-center justify-center relative"
+              >
                 <Text
-                  className={cn(
-                    'text-[13px] font-semibold',
-                    active ? 'text-primary' : 'text-ink-secondary'
-                  )}>
-                  {tab.label}
+                  className={`text-[13px] ${
+                    active ? 'font-semibold text-[#2563eb]' : 'text-[#475569]'
+                  }`}
+                >
+                  {t}
                 </Text>
+                {active && (
+                  <View className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563eb]" />
+                )}
               </Pressable>
             );
           })}
         </View>
 
-        {/* Reorder hint bar */}
-        <View className="mx-5 flex-row items-center justify-between rounded-[12px] bg-primary-soft px-3.5 py-2.5">
-          <View className="flex-row items-center gap-2">
-            <GripVertical size={15} color={NetHocColors.primary} />
-            <Text className="text-[12px] font-medium text-primary">
-              Giữ biểu tượng ⋮⋮ để sắp xếp thứ tự bài giảng
-            </Text>
-          </View>
-          <Pressable onPress={() => router.push(ROUTES.LECTURER_LESSONS.LIBRARY)}>
-            <Text className="text-[12px] font-bold text-primary">Thư viện</Text>
-          </Pressable>
-        </View>
-
-        {/* Chapters & Lessons */}
-        <View className="gap-5 px-5">
-          {chapters.length === 0 ? (
-            <EmptyState
-              title="Chưa có bài giảng nào"
-              description="Tạo bài giảng mới hoặc chọn học phần khác để quản lý nội dung."
-              actionLabel="+ Tạo bài giảng"
-              onAction={() => router.push(ROUTES.LECTURER_LESSONS.CREATE)}
-            />
-          ) : (
-            chapters.map(([chapterTitle, items]) => (
-              <View key={chapterTitle} className="gap-2.5">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-[14px] font-bold text-ink-primary">{chapterTitle}</Text>
-                  <Text className="text-[12px] font-medium text-ink-secondary">
-                    {items.length} bài
-                  </Text>
-                </View>
-
-                <View className="gap-2.5">
-                  {items.map((lesson) => (
-                    <Pressable
-                      key={lesson.id}
-                      onPress={() =>
-                        router.push({
-                          pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
-                          params: {
-                            title: lesson.title,
-                            chapter: lesson.chapterTitle,
-                            type: lesson.type,
-                          },
-                        })
-                      }
-                      className="flex-row items-center gap-3 rounded-[18px] bg-surface p-4 active:opacity-80">
-                      <GripVertical size={18} color="#94a3b8" />
-
-                      <View className="h-10 w-10 items-center justify-center rounded-[12px] bg-primary-soft">
-                        {lesson.type === 'video' ? (
-                          <PlayCircle size={20} color={NetHocColors.primary} />
-                        ) : (
-                          <FileText size={20} color={NetHocColors.primary} />
-                        )}
-                      </View>
-
-                      <View className="flex-1 gap-1">
-                        <Text
-                          className="text-[14px] font-bold leading-[19px] text-ink-primary"
-                          numberOfLines={2}>
-                          {lesson.title}
-                        </Text>
-                        <View className="flex-row flex-wrap items-center gap-2">
-                          <Text className="text-[12px] text-ink-secondary">
-                            {lesson.durationLabel}
-                          </Text>
-                          {lesson.scheduleNote ? (
-                            <Text className="text-[11px] font-medium text-[#a45309]">
-                              · {lesson.scheduleNote}
-                            </Text>
-                          ) : null}
-                        </View>
-                      </View>
-
-                      <View className="items-end gap-1.5">
-                        {renderPublishBadge(lesson.publishState)}
-                        <Eye size={15} color={NetHocColors.textSecondary} />
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
+        {isEmpty ? (
+          /* F063 Empty State matching Figma */
+          <View className="pt-8 gap-5">
+            <View className="bg-white rounded-[16px] p-6 items-center gap-3">
+              <View className="w-[44px] h-[44px] rounded-[12px] bg-[#dbeafe] items-center justify-center">
+                <BookOpen size={22} color={NetHocColors.primary} />
               </View>
-            ))
-          )}
-        </View>
+              <Text className="text-[18px] font-bold text-[#0f172a] w-full text-center">
+                Bài giảng đầu tiên của học phần
+              </Text>
+              <Text className="text-[14px] text-[#475569] leading-[20px] w-full text-center">
+                Tạo chương và thêm video, bài đọc hoặc PDF. Sinh viên sẽ thấy bài sau khi giảng
+                viên đăng.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: ROUTES.LECTURER_LESSONS.LIBRARY,
+                  params: { classId: cls?.id ?? 'cls-ux01' },
+                })
+              }
+            >
+              <Text className="text-[12px] text-[#475569]">
+                Gợi ý: Dùng lại tài liệu từ{' '}
+                <Text className="text-[#2563eb] font-semibold">thư viện</Text> để soạn nhanh hơn.
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Text className="text-[12px] text-[#475569]">
+              Giữ biểu tượng ⠿ để kéo, sắp xếp chương và bài.
+            </Text>
+
+            {/* Chapters & Lessons */}
+            <View className="gap-5">
+              {chapters.map((chapter) => {
+                const chapterLessons = lessons.filter((l) => l.chapterId === chapter.id);
+                const isCollapsed = Boolean(collapsed[chapter.id]);
+                return (
+                  <View key={chapter.id} className="gap-2">
+                    <Pressable
+                      onPress={() =>
+                        setCollapsed((prev) => ({ ...prev, [chapter.id]: !prev[chapter.id] }))
+                      }
+                      className="flex-row items-center gap-2 py-1"
+                    >
+                      <Image source={GRIP_ICON} style={{ width: 16, height: 24 }} contentFit="contain" />
+                      <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+                        {chapter.title}
+                      </Text>
+                      <Text className="text-[12px] text-[#475569]">
+                        {chapterLessons.length} bài
+                      </Text>
+                      {isCollapsed ? (
+                        <ChevronRight size={14} color="#94a3b8" />
+                      ) : (
+                        <ChevronDown size={14} color="#94a3b8" />
+                      )}
+                    </Pressable>
+
+                    {!isCollapsed &&
+                      chapterLessons.map((les) => {
+                        const badgeBg =
+                          les.status === 'published'
+                            ? '#dcfce7'
+                            : les.status === 'scheduled'
+                              ? '#fef3c7'
+                              : '#f1f5f9';
+                        const badgeText =
+                          les.status === 'published'
+                            ? '#15803d'
+                            : les.status === 'scheduled'
+                              ? '#a45309'
+                              : '#475569';
+                        const badgeLabel =
+                          les.status === 'published'
+                            ? 'Đã đăng'
+                            : les.status === 'scheduled'
+                              ? 'Hẹn giờ'
+                              : 'Nháp';
+
+                        return (
+                          <Pressable
+                            key={les.id}
+                            onPress={() =>
+                              router.push({
+                                pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
+                                params: {
+                                  title: les.title,
+                                  courseName: selectedCourse.label,
+                                  chapter: chapter.title,
+                                },
+                              })
+                            }
+                            className="bg-white rounded-[12px] px-2.5 py-2.5 flex-row items-center gap-2.5"
+                          >
+                            <Image source={GRIP_ICON} style={{ width: 16, height: 24 }} contentFit="contain" />
+
+                            <View className="flex-1 gap-1">
+                              <Text className="text-[14px] font-semibold text-[#0f172a]">
+                                {les.title}
+                              </Text>
+                              <View className="flex-row items-center gap-2">
+                                <View
+                                  className="px-2 py-0.5 rounded-full"
+                                  style={{ backgroundColor: badgeBg }}
+                                >
+                                  <Text
+                                    className="text-[12px] font-semibold"
+                                    style={{ color: badgeText }}
+                                  >
+                                    {badgeLabel}
+                                  </Text>
+                                </View>
+                                <Text className="text-[12px] text-[#475569]">
+                                  {les.formatLabel}
+                                </Text>
+                              </View>
+                              <Text className="text-[12px] text-[#475569]">{les.metaLine}</Text>
+                            </View>
+
+                            <Pressable
+                              onPress={() => setActionLesson(les)}
+                              className="w-8 h-8 items-center justify-center"
+                            >
+                              <Image source={MORE_ICON} style={{ width: 18, height: 18 }} contentFit="contain" />
+                            </Pressable>
+                          </Pressable>
+                        );
+                      })}
+                  </View>
+                );
+              })}
+            </View>
+
+            <Pressable onPress={handleAddChapter}>
+              <Text className="text-[14px] font-semibold text-[#2563eb]">+ Thêm chương</Text>
+            </Pressable>
+          </>
+        )}
       </ScrollView>
 
-      {/* Bottom Sticky CTA matching Figma F063 */}
-      <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          label="Tạo bài giảng"
-          leftIcon={<Plus size={18} color="#ffffff" />}
-          onPress={() => router.push(ROUTES.LECTURER_LESSONS.CREATE)}
-        />
+      {/* Fixed Primary Action Pill */}
+      <View className="bg-[#f8fafc] px-5 py-4">
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: ROUTES.LECTURER_LESSONS.CREATE,
+              params: { classId: cls?.id ?? 'cls-ux01' },
+            })
+          }
+          className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-white">+ Tạo bài giảng</Text>
+        </Pressable>
       </View>
 
       {/* Course Selector BottomSheet */}
       <BottomSheet
-        visible={showClassSheet}
+        visible={coursePickerOpen}
         title="Chọn học phần"
-        onClose={() => setShowClassSheet(false)}>
-        <View className="gap-2.5 pb-4">
-          {classes.map((c) => {
-            const selected = c.id === selectedClass.id;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => {
-                  setSelectedClassId(c.id);
-                  setShowClassSheet(false);
-                }}
-                className={cn(
-                  'rounded-[14px] border p-3.5',
-                  selected ? 'border-primary bg-primary-soft' : 'border-border bg-surface'
-                )}>
-                <Text className="text-[14px] font-bold text-ink-primary">{c.name}</Text>
-                <Text className="mt-0.5 text-[12px] text-ink-secondary">
-                  Mã {c.code} · {c.semester}
+        onClose={() => setCoursePickerOpen(false)}
+      >
+        <View className="gap-2">
+          {COURSE_OPTIONS.map((c) => (
+            <Pressable
+              key={c.id}
+              onPress={() => {
+                setSelectedCourseId(c.id);
+                setCoursePickerOpen(false);
+              }}
+              className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
+                selectedCourseId === c.id
+                  ? 'bg-[#dbeafe] border-[#2563eb]'
+                  : 'bg-white border-[#e2e8f0]'
+              }`}
+            >
+              <View>
+                <Text className="text-[14px] font-semibold text-[#0f172a]">{c.label}</Text>
+                <Text className="text-[12px] text-[#475569]">
+                  {c.empty ? 'Chưa có bài giảng (xem trạng thái rỗng)' : '2 chương · 3 bài giảng'}
                 </Text>
-              </Pressable>
-            );
-          })}
+              </View>
+              {selectedCourseId === c.id && (
+                <Check size={18} color={NetHocColors.primary} />
+              )}
+            </Pressable>
+          ))}
         </View>
       </BottomSheet>
 
-      {/* Overflow Menu BottomSheet */}
+      {/* Header More Actions Sheet (includes F068 Library navigation from prototype) */}
       <BottomSheet
-        visible={showMenuSheet}
+        visible={headerMenuOpen}
         title="Tùy chọn bài giảng"
-        onClose={() => setShowMenuSheet(false)}>
-        <View className="gap-2 pb-4">
+        onClose={() => setHeaderMenuOpen(false)}
+      >
+        <View className="gap-2">
           <Pressable
             onPress={() => {
-              setShowMenuSheet(false);
-              router.push(ROUTES.LECTURER_LESSONS.LIBRARY);
+              setHeaderMenuOpen(false);
+              router.push({
+                pathname: ROUTES.LECTURER_LESSONS.LIBRARY,
+                params: { classId: cls?.id ?? 'cls-ux01' },
+              });
             }}
-            className="flex-row items-center gap-3 rounded-[14px] bg-background p-4">
-            <FolderOpen size={20} color={NetHocColors.primary} />
-            <View className="flex-1">
-              <Text className="text-[14px] font-bold text-ink-primary">Thư viện tài liệu</Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Quản lý slide, video và biểu mẫu dùng chung
-              </Text>
-            </View>
+            className="flex-row items-center gap-3 p-3.5 rounded-[12px] bg-[#f8fafc]"
+          >
+            <Folder size={20} color={NetHocColors.primary} />
+            <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+              Thư viện tài liệu
+            </Text>
+            <ChevronRight size={18} color={NetHocColors.textSecondary} />
           </Pressable>
-
           <Pressable
             onPress={() => {
-              setShowMenuSheet(false);
-              router.push(ROUTES.LECTURER_LESSONS.CREATE);
+              setHeaderMenuOpen(false);
+              handleAddChapter();
             }}
-            className="flex-row items-center gap-3 rounded-[14px] bg-background p-4">
-            <Plus size={20} color={NetHocColors.primary} />
-            <View className="flex-1">
-              <Text className="text-[14px] font-bold text-ink-primary">Soạn bài giảng mới</Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Tạo nội dung video, bài đọc hoặc đính kèm PDF
-              </Text>
-            </View>
+            className="flex-row items-center gap-3 p-3.5 rounded-[12px] bg-[#f8fafc]"
+          >
+            <PlusCircle size={20} color={NetHocColors.primary} />
+            <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+              Thêm chương mới
+            </Text>
           </Pressable>
         </View>
       </BottomSheet>
-    </ScreenContainer>
+
+      {/* Lesson Row Options Sheet */}
+      <BottomSheet
+        visible={actionLesson !== null}
+        title={actionLesson?.title ?? 'Thao tác bài giảng'}
+        onClose={() => setActionLesson(null)}
+      >
+        {actionLesson && (
+          <View className="gap-2">
+            <Pressable
+              onPress={() => {
+                const t = actionLesson;
+                setActionLesson(null);
+                router.push({
+                  pathname: ROUTES.LECTURER_LESSONS.CREATE,
+                  params: { classId: cls?.id ?? 'cls-ux01', title: t.title },
+                });
+              }}
+              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+            >
+              <Text className="text-[14px] font-semibold text-[#0f172a]">Chỉnh sửa bài giảng</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                const t = actionLesson;
+                setActionLesson(null);
+                router.push({
+                  pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
+                  params: { title: t.title, courseName: selectedCourse.label },
+                });
+              }}
+              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+            >
+              <Text className="text-[14px] font-semibold text-[#0f172a]">
+                Xem trước như sinh viên
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => handleMoveLesson(actionLesson, -1)}
+              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+            >
+              <Text className="text-[14px] font-semibold text-[#0f172a]">Đẩy lên trên</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => handleMoveLesson(actionLesson, 1)}
+              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+            >
+              <Text className="text-[14px] font-semibold text-[#0f172a]">Đẩy xuống dưới</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setLessons((prev) => prev.filter((l) => l.id !== actionLesson.id));
+                setActionLesson(null);
+                showToast('Đã xóa bài giảng.', 'info');
+              }}
+              className="p-3.5 rounded-[12px] bg-[#fee2e2]"
+            >
+              <Text className="text-[14px] font-semibold text-[#b91c1c]">Xóa bài giảng</Text>
+            </Pressable>
+          </View>
+        )}
+      </BottomSheet>
+    </SafeAreaView>
   );
 }

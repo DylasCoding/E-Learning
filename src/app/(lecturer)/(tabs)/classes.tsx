@@ -1,175 +1,389 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { BookOpen, Plus, Search, SlidersHorizontal } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Check, FolderOpen, Search } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Card, EmptyState } from '@/components/ui';
-import { ROUTES } from '@/constants/routes';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
-import { useMockDbStore } from '@/mocks';
-import { useDevScenarioStore } from '@/store';
-import { cn } from '@/utils';
+import { ROUTES } from '@/constants/routes';
+import { useMockDbStore } from '@/mocks/db';
+import { useDevScenarioStore, useToastStore } from '@/store';
 
-type ClassFilter = 'all' | 'active' | 'archived';
+const COVER_1 = require('../../../../assets/figma/lecturer-class-cover.png');
+const COVER_2 = require('../../../../assets/figma/lecturer-class-cover-2.png');
+const FILTER_BOX_ICON = require('../../../../assets/figma/icon-filter-box.svg');
+const SUGGESTION_BOX_ICON = require('../../../../assets/figma/icon-suggestion-box.svg');
 
-/**
- * F052 — Danh sách lớp giảng viên (Mặc định · Đã lưu trữ · Trống)
- * Khớp từng chi tiết Figma node 759:26566
- */
 export default function LecturerClassesScreen() {
-  const [filter, setFilter] = useState<ClassFilter>('all');
-  const [query, setQuery] = useState('');
-
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const scenario = useDevScenarioStore((s) => s.scenario);
+  const showPreset = useToastStore((s) => s.showPreset);
 
-  const visible = useMemo(() => {
+  const [mode, setMode] = useState<'active' | 'archived'>(
+    view === 'archived' ? 'archived' : 'active'
+  );
+  const [search, setSearch] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState<string>('Tất cả');
+  const [selectedYear, setSelectedYear] = useState<string>('Tất cả');
+  const [filterSheet, setFilterSheet] = useState<'subject' | 'year' | 'mode' | null>(null);
+
+  const subjects = useMemo(() => {
+    const uniq = Array.from(new Set(classes.map((c) => c.subject)));
+    return ['Tất cả', ...uniq];
+  }, [classes]);
+
+  const years = ['Tất cả', '2026–2027', '2025–2026'];
+
+  const filtered = useMemo(() => {
     if (scenario === 'empty') return [];
-    const q = query.trim().toLowerCase();
+    const q = search.trim().toLowerCase();
     return classes.filter((c) => {
-      const matchFilter =
-        filter === 'all'
-          ? c.status === 'active'
-          : filter === 'active'
-            ? c.status === 'active'
-            : c.status === 'archived';
-      const matchQuery =
-        !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q);
-      return matchFilter && matchQuery;
+      if (c.status !== mode) return false;
+      if (selectedSubject !== 'Tất cả' && c.subject !== selectedSubject) return false;
+      if (selectedYear !== 'Tất cả' && !c.semester.includes(selectedYear)) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.code.toLowerCase().includes(q) ||
+        c.subject.toLowerCase().includes(q)
+      );
     });
-  }, [classes, filter, query, scenario]);
+  }, [classes, mode, search, selectedSubject, selectedYear, scenario]);
 
   return (
-    <ScreenContainer className="bg-background">
+    <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
       <ScrollView
-        className="flex-1 px-5 pt-3"
-        contentContainerStyle={{ paddingBottom: 96, gap: 16 }}
-        showsVerticalScrollIndicator={false}>
-        {/* Top brand + sky-blue Giảng viên badge matching Figma F052 */}
-        <View className="flex-row items-center justify-between">
-          <Text className="text-[13px] font-bold tracking-[0.5px] text-primary">NÉT HỌC</Text>
-          <View className="rounded-full bg-[#7dd3fc] px-3.5 py-1">
-            <Text className="text-[12px] font-bold text-ink-primary">Giảng viên</Text>
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* NewAnchorCatalogHeader */}
+        <View className="px-5 pt-4 gap-2">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[12px] font-bold text-[#2563eb] tracking-wide">NÉT HỌC</Text>
+            <View className="bg-[#7dd3fc] px-3 py-0.5 rounded-full">
+              <Text className="text-[12px] font-bold text-[#0f172a]">Giảng viên</Text>
+            </View>
           </View>
-        </View>
-
-        <View className="gap-1">
-          <Text className="text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
-            Lớp đang dạy
+          <Text className="text-[28px] font-bold text-[#0f172a] tracking-[-0.8px] leading-[32px]">
+            {mode === 'active' ? 'Lớp đang dạy' : 'Lớp đã lưu trữ'}
           </Text>
-          <Text className="text-[14px] text-ink-secondary">
+          <Text className="text-[14px] text-[#475569]">
             Đồng hành cùng sinh viên, mỗi ngày.
           </Text>
         </View>
 
-        {/* Search + soft-blue filter icon */}
-        <View className="flex-row items-center gap-2.5">
-          <View className="h-[46px] flex-1 flex-row items-center gap-2.5 rounded-[12px] border border-border bg-surface px-3.5">
-            <Search size={18} color={NetHocColors.primary} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Tìm lớp hoặc học phần"
-              placeholderTextColor={NetHocColors.textMuted}
-              className="flex-1 text-[14px] text-ink-primary"
-            />
+        <View className="px-5 pt-[22px] gap-[22px]">
+          {/* Search + Filter icon button */}
+          <View className="flex-row items-center gap-2.5">
+            <View
+              className={`flex-1 h-[48px] bg-white border border-[#e2e8f0] px-[14px] flex-row items-center gap-2.5 ${
+                mode === 'archived' ? 'rounded-full' : 'rounded-[12px]'
+              }`}
+            >
+              <Search size={20} color={NetHocColors.primary} />
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Tìm lớp hoặc học phần"
+                placeholderTextColor={NetHocColors.textSecondary}
+                className="flex-1 text-[14px] text-[#0f172a]"
+              />
+            </View>
+            {mode === 'active' && (
+              <Pressable
+                onPress={() => setFilterSheet('mode')}
+                className="w-[48px] h-[48px] rounded-[12px] overflow-hidden items-center justify-center"
+              >
+                <Image source={FILTER_BOX_ICON} style={{ width: 48, height: 48 }} contentFit="contain" />
+              </Pressable>
+            )}
           </View>
-          <Pressable
-            onPress={() => setFilter((f) => (f === 'archived' ? 'all' : 'archived'))}
-            className="h-[46px] w-[46px] items-center justify-center rounded-[12px] bg-primary-soft">
-            <SlidersHorizontal size={18} color={NetHocColors.primary} />
-          </Pressable>
-        </View>
 
-        {/* Filter pills */}
-        <View className="flex-row gap-2.5">
-          {(
-            [
-              { key: 'all', label: 'Tất cả' },
-              { key: 'active', label: 'Học phần' },
-              { key: 'archived', label: 'Đã lưu trữ' },
-            ] as const
-          ).map((item) => (
-            <Pressable
-              key={item.key}
-              onPress={() => setFilter(item.key)}
-              className={cn(
-                'rounded-full px-5 py-2',
-                filter === item.key ? 'bg-primary' : 'border border-border bg-surface'
-              )}>
-              <Text
-                className={cn(
-                  'text-[13px] font-semibold',
-                  filter === item.key ? 'text-white' : 'text-ink-secondary'
-                )}>
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {visible.length === 0 ? (
-          <Card bordered={false}>
-            <EmptyState
-              icon={<BookOpen size={28} color={NetHocColors.primary} />}
-              title={filter === 'archived' ? 'Chưa có lớp đã lưu trữ' : 'Chưa có lớp học nào'}
-              description="Tạo lớp mới để bắt đầu chia sẻ tài liệu, điểm danh và giao bài cho sinh viên."
-              actionLabel="+ Tạo lớp học"
-              onAction={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
-            />
-          </Card>
-        ) : (
-          <View className="gap-4">
-            {visible.map((cls) => (
-              <View key={cls.id} className="gap-2">
-                {/* Split horizontal white card matching Figma F052 */}
-                <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: ROUTES.LECTURER_CLASS.DETAIL,
-                      params: { id: cls.id },
-                    })
-                  }
-                  className="flex-row items-center gap-3 rounded-[20px] bg-surface p-4 active:opacity-90">
-                  <View className="flex-1 justify-between gap-4">
-                    <Text className="text-[17px] font-bold leading-[23px] text-ink-primary">
-                      {cls.name}
-                    </Text>
-                    <View className="self-start rounded-[12px] bg-primary px-5 py-2.5">
-                      <Text className="text-[13px] font-semibold text-white">Vào lớp →</Text>
-                    </View>
-                  </View>
-
-                  <Image
-                    source={require('@/assets/figma/lesson-thumb.png')}
-                    style={{ width: 136, height: 118, borderRadius: 14 }}
-                    contentFit="cover"
-                  />
-                </Pressable>
-
-                <Text className="px-1 text-[12px] text-ink-secondary">
-                  {cls.studentCount} sinh viên · Mã {cls.code} · 5 bài chờ chấm
+          {/* Filter Chips */}
+          {mode === 'active' ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              <Pressable
+                onPress={() => {
+                  setSelectedSubject('Tất cả');
+                  setSelectedYear('Tất cả');
+                }}
+                className={`h-[36px] px-[18px] rounded-full items-center justify-center border ${
+                  selectedSubject === 'Tất cả' && selectedYear === 'Tất cả'
+                    ? 'bg-[#2563eb] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text
+                  className={`text-[14px] font-medium ${
+                    selectedSubject === 'Tất cả' && selectedYear === 'Tất cả'
+                      ? 'text-white'
+                      : 'text-[#475569]'
+                  }`}
+                >
+                  Tất cả
                 </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setFilterSheet('subject')}
+                className={`h-[36px] px-[18px] rounded-full items-center justify-center border ${
+                  selectedSubject !== 'Tất cả'
+                    ? 'bg-[#dbeafe] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text
+                  className={`text-[14px] font-medium ${
+                    selectedSubject !== 'Tất cả' ? 'text-[#2563eb]' : 'text-[#475569]'
+                  }`}
+                >
+                  {selectedSubject === 'Tất cả' ? 'Học phần ⌄' : `${selectedSubject} ⌄`}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setFilterSheet('year')}
+                className={`h-[36px] px-[18px] rounded-full items-center justify-center border ${
+                  selectedYear !== 'Tất cả'
+                    ? 'bg-[#dbeafe] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text
+                  className={`text-[14px] font-medium ${
+                    selectedYear !== 'Tất cả' ? 'text-[#2563eb]' : 'text-[#475569]'
+                  }`}
+                >
+                  {selectedYear === 'Tất cả' ? 'Năm học ⌄' : `${selectedYear} ⌄`}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setMode('archived')}
+                className="h-[36px] px-[14px] rounded-full items-center justify-center bg-white border border-[#e2e8f0]"
+              >
+                <Text className="text-[14px] font-medium text-[#475569]">Đã lưu trữ</Text>
+              </Pressable>
+            </ScrollView>
+          ) : (
+            <View className="flex-row gap-2">
+              <Pressable
+                onPress={() => setMode('active')}
+                className="h-[36px] px-[14px] rounded-full items-center justify-center bg-white border border-[#e2e8f0]"
+              >
+                <Text className="text-[14px] font-medium text-[#475569]">Đang dạy</Text>
+              </Pressable>
+              <View className="h-[36px] px-[14px] rounded-full items-center justify-center bg-[#2563eb] border border-[#2563eb]">
+                <Text className="text-[14px] font-medium text-white">Đã lưu trữ</Text>
               </View>
-            ))}
-          </View>
-        )}
+            </View>
+          )}
+
+          {/* Class List */}
+          {filtered.length === 0 ? (
+            <View className="bg-white rounded-[20px] p-6 items-center gap-3">
+              <View className="w-11 h-11 rounded-[12px] bg-[#dbeafe] items-center justify-center">
+                <FolderOpen size={22} color={NetHocColors.primary} />
+              </View>
+              <Text className="text-[17px] font-bold text-[#0f172a] text-center">
+                {mode === 'active' ? 'Chưa có lớp học nào' : 'Chưa có lớp đã lưu trữ'}
+              </Text>
+              <Text className="text-[14px] text-[#475569] text-center leading-[20px]">
+                {mode === 'active'
+                  ? 'Tạo lớp học đầu tiên để bắt đầu quản lý bài giảng và sinh viên.'
+                  : 'Các lớp sau khi lưu trữ sẽ xuất hiện tại đây để bạn tra cứu lại.'}
+              </Text>
+              {mode === 'active' && (
+                <Pressable
+                  onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
+                  className="w-full h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center mt-1"
+                >
+                  <Text className="text-[14px] font-semibold text-white">+ Tạo lớp mới</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            <View className="gap-[18px]">
+              {filtered.map((cls, idx) => {
+                const isArchived = mode === 'archived';
+                return (
+                  <View key={cls.id} className="gap-2">
+                    <View
+                      className={`rounded-[20px] p-[18px] h-[160px] flex-row items-center gap-3 ${
+                        isArchived ? 'bg-[#f1f5f9] opacity-70' : 'bg-white'
+                      }`}
+                    >
+                      <View className="flex-1 h-full justify-between">
+                        <Text
+                          className="text-[17px] font-bold text-[#0f172a] leading-[22px]"
+                          numberOfLines={2}
+                        >
+                          {cls.code} – {cls.name}
+                        </Text>
+                        <Pressable
+                          onPress={() =>
+                            router.push({
+                              pathname: ROUTES.LECTURER_CLASS.DETAIL,
+                              params: { id: cls.id },
+                            })
+                          }
+                          className={`h-[44px] rounded-[12px] items-center justify-center px-3 ${
+                            isArchived ? 'bg-[#475569]' : 'bg-[#2563eb]'
+                          }`}
+                        >
+                          <Text className="text-[14px] font-semibold text-white">
+                            {isArchived ? 'Xem lớp' : 'Vào lớp →'}
+                          </Text>
+                        </Pressable>
+                      </View>
+                      <Image
+                        source={idx % 2 === 0 ? COVER_1 : COVER_2}
+                        style={{ flex: 1, height: 124, borderRadius: 12 }}
+                        contentFit="cover"
+                      />
+                    </View>
+                    <Text className="px-[18px] text-[12px] text-[#475569]">
+                      {isArchived
+                        ? `Đã lưu trữ · ${cls.semester} · ${cls.studentCount} sinh viên`
+                        : `${cls.studentCount} sinh viên · ${idx === 0 ? 5 : 7} bài chờ chấm`}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Create Class CTA + Suggestion Banner (active mode) */}
+          {mode === 'active' && (
+            <>
+              <Pressable
+                onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
+                className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+              >
+                <Text className="text-[16px] font-semibold text-white">+ Tạo lớp mới</Text>
+              </Pressable>
+
+              <View className="bg-[#dbeafe] rounded-[12px] p-4 flex-row items-center gap-3">
+                <Image source={SUGGESTION_BOX_ICON} style={{ width: 38, height: 38 }} contentFit="contain" />
+                <View className="flex-1 gap-2">
+                  <Text className="text-[14px] font-bold text-[#0f172a]">
+                    Sẵn sàng cho lớp học mới?
+                  </Text>
+                  <Pressable
+                    onPress={() => showPreset('share')}
+                    className="bg-white min-h-[44px] rounded-[12px] px-3 items-center justify-center"
+                  >
+                    <Text className="text-[14px] font-semibold text-[#2563eb]">
+                      Chia sẻ mã lớp với sinh viên →
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </>
+          )}
+        </View>
       </ScrollView>
 
-      <Pressable
-        onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
-        className="absolute bottom-5 right-5 h-14 w-14 items-center justify-center rounded-full bg-primary active:bg-primary-dark"
-        style={{
-          shadowColor: '#2563eb',
-          shadowOpacity: 0.35,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 6,
-        }}>
-        <Plus size={26} color={NetHocColors.white} />
-      </Pressable>
-    </ScreenContainer>
+      {/* Filter Bottom Sheets */}
+      <BottomSheet
+        visible={filterSheet !== null}
+        title={
+          filterSheet === 'subject'
+            ? 'Chọn học phần'
+            : filterSheet === 'year'
+              ? 'Chọn năm học'
+              : 'Chế độ hiển thị lớp'
+        }
+        onClose={() => setFilterSheet(null)}
+      >
+        <View className="gap-2">
+          {filterSheet === 'subject' &&
+            subjects.map((subj) => (
+              <Pressable
+                key={subj}
+                onPress={() => {
+                  setSelectedSubject(subj);
+                  setFilterSheet(null);
+                }}
+                className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
+                  selectedSubject === subj
+                    ? 'bg-[#dbeafe] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text className="text-[14px] font-medium text-[#0f172a]">{subj}</Text>
+                {selectedSubject === subj && (
+                  <Check size={18} color={NetHocColors.primary} />
+                )}
+              </Pressable>
+            ))}
+
+          {filterSheet === 'year' &&
+            years.map((yr) => (
+              <Pressable
+                key={yr}
+                onPress={() => {
+                  setSelectedYear(yr);
+                  setFilterSheet(null);
+                }}
+                className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
+                  selectedYear === yr
+                    ? 'bg-[#dbeafe] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text className="text-[14px] font-medium text-[#0f172a]">{yr}</Text>
+                {selectedYear === yr && (
+                  <Check size={18} color={NetHocColors.primary} />
+                )}
+              </Pressable>
+            ))}
+
+          {filterSheet === 'mode' && (
+            <>
+              <Pressable
+                onPress={() => {
+                  setMode('active');
+                  setFilterSheet(null);
+                }}
+                className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
+                  mode === 'active'
+                    ? 'bg-[#dbeafe] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text className="text-[14px] font-medium text-[#0f172a]">Lớp đang dạy</Text>
+                {mode === 'active' && (
+                  <Check size={18} color={NetHocColors.primary} />
+                )}
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setMode('archived');
+                  setFilterSheet(null);
+                }}
+                className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
+                  mode === 'archived'
+                    ? 'bg-[#dbeafe] border-[#2563eb]'
+                    : 'bg-white border-[#e2e8f0]'
+                }`}
+              >
+                <Text className="text-[14px] font-medium text-[#0f172a]">Lớp đã lưu trữ</Text>
+                {mode === 'archived' && (
+                  <Check size={18} color={NetHocColors.primary} />
+                )}
+              </Pressable>
+            </>
+          )}
+        </View>
+      </BottomSheet>
+    </SafeAreaView>
   );
 }

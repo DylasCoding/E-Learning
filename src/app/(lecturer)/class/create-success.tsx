@@ -1,82 +1,138 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CheckCircle2, Copy, Share2 } from 'lucide-react-native';
-import { Text, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Button } from '@/components/ui';
+import React from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
 import { useToastStore } from '@/store';
 
-/**
- * F054 — Tạo lớp thành công (mã lớp + sao chép + chia sẻ)
- */
-export default function CreateClassSuccessScreen() {
-  const { id, code, name } = useLocalSearchParams<{ id?: string; code?: string; name?: string }>();
-  const classCode = code ?? 'K7M2QX';
+const CLASS_COVER = require('../../../../assets/figma/lecturer-class-cover.png');
+const BACK_ICON = require('../../../../assets/figma/icon-back.svg');
+const MORE_ICON = require('../../../../assets/figma/icon-more-vertical.svg');
+const CHECK_SUCCESS_ICON = require('../../../../assets/figma/icon-check-success.svg');
+const QR_CODE_SVG = require('../../../../assets/figma/qr-code.svg');
+
+export default function LecturerCreateClassSuccessScreen() {
+  const { id, name, code } = useLocalSearchParams<{
+    id?: string;
+    name?: string;
+    code?: string;
+  }>();
   const showPreset = useToastStore((s) => s.showPreset);
 
+  const classCode = code || 'K7M2QX';
+  const className = name || 'MAT101.01 – Toán cao cấp';
+  const joinLink = `nethoc.vn/join/${classCode}`;
+
   return (
-    <ScreenContainer className="bg-background">
-      <View className="flex-1 justify-between px-5 pb-5 pt-14">
-        <View className="items-center gap-4">
-          <View className="h-20 w-20 items-center justify-center rounded-full bg-success-soft">
-            <CheckCircle2 size={42} color={NetHocColors.success} />
-          </View>
-
-          <Text className="text-center text-[26px] font-bold text-ink-primary">
-            Tạo lớp thành công!
-          </Text>
-          <Text className="text-center text-[14px] leading-[21px] text-ink-secondary">
-            Lớp <Text className="font-bold text-ink-primary">{name || 'Lớp học mới'}</Text> đã sẵn
-            sàng. Chia sẻ mã bên dưới cho sinh viên tham gia.
-          </Text>
-
-          <View className="mt-3 w-full items-center gap-3 rounded-[20px] bg-primary-soft p-6">
-            <Text className="text-[12px] font-bold tracking-[0.8px] text-ink-secondary">
-              MÃ THAM GIA LỚP
-            </Text>
-            <Text className="text-[36px] font-bold tracking-[4px] text-primary">{classCode}</Text>
-
-            <View className="mt-1 w-full flex-row gap-3">
-              <View className="flex-1">
-                <Button
-                  label="Sao chép"
-                  size="md"
-                  leftIcon={<Copy size={16} color={NetHocColors.white} />}
-                  onPress={() => showPreset('copy', `Đã sao chép mã lớp ${classCode}`)}
-                />
-              </View>
-              <View className="flex-1">
-                <Button
-                  label="Chia sẻ"
-                  variant="secondary"
-                  size="md"
-                  leftIcon={<Share2 size={16} color={NetHocColors.primary} />}
-                  onPress={() => showPreset('share')}
-                />
-              </View>
-            </View>
-          </View>
-        </View>
-
-        <View className="gap-2.5">
-          <Button
-            label="Vào lớp học ngay"
-            onPress={() =>
-              router.replace({
-                pathname: ROUTES.LECTURER_CLASS.DETAIL,
-                params: { id: id ?? 'cls-ux01' },
-              })
-            }
-          />
-          <Button
-            label="Về danh sách lớp"
-            variant="outline"
-            onPress={() => router.replace(ROUTES.LECTURER_TABS.CLASSES)}
-          />
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+      {/* Teacher Header */}
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
+        <Pressable
+          onPress={() => router.back()}
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
+        </Pressable>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+          Lớp học đã sẵn sàng
+        </Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </View>
       </View>
-    </ScreenContainer>
+
+      <ScrollView
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 36 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Success row */}
+        <View className="flex-row items-center gap-3">
+          <Image source={CHECK_SUCCESS_ICON} style={{ width: 32, height: 32 }} contentFit="contain" />
+          <Text className="flex-1 text-[24px] font-bold text-[#0f172a]">
+            Tạo lớp thành công
+          </Text>
+        </View>
+
+        {/* Class Cover Hero */}
+        <View className="h-[172px] rounded-[20px] overflow-hidden bg-[#dbeafe] relative">
+          <Image
+            source={CLASS_COVER}
+            style={{ width: '100%', height: '100%', position: 'absolute' }}
+            contentFit="cover"
+          />
+          <View className="bg-[#dbeafe] w-[184px] h-full pl-5 pr-3 py-6 justify-between rounded-r-[20px]">
+            <View className="self-start bg-[#7dd3fc] px-3 py-1.5 rounded-full">
+              <Text className="text-[12px] font-bold text-[#0f172a]">Lớp học mới</Text>
+            </View>
+            <Text
+              className="text-[22px] font-bold text-[#0f172a] leading-[28px]"
+              numberOfLines={3}
+            >
+              {className}
+            </Text>
+          </View>
+        </View>
+
+        <Text className="text-[14px] text-[#475569] leading-[20px]">
+          Gửi mã lớp hoặc liên kết bên dưới để mời sinh viên tham gia.
+        </Text>
+
+        {/* QR Invitation Card */}
+        <View className="bg-white border border-[#e2e8f0] rounded-[20px] p-4 items-center gap-2">
+          <Image source={QR_CODE_SVG} style={{ width: 116, height: 116 }} contentFit="contain" />
+          <Text className="text-[24px] font-bold text-[#2563eb] tracking-[1px]">
+            {classCode}
+          </Text>
+          <Text className="text-[12px] text-[#2563eb]">{joinLink}</Text>
+        </View>
+
+        {/* Row 1: Sao chép | Chia sẻ */}
+        <View className="flex-row gap-3">
+          <Pressable
+            onPress={() => showPreset('copy')}
+            className="flex-1 h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-white">Sao chép</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => showPreset('share')}
+            className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Chia sẻ</Text>
+          </Pressable>
+        </View>
+
+        {/* Row 2: Zalo | Messenger */}
+        <View className="flex-row gap-3">
+          <Pressable
+            onPress={() => showPreset('share')}
+            className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Zalo</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => showPreset('share')}
+            className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Messenger</Text>
+          </Pressable>
+        </View>
+
+        {/* Row 3: Vào lớp -> (pill outline) */}
+        <Pressable
+          onPress={() =>
+            router.replace({
+              pathname: ROUTES.LECTURER_CLASS.DETAIL,
+              params: { id: id || 'cls-ux01' },
+            })
+          }
+          className="h-[52px] rounded-full border border-[#2563eb] bg-white items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-[#2563eb]">Vào lớp →</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
   );
 }

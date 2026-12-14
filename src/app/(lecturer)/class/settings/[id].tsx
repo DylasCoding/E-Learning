@@ -1,126 +1,203 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Archive, Copy } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Button, ConfirmModal, TextField } from '@/components/ui';
-import { ROUTES } from '@/constants/routes';
+import { Archive } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetHocColors } from '@/constants/theme';
-import { useMockDbStore } from '@/mocks';
+import { ROUTES } from '@/constants/routes';
+import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
-/**
- * F055-S (Cài đặt lớp học) + F055-A (Lưu trữ lớp — Xác nhận)
- */
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+
 export default function LecturerClassSettingsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
+  const updateClass = useMockDbStore((s) => s.updateClass);
   const archiveClass = useMockDbStore((s) => s.archiveClass);
-  const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
 
-  const cls = classes.find((c) => c.id === id) ?? classes[0];
-  const [className, setClassName] = useState(cls.name);
-  const [requireApprove, setRequireApprove] = useState(true);
-  const [allowComments, setAllowComments] = useState(true);
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const cls = useMemo(
+    () => classes.find((c) => c.id === id) ?? classes[0],
+    [classes, id]
+  );
 
-  const handleArchive = () => {
+  const [className, setClassName] = useState(cls?.name ?? 'Toán cao cấp');
+  const [description, setDescription] = useState(
+    `Học phần ${cls?.name ?? 'Toán cao cấp'}. Bài giảng, bài tập và thông báo dành cho lớp ${cls?.code ?? 'MAT101.01'}.`
+  );
+  const [courseCode, setCourseCode] = useState(cls?.code ?? 'MAT101.01');
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+
+  if (!cls) return null;
+
+  const handleSave = () => {
+    if (!className.trim()) {
+      showToast('Tên lớp không được để trống.', 'error');
+      return;
+    }
+    updateClass(cls.id, {
+      name: className.trim(),
+      code: courseCode.trim() || cls.code,
+    });
+    showToast('Đã lưu thay đổi cài đặt lớp học.', 'success');
+    router.back();
+  };
+
+  const handleConfirmArchive = () => {
     archiveClass(cls.id);
-    setArchiveOpen(false);
-    showToast(`Đã lưu trữ lớp ${cls.name}`, 'info');
-    router.replace(ROUTES.LECTURER_TABS.CLASSES);
+    setArchiveModalOpen(false);
+    showToast(`Đã chuyển ${cls.name} sang Lớp đã lưu trữ.`, 'success');
+    router.replace({
+      pathname: ROUTES.LECTURER_TABS.CLASSES,
+      params: { view: 'archived' },
+    });
   };
 
   return (
-    <ScreenContainer className="bg-background">
-      <View className="h-12 flex-row items-center gap-2 px-5">
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+      {/* Header */}
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <Text className="text-[16px] font-bold text-ink-primary">Cài đặt lớp học</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+          Cài đặt lớp học
+        </Text>
       </View>
 
       <ScrollView
-        className="flex-1 px-5 pt-3"
-        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}>
-        <TextField label="Tên lớp học" value={className} onChangeText={setClassName} />
-
-        <View className="flex-row items-center justify-between rounded-[16px] bg-primary-soft p-4">
-          <View>
-            <Text className="text-[12px] font-semibold text-ink-secondary">Mã tham gia lớp</Text>
-            <Text className="text-[22px] font-bold tracking-[2px] text-primary">{cls.code}</Text>
-          </View>
-          <Button
-            label="Sao chép"
-            size="sm"
-            fullWidth={false}
-            leftIcon={<Copy size={15} color={NetHocColors.white} />}
-            onPress={() => showPreset('copy', `Đã sao chép mã lớp ${cls.code}`)}
-          />
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 110 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Class Info Banner */}
+        <View className="bg-[#dbeafe] rounded-[20px] p-4 gap-3">
+          <Text className="text-[17px] font-bold text-[#0f172a]">
+            {cls.code} – {cls.name}
+          </Text>
+          <Text className="text-[12px] text-[#475569]">{cls.studentCount} sinh viên</Text>
         </View>
 
-        <View className="gap-4 rounded-[18px] bg-surface p-4">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1 pr-3">
-              <Text className="text-[14px] font-bold text-ink-primary">Duyệt sinh viên vào lớp</Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Kiểm duyệt yêu cầu trước khi sinh viên thấy tài liệu lớp
-              </Text>
-            </View>
-            <Switch value={requireApprove} onValueChange={setRequireApprove} />
-          </View>
-
-          <View className="h-px bg-border" />
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1 pr-3">
-              <Text className="text-[14px] font-bold text-ink-primary">
-                Cho phép bình luận bảng tin
-              </Text>
-              <Text className="text-[12px] text-ink-secondary">
-                Sinh viên có thể đặt câu hỏi dưới mỗi thông báo
-              </Text>
-            </View>
-            <Switch value={allowComments} onValueChange={setAllowComments} />
+        {/* Tên lớp */}
+        <View className="gap-1.5">
+          <Text className="text-[13px] font-semibold text-[#0f172a]">Tên lớp</Text>
+          <View className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-3 justify-center">
+            <TextInput
+              value={className}
+              onChangeText={setClassName}
+              className="text-[14px] text-[#0f172a]"
+            />
           </View>
         </View>
 
-        <Button
-          label="Lưu cài đặt"
-          onPress={() => {
-            showToast('Đã lưu cài đặt lớp học', 'success');
-            router.back();
-          }}
-        />
+        {/* Mô tả lớp */}
+        <View className="gap-2">
+          <Text className="text-[14px] font-semibold text-[#0f172a]">Mô tả lớp</Text>
+          <View className="bg-white border border-[#e2e8f0] rounded-[12px] p-[14px] min-h-[128px]">
+            <TextInput
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              textAlignVertical="top"
+              className="text-[14px] text-[#0f172a] leading-[20px] min-h-[100px]"
+            />
+          </View>
+        </View>
 
-        <Button
-          label="Lưu trữ lớp học"
-          variant="danger"
-          leftIcon={<Archive size={18} color={NetHocColors.white} />}
-          onPress={() => setArchiveOpen(true)}
-        />
+        {/* Mã học phần */}
+        <View className="gap-1.5">
+          <Text className="text-[13px] font-semibold text-[#0f172a]">Mã học phần</Text>
+          <View className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-3 justify-center">
+            <TextInput
+              value={courseCode}
+              onChangeText={setCourseCode}
+              className="text-[14px] text-[#0f172a]"
+            />
+          </View>
+        </View>
+
+        {/* Thành viên card */}
+        <Pressable
+          onPress={() =>
+            router.push({ pathname: ROUTES.LECTURER_CLASS.STUDENTS, params: { id: cls.id } })
+          }
+          className="bg-white rounded-[20px] p-4 flex-row items-center justify-between"
+        >
+          <Text className="text-[12px] text-[#475569]">Thành viên</Text>
+          <Text className="text-[14px] font-semibold text-[#0f172a]">
+            {cls.studentCount} sinh viên
+          </Text>
+        </Pressable>
+
+        {/* Lưu trữ lớp học */}
+        <View className="gap-2">
+          <Pressable
+            onPress={() => setArchiveModalOpen(true)}
+            className="h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-[#2563eb]">Lưu trữ lớp học</Text>
+          </Pressable>
+          <Text className="text-[12px] text-[#475569] leading-[18px]">
+            Chuyển lớp sang danh sách lưu trữ, không xóa nội dung lớp.
+          </Text>
+        </View>
       </ScrollView>
 
-      <ConfirmModal
-        visible={archiveOpen}
-        title="Lưu trữ lớp học này?"
-        description={`Lớp "${cls.name}" sẽ được chuyển sang mục Đã lưu trữ. Sinh viên vẫn có thể xem lại tài liệu cũ nhưng không thể nộp bài mới.`}
-        confirmLabel="Lưu trữ lớp"
-        cancelLabel="Hủy"
-        confirmVariant="danger"
-        onConfirm={handleArchive}
-        onCancel={() => setArchiveOpen(false)}
-      />
-    </ScreenContainer>
+      {/* Fixed Primary Action */}
+      <View className="bg-[#f8fafc] px-5 py-4">
+        <Pressable
+          onPress={handleSave}
+          className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-white">Lưu thay đổi</Text>
+        </Pressable>
+      </View>
+
+      {/* F055-A: Confirm Archive Modal matching Figma */}
+      <Modal
+        visible={archiveModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setArchiveModalOpen(false)}
+      >
+        <View className="flex-1 bg-[#0f172a]/50 items-center justify-center px-5">
+          <View className="bg-white border border-[#e2e8f0] rounded-[16px] p-6 w-full gap-4">
+            <View className="flex-row items-center gap-3">
+              <View className="w-[44px] h-[44px] rounded-[12px] bg-[#dbeafe] items-center justify-center">
+                <Archive size={22} color={NetHocColors.primary} />
+              </View>
+              <Text className="flex-1 text-[18px] font-bold text-[#0f172a]">
+                Lưu trữ lớp học?
+              </Text>
+            </View>
+
+            <Text className="text-[14px] text-[#475569] leading-[20px]">
+              {cls.code} – {cls.name} sẽ chuyển sang Lớp đã lưu trữ. Bài giảng, bài tập, bài nộp và
+              điểm vẫn được giữ nguyên. Thao tác này không xóa dữ liệu.
+            </Text>
+
+            <View className="flex-row gap-3">
+              <Pressable
+                onPress={() => setArchiveModalOpen(false)}
+                className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] items-center justify-center"
+              >
+                <Text className="text-[14px] text-[#2563eb]">Hủy</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleConfirmArchive}
+                className="flex-1 h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+              >
+                <Text className="text-[14px] font-semibold text-white">Lưu trữ lớp</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
   );
 }

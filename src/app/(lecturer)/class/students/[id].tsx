@@ -1,253 +1,316 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, Search, UserPlus } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Badge, Button, EmptyState } from '@/components/ui';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
+import { useMockDbStore } from '@/mocks/db';
+import { useToastStore } from '@/store';
 import {
   getInitials,
   INITIAL_CLASS_STUDENTS,
   type LecturerStudentItem,
 } from '@/features/lecturer/mockData';
-import { useMockDbStore } from '@/mocks';
-import { useToastStore } from '@/store';
-import { cn } from '@/utils';
 
-type StudentTab = 'enrolled' | 'pending';
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-/**
- * F056 — Quản lý sinh viên trong lớp (Danh sách & Chờ duyệt)
- */
-export default function LecturerClassStudentsScreen() {
+export default function LecturerStudentsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
 
-  const cls = classes.find((c) => c.id === id) ?? classes[0];
+  const cls = useMemo(
+    () => classes.find((c) => c.id === id) ?? classes[0],
+    [classes, id]
+  );
 
-  const [activeTab, setActiveTab] = useState<StudentTab>('enrolled');
-  const [search, setSearch] = useState('');
   const [students, setStudents] = useState<LecturerStudentItem[]>(INITIAL_CLASS_STUDENTS);
+  const [tab, setTab] = useState<'all' | 'pending'>('all');
+  const [query, setQuery] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState<LecturerStudentItem | null>(null);
 
-  const enrolledList = useMemo(
-    () =>
-      students.filter(
-        (s) =>
-          s.status === 'active' &&
-          (s.name.toLowerCase().includes(search.trim().toLowerCase()) ||
-            s.studentCode.toLowerCase().includes(search.trim().toLowerCase()))
-      ),
-    [students, search]
+  const activeStudents = useMemo(
+    () => students.filter((s) => s.status === 'active'),
+    [students]
+  );
+  const pendingStudents = useMemo(
+    () => students.filter((s) => s.status === 'pending'),
+    [students]
   );
 
-  const pendingList = useMemo(
-    () =>
-      students.filter(
-        (s) =>
-          s.status === 'pending' &&
-          (s.name.toLowerCase().includes(search.trim().toLowerCase()) ||
-            s.studentCode.toLowerCase().includes(search.trim().toLowerCase()))
-      ),
-    [students, search]
-  );
-
-  const totalEnrolled = students.filter((s) => s.status === 'active').length;
-  const totalPending = students.filter((s) => s.status === 'pending').length;
+  const visibleStudents = useMemo(() => {
+    const source = tab === 'all' ? activeStudents : pendingStudents;
+    const q = query.trim().toLowerCase();
+    if (!q) return source;
+    return source.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.studentCode.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q)
+    );
+  }, [tab, activeStudents, pendingStudents, query]);
 
   const handleApprove = (student: LecturerStudentItem) => {
     setStudents((prev) =>
       prev.map((s) => (s.id === student.id ? { ...s, status: 'active' } : s))
     );
-    showToast(`Đã duyệt ${student.name} vào lớp`, 'success');
+    showToast(`Đã duyệt ${student.name} vào lớp.`, 'success');
   };
 
   const handleReject = (student: LecturerStudentItem) => {
     setStudents((prev) => prev.filter((s) => s.id !== student.id));
-    showToast(`Đã từ chối yêu cầu của ${student.name}`, 'info');
+    showToast(`Đã từ chối yêu cầu của ${student.name}.`, 'info');
   };
 
+  const handleRemove = (student: LecturerStudentItem) => {
+    setStudents((prev) => prev.filter((s) => s.id !== student.id));
+    setSelectedStudent(null);
+    showToast(`Đã xóa ${student.name} khỏi danh sách lớp.`, 'info');
+  };
+
+  if (!cls) return null;
+
   return (
-    <ScreenContainer className="bg-background">
-      {/* Top borderless header */}
-      <View className="h-12 flex-row items-center justify-between px-5">
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            className="h-9 w-9 items-start justify-center">
-            <Image
-              source={require('@/assets/figma/icon-back.svg')}
-              style={{ width: 22, height: 22 }}
-              contentFit="contain"
-            />
-          </Pressable>
-          <View>
-            <Text className="text-[16px] font-bold text-ink-primary">Quản lý sinh viên</Text>
-            <Text className="text-[12px] text-ink-secondary" numberOfLines={1}>
-              {cls.name}
+    <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
+      <ScrollView
+        className="flex-1 bg-white"
+        contentContainerStyle={{ paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Header Block (#f8fafc) */}
+        <View className="bg-[#f8fafc] pb-5">
+          <View className="h-[44px] px-5 justify-center">
+            <Pressable
+              onPress={() => router.back()}
+              className="w-[44px] h-[44px] items-start justify-center"
+            >
+              <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
+            </Pressable>
+          </View>
+
+          <View className="px-5 pt-3 gap-2">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-[12px] font-bold text-[#2563eb] tracking-wide">NÉT HỌC</Text>
+              <View className="bg-[#7dd3fc] px-3 py-0.5 rounded-full">
+                <Text className="text-[12px] text-[#0f172a]">Giảng viên</Text>
+              </View>
+            </View>
+            <Text className="text-[28px] font-bold text-[#0f172a] tracking-[-0.8px] leading-[32px]">
+              Sinh viên trong lớp
+            </Text>
+            <Text className="text-[14px] text-[#0f172a]">
+              {cls.code} – {cls.name} · {cls.studentCount} sinh viên
             </Text>
           </View>
         </View>
 
+        {/* Page Body (white surface matching Figma F056) */}
+        <View className="px-5 pt-[22px] gap-[22px] bg-white">
+          {/* Pill Search Input */}
+          <View className="h-[48px] bg-white border border-[#e2e8f0] rounded-full px-4 justify-center">
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Tìm tên, email hoặc SĐT"
+              placeholderTextColor={ '#475569' }
+              className="text-[14px] text-[#0f172a]"
+            />
+          </View>
+
+          {/* 2 Filter Chips */}
+          <View className="flex-row gap-2">
+            <Pressable
+              onPress={() => setTab('all')}
+              className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+                tab === 'all'
+                  ? 'bg-[#2563eb] border-[#2563eb]'
+                  : 'bg-white border-[#e2e8f0]'
+              }`}
+            >
+              <Text
+                className={`text-[14px] font-medium ${
+                  tab === 'all' ? 'text-white' : 'text-[#475569]'
+                }`}
+              >
+                Tất cả ({cls.studentCount})
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setTab('pending')}
+              className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+                tab === 'pending'
+                  ? 'bg-[#2563eb] border-[#2563eb]'
+                  : 'bg-white border-[#e2e8f0]'
+              }`}
+            >
+              <Text
+                className={`text-[14px] font-medium ${
+                  tab === 'pending' ? 'text-white' : 'text-[#475569]'
+                }`}
+              >
+                Chờ duyệt ({pendingStudents.length})
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Status Banner */}
+          {pendingStudents.length > 0 && (
+            <Pressable
+              onPress={() => setTab('pending')}
+              className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5"
+            >
+              <Text className="text-[18px] text-[#0f172a]">↗</Text>
+              <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+                {pendingStudents.length} yêu cầu tham gia chờ duyệt
+              </Text>
+            </Pressable>
+          )}
+
+          {/* Section Title */}
+          <Text className="text-[19px] font-bold text-[#0f172a]">
+            {tab === 'all' ? 'Danh sách sinh viên' : 'Yêu cầu tham gia'}
+          </Text>
+
+          {/* Rows */}
+          {visibleStudents.length === 0 ? (
+            <View className="py-10 items-center">
+              <Text className="text-[14px] text-[#475569]">
+                {tab === 'all'
+                  ? 'Không tìm thấy sinh viên phù hợp.'
+                  : 'Không có yêu cầu tham gia nào đang chờ duyệt.'}
+              </Text>
+            </View>
+          ) : tab === 'all' ? (
+            <View className="gap-1">
+              {visibleStudents.map((stu) => (
+                <Pressable
+                  key={stu.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: ROUTES.LECTURER_CLASS.STUDENT_PROFILE,
+                      params: { id: stu.id, classId: cls.id },
+                    })
+                  }
+                  className="flex-row items-center gap-3 h-[72px]"
+                >
+                  <View className="w-[40px] h-[40px] rounded-full bg-[#dbeafe] border border-[#e2e8f0] items-center justify-center">
+                    <Text className="text-[14px] font-semibold text-[#0f172a]">
+                      {getInitials(stu.name)}
+                    </Text>
+                  </View>
+
+                  <View className="flex-1 gap-1">
+                    <Text className="text-[14px] text-[#0f172a]">{stu.name}</Text>
+                    <Text className="text-[12px] text-[#475569]">Đang học</Text>
+                  </View>
+
+                  <Pressable
+                    onPress={() => setSelectedStudent(stu)}
+                    className="w-[44px] h-[44px] rounded-full bg-[#f1f5f9] items-center justify-center"
+                  >
+                    <Image source={MORE_ICON} style={{ width: 18, height: 18 }} contentFit="contain" />
+                  </Pressable>
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <View className="gap-4">
+              {visibleStudents.map((stu) => (
+                <View
+                  key={stu.id}
+                  className="bg-white border border-[#f1f5f9] rounded-[20px] p-4 gap-3"
+                  style={{
+                    shadowColor: '#0f172a',
+                    shadowOpacity: 0.04,
+                    shadowRadius: 8,
+                    shadowOffset: { width: 0, height: 2 },
+                    elevation: 1,
+                  }}
+                >
+                  <View className="flex-row items-center gap-3">
+                    <View className="w-[40px] h-[40px] rounded-full bg-[#dbeafe] border border-[#e2e8f0] items-center justify-center">
+                      <Text className="text-[14px] font-semibold text-[#0f172a]">
+                        {getInitials(stu.name)}
+                      </Text>
+                    </View>
+                    <View className="flex-1 gap-0.5">
+                      <Text className="text-[17px] font-bold text-[#0f172a]">{stu.name}</Text>
+                      <Text className="text-[12px] text-[#475569]">
+                        {stu.requestedAt || 'Yêu cầu hôm nay · 07:15'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View className="flex-row gap-3">
+                    <Pressable
+                      onPress={() => handleApprove(stu)}
+                      className="flex-1 h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+                    >
+                      <Text className="text-[14px] font-semibold text-white">Duyệt</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleReject(stu)}
+                      className="flex-1 h-[52px] rounded-[12px] bg-[#b91c1c] items-center justify-center"
+                    >
+                      <Text className="text-[14px] font-semibold text-white">Từ chối</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Fixed Primary Action */}
+      <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
         <Pressable
           onPress={() =>
             router.push({ pathname: ROUTES.LECTURER_CLASS.ADD_STUDENTS, params: { id: cls.id } })
           }
-          hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
-          <UserPlus size={18} color={NetHocColors.primary} />
+          className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-white">+ Thêm sinh viên</Text>
         </Pressable>
       </View>
 
-      {/* Search + Segmented Pills */}
-      <View className="gap-3 px-5 pb-3 pt-2">
-        <View className="h-11 flex-row items-center gap-2.5 rounded-[14px] bg-surface px-3.5">
-          <Search size={18} color={NetHocColors.textSecondary} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Tìm theo tên hoặc MSSV…"
-            placeholderTextColor={NetHocColors.textSecondary}
-            className="flex-1 text-[14px] text-ink-primary"
-          />
-        </View>
-
-        <View className="flex-row gap-2.5">
-          <Pressable
-            onPress={() => setActiveTab('enrolled')}
-            className={cn(
-              'flex-1 items-center rounded-full py-2.5',
-              activeTab === 'enrolled' ? 'bg-primary' : 'bg-surface'
-            )}>
-            <Text
-              className={cn(
-                'text-[13px] font-semibold',
-                activeTab === 'enrolled' ? 'text-white' : 'text-ink-secondary'
-              )}>
-              Danh sách ({totalEnrolled})
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab('pending')}
-            className={cn(
-              'flex-1 items-center rounded-full py-2.5',
-              activeTab === 'pending' ? 'bg-primary' : 'bg-surface'
-            )}>
-            <Text
-              className={cn(
-                'text-[13px] font-semibold',
-                activeTab === 'pending' ? 'text-white' : 'text-ink-secondary'
-              )}>
-              Chờ duyệt ({totalPending})
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* List Body */}
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12 }}
-        showsVerticalScrollIndicator={false}>
-        {activeTab === 'enrolled' ? (
-          enrolledList.length === 0 ? (
-            <EmptyState
-              title="Không tìm thấy sinh viên"
-              description="Thử nhập từ khóa khác hoặc thêm sinh viên mới vào lớp."
-              actionLabel="+ Thêm sinh viên"
-              onAction={() =>
-                router.push({ pathname: ROUTES.LECTURER_CLASS.ADD_STUDENTS, params: { id: cls.id } })
-              }
-            />
-          ) : (
-            enrolledList.map((stu) => (
-              <Pressable
-                key={stu.id}
-                onPress={() =>
-                  router.push({
-                    pathname: ROUTES.LECTURER_CLASS.STUDENT_PROFILE,
-                    params: { id: stu.id, classId: cls.id },
-                  })
-                }
-                className="flex-row items-center gap-3.5 rounded-[18px] bg-surface p-4 active:opacity-80">
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-                  <Text className="text-[14px] font-bold text-primary">
-                    {getInitials(stu.name)}
-                  </Text>
-                </View>
-
-                <View className="flex-1 gap-1">
-                  <View className="flex-row items-center gap-2">
-                    <Text className="text-[15px] font-bold text-ink-primary">{stu.name}</Text>
-                    {stu.riskLevel === 'warning' ? (
-                      <Badge label="Cần chú ý" tone="warning" />
-                    ) : null}
-                  </View>
-                  <Text className="text-[12px] text-ink-secondary">
-                    {stu.studentCode} · Chuyên cần {stu.attendanceRate}% · TB {stu.gpa.toFixed(1)}
-                  </Text>
-                </View>
-
-                <ChevronRight size={18} color={NetHocColors.textSecondary} />
-              </Pressable>
-            ))
-          )
-        ) : pendingList.length === 0 ? (
-          <EmptyState
-            title="Không có yêu cầu chờ duyệt"
-            description="Tất cả yêu cầu tham gia lớp của sinh viên đã được xử lý."
-          />
-        ) : (
-          pendingList.map((stu) => (
-            <View key={stu.id} className="gap-3.5 rounded-[20px] bg-surface p-4">
-              <View className="flex-row items-center gap-3">
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-                  <Text className="text-[14px] font-bold text-primary">
-                    {getInitials(stu.name)}
-                  </Text>
-                </View>
-                <View className="flex-1">
-                  <Text className="text-[15px] font-bold text-ink-primary">{stu.name}</Text>
-                  <Text className="text-[12px] text-ink-secondary">
-                    {stu.studentCode} · {stu.email}
-                  </Text>
-                  <Text className="mt-0.5 text-[11px] text-ink-secondary">
-                    Gửi yêu cầu: {stu.requestedAt}
-                  </Text>
-                </View>
-              </View>
-
-              <View className="flex-row gap-2.5">
-                <Pressable
-                  onPress={() => handleApprove(stu)}
-                  className="flex-1 items-center rounded-[12px] bg-primary py-2.5 active:opacity-85">
-                  <Text className="text-[13px] font-semibold text-white">Duyệt vào lớp</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => handleReject(stu)}
-                  className="flex-1 items-center rounded-[12px] bg-[#fee2e2] py-2.5 active:opacity-85">
-                  <Text className="text-[13px] font-semibold text-[#b91c1c]">Từ chối</Text>
-                </Pressable>
-              </View>
-            </View>
-          ))
+      {/* Student row options BottomSheet */}
+      <BottomSheet
+        visible={selectedStudent !== null}
+        title={selectedStudent?.name ?? 'Tùy chọn sinh viên'}
+        onClose={() => setSelectedStudent(null)}
+      >
+        {selectedStudent && (
+          <View className="gap-2">
+            <Pressable
+              onPress={() => {
+                const target = selectedStudent;
+                setSelectedStudent(null);
+                router.push({
+                  pathname: ROUTES.LECTURER_CLASS.STUDENT_PROFILE,
+                  params: { id: target.id, classId: cls.id },
+                });
+              }}
+              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+            >
+              <Text className="text-[14px] font-semibold text-[#0f172a]">
+                Xem hồ sơ sinh viên
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => handleRemove(selectedStudent)}
+              className="p-3.5 rounded-[12px] bg-[#fee2e2]"
+            >
+              <Text className="text-[14px] font-semibold text-[#b91c1c]">
+                Xóa khỏi lớp học
+              </Text>
+            </Pressable>
+          </View>
         )}
-      </ScrollView>
-
-      {/* Bottom CTA */}
-      <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          label="+ Thêm sinh viên"
-          onPress={() =>
-            router.push({ pathname: ROUTES.LECTURER_CLASS.ADD_STUDENTS, params: { id: cls.id } })
-          }
-        />
-      </View>
-    </ScreenContainer>
+      </BottomSheet>
+    </SafeAreaView>
   );
 }

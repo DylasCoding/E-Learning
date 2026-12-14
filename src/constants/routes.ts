@@ -90,6 +90,7 @@ export const ROUTES = {
   LECTURER_LESSONS: {
     MANAGE: '/(lecturer)/lessons/manage',
     CREATE: '/(lecturer)/lessons/create',
+    UPLOAD: '/(lecturer)/lessons/upload',
     PUBLISH: '/(lecturer)/lessons/publish',
     PREVIEW: '/(lecturer)/lessons/preview',
     LIBRARY: '/(lecturer)/lessons/library',

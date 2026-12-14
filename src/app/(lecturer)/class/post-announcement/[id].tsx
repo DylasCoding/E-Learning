@@ -1,248 +1,254 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, FolderOpen, Paperclip, Pin } from 'lucide-react-native';
-import { useState } from 'react';
+import { Calendar, Clock, CloudUpload } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-
-import { ScreenContainer } from '@/components/layout';
-import { Button, TextField } from '@/components/ui';
-import { ROUTES } from '@/constants/routes';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetHocColors } from '@/constants/theme';
-import { useMockDbStore } from '@/mocks';
+import { useMockDbStore } from '@/mocks/db';
 import { useAuthStore, useToastStore } from '@/store';
 
-/**
- * F062 — Đăng thông báo lớp học (hỗ trợ ghim & hẹn giờ đăng)
- */
-export default function PostAnnouncementScreen() {
+const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
+
+export default function LecturerPostAnnouncementScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const createAnnouncement = useMockDbStore((s) => s.createAnnouncement);
-  const currentUser = useAuthStore((s) => s.user);
+  const user = useAuthStore((s) => s.user);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const cls = classes.find((c) => c.id === id) ?? classes[0];
+  const cls = useMemo(
+    () => classes.find((c) => c.id === id) ?? classes[0],
+    [classes, id]
+  );
 
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [pinTop, setPinTop] = useState(false);
-  const [scheduleEnabled, setScheduleEnabled] = useState(false);
+  const [content, setContent] = useState(
+    'Các em ôn tập chương Hàm số và hoàn thành phiếu bài tập trước tiết học tới nhé. Cô sẽ giải đáp những câu hỏi khó trên lớp.'
+  );
+  const [attachmentName, setAttachmentName] = useState<string | null>(null);
+  const [recipientMode, setRecipientMode] = useState<'all' | 'individual'>('all');
+  const [pinned, setPinned] = useState(true);
+  const [scheduled, setScheduled] = useState(false);
+  const [disableComments, setDisableComments] = useState(false);
   const [scheduleDate, setScheduleDate] = useState('15/10/2026');
-  const [scheduleTime, setScheduleTime] = useState('08:00');
-  const [attachedFile, setAttachedFile] = useState<string | null>(null);
-  const [titleError, setTitleError] = useState<string | undefined>(undefined);
-  const [contentError, setContentError] = useState<string | undefined>(undefined);
+  const [scheduleTime, setScheduleTime] = useState('07:00');
+
+  if (!cls) return null;
 
   const handleSubmit = () => {
-    const trimmedTitle = title.trim();
-    const trimmedContent = content.trim();
-    let hasErr = false;
-
-    if (!trimmedTitle) {
-      setTitleError('Vui lòng nhập tiêu đề thông báo');
-      hasErr = true;
-    } else {
-      setTitleError(undefined);
-    }
-
-    if (!trimmedContent) {
-      setContentError('Vui lòng nhập nội dung thông báo');
-      hasErr = true;
-    } else {
-      setContentError(undefined);
-    }
-
-    if (hasErr) {
+    if (!content.trim()) {
       showPreset('required');
       return;
     }
 
+    const firstSentence = content.trim().split(/[.!?\n]/)[0].slice(0, 48) || 'Thông báo lớp học';
+    const scheduledLabel = scheduled ? `${scheduleTime}, ${scheduleDate.slice(0, 5)}` : undefined;
+
     createAnnouncement(
       cls.id,
-      currentUser?.fullName ?? 'ThS. Trần Quốc Bảo',
-      trimmedTitle,
-      trimmedContent,
-      scheduleEnabled ? `${scheduleDate} · ${scheduleTime}` : undefined
+      user?.fullName ?? 'Cô Trân',
+      firstSentence,
+      content.trim(),
+      scheduledLabel,
+      pinned
     );
 
     showToast(
-      scheduleEnabled
-        ? `Đã hẹn giờ đăng thông báo lúc ${scheduleTime} ngày ${scheduleDate}`
-        : 'Đã đăng thông báo tới cả lớp',
+      scheduled
+        ? `Đã hẹn giờ đăng lúc ${scheduleTime}, ${scheduleDate}.`
+        : 'Đã đăng thông báo tới bảng tin lớp.',
       'success'
     );
     router.back();
   };
 
   return (
-    <ScreenContainer className="bg-background">
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
       {/* Header */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
+      <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
           onPress={() => router.back()}
-          hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
-          <Image
-            source={require('@/assets/figma/icon-back.svg')}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
+          className="w-[44px] h-[44px] items-start justify-center"
+        >
+          <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <View>
-          <Text className="text-[16px] font-bold text-ink-primary">Đăng thông báo</Text>
-          <Text className="text-[12px] text-ink-secondary">{cls.name}</Text>
+        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Đăng thông báo</Text>
+        <View className="w-[44px] h-[44px] items-center justify-center">
+          <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </View>
       </View>
 
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 16 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {/* Main content card */}
-        <View className="gap-4 rounded-[20px] bg-surface p-4">
-          <TextField
-            label="Tiêu đề thông báo"
-            required
-            value={title}
-            onChangeText={(text) => {
-              setTitle(text);
-              if (titleError) setTitleError(undefined);
-            }}
-            placeholder="VD: Lịch báo cáo đồ án giữa kỳ tuần 8"
-            errorText={titleError}
-          />
+        className="flex-1 bg-[#f8fafc]"
+        contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 110 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text className="text-[24px] font-bold text-[#0f172a]">Gửi điều cần nhắn</Text>
+        <Text className="text-[14px] text-[#475569]">
+          {cls.code} – {cls.name} · {user?.fullName ?? 'Cô Trân'}
+        </Text>
 
-          <View className="gap-1.5">
-            <Text className="text-[13px] font-semibold text-ink-primary">
-              Nội dung thông báo <Text className="text-[#b91c1c]">*</Text>
-            </Text>
+        {/* Nội dung * */}
+        <View className="gap-2 mt-1">
+          <Text className="text-[14px] font-semibold text-[#0f172a]">Nội dung *</Text>
+          <View className="bg-white border border-[#e2e8f0] rounded-[12px] p-[14px] min-h-[128px]">
             <TextInput
               value={content}
-              onChangeText={(text) => {
-                setContent(text);
-                if (contentError) setContentError(undefined);
-              }}
+              onChangeText={setContent}
               multiline
               textAlignVertical="top"
-              placeholder="Nhập hướng dẫn, đường dẫn hoặc lưu ý gửi đến sinh viên…"
+              placeholder="Nhập nội dung thông báo gửi sinh viên..."
               placeholderTextColor="#94a3b8"
-              className="min-h-[132px] rounded-[14px] border border-border bg-background p-3.5 text-[14px] leading-[21px] text-ink-primary"
+              className="text-[14px] text-[#0f172a] leading-[20px] min-h-[100px]"
             />
-            {contentError ? (
-              <Text className="text-[12px] text-[#b91c1c]">{contentError}</Text>
-            ) : null}
-          </View>
-
-          {/* Attachment row */}
-          <View className="gap-2">
-            <Text className="text-[13px] font-semibold text-ink-primary">Đính kèm tài liệu</Text>
-            <View className="flex-row flex-wrap gap-2">
-              <Pressable
-                onPress={() => {
-                  setAttachedFile('Huong_dan_do_an_UX01.pdf');
-                  showToast('Đã đính kèm tệp từ thiết bị', 'success');
-                }}
-                className="flex-row items-center gap-1.5 rounded-[12px] bg-primary-soft px-3 py-2">
-                <Paperclip size={14} color={NetHocColors.primary} />
-                <Text className="text-[12px] font-semibold text-primary">Tải tệp lên</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push(ROUTES.LECTURER_LESSONS.LIBRARY)}
-                className="flex-row items-center gap-1.5 rounded-[12px] bg-background px-3 py-2">
-                <FolderOpen size={14} color={NetHocColors.textSecondary} />
-                <Text className="text-[12px] font-semibold text-ink-secondary">
-                  Chọn từ thư viện
-                </Text>
-              </Pressable>
-            </View>
-
-            {attachedFile ? (
-              <View className="flex-row items-center justify-between rounded-[12px] bg-primary-soft/60 px-3 py-2">
-                <Text className="text-[12px] font-semibold text-primary">{attachedFile}</Text>
-                <Pressable onPress={() => setAttachedFile(null)}>
-                  <Text className="text-[12px] font-semibold text-[#b91c1c]">Gỡ</Text>
-                </Pressable>
-              </View>
-            ) : null}
           </View>
         </View>
 
-        {/* Options card: Pin + Schedule */}
-        <View className="gap-4 rounded-[20px] bg-surface p-4">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2.5">
-              <Pin size={18} color={NetHocColors.primary} />
-              <View>
-                <Text className="text-[14px] font-semibold text-ink-primary">
-                  Ghim lên đầu bảng tin
-                </Text>
-                <Text className="text-[12px] text-ink-secondary">
-                  Sinh viên sẽ luôn thấy bài đăng này trước tiên
-                </Text>
-              </View>
-            </View>
+        {/* Upload Zone */}
+        <Pressable
+          onPress={() =>
+            setAttachmentName((prev) => (prev ? null : 'Phieu_bai_tap_Ham_so.pdf'))
+          }
+          className="bg-[#dbeafe] border border-dashed border-[#cbd5e1] rounded-[12px] p-4 min-h-[107px] items-center justify-center gap-1.5"
+        >
+          <CloudUpload size={24} color={NetHocColors.primary} />
+          <Text className="text-[14px] font-semibold text-[#0f172a] text-center">
+            {attachmentName ?? 'Thêm ảnh hoặc tài liệu đính kèm'}
+          </Text>
+          <Text className="text-[12px] text-[#475569] text-center">
+            {attachmentName
+              ? 'Đã đính kèm · Chạm để gỡ bỏ'
+              : 'JPG, PNG, PDF hoặc DOCX · Tối đa 10 MB'}
+          </Text>
+        </Pressable>
+
+        {/* Người nhận */}
+        <Text className="text-[14px] font-semibold text-[#0f172a]">Người nhận</Text>
+        <View className="flex-row gap-2">
+          <Pressable
+            onPress={() => setRecipientMode('all')}
+            className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+              recipientMode === 'all'
+                ? 'bg-[#2563eb] border-[#2563eb]'
+                : 'bg-white border-[#e2e8f0]'
+            }`}
+          >
+            <Text
+              className={`text-[14px] font-medium ${
+                recipientMode === 'all' ? 'text-white' : 'text-[#475569]'
+              }`}
+            >
+              Cả lớp
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setRecipientMode('individual')}
+            className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${
+              recipientMode === 'individual'
+                ? 'bg-[#2563eb] border-[#2563eb]'
+                : 'bg-white border-[#e2e8f0]'
+            }`}
+          >
+            <Text
+              className={`text-[14px] font-medium ${
+                recipientMode === 'individual' ? 'text-white' : 'text-[#475569]'
+              }`}
+            >
+              Từng sinh viên
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Toggle 1: Ghim thông báo */}
+        <View className="bg-white rounded-[12px] px-3 py-2.5 flex-row items-center gap-2.5">
+          <Switch
+            value={pinned}
+            onValueChange={setPinned}
+            trackColor={{ false: '#cbd5e1', true: NetHocColors.primary }}
+            thumbColor="#ffffff"
+          />
+          <Text className="flex-1 text-[14px] font-medium text-[#0f172a]">Ghim thông báo</Text>
+        </View>
+
+        {/* Toggle 2: Hẹn giờ đăng */}
+        <View className="bg-white rounded-[12px] px-3 py-2.5 gap-1">
+          <View className="flex-row items-center gap-2.5">
             <Switch
-              value={pinTop}
-              onValueChange={setPinTop}
-              trackColor={{ false: '#cbd5e1', true: '#93c5fd' }}
-              thumbColor={pinTop ? NetHocColors.primary : '#ffffff'}
+              value={scheduled}
+              onValueChange={setScheduled}
+              trackColor={{ false: '#cbd5e1', true: NetHocColors.primary }}
+              thumbColor="#ffffff"
             />
+            <Text className="flex-1 text-[14px] font-medium text-[#0f172a]">Hẹn giờ đăng</Text>
           </View>
+          <Text className="text-[12px] text-[#475569]">
+            {scheduled
+              ? `Đăng lúc ${scheduleTime}, ${scheduleDate.slice(0, 5)}`
+              : 'Tắt để đăng ngay sau khi xác nhận.'}
+          </Text>
+        </View>
 
-          <View className="h-[1px] bg-border" />
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2.5">
-              <CalendarClock size={18} color={NetHocColors.primary} />
-              <View>
-                <Text className="text-[14px] font-semibold text-ink-primary">
-                  Thiết lập hẹn giờ đăng
-                </Text>
-                <Text className="text-[12px] text-ink-secondary">
-                  Tự động đăng vào ngày và giờ đã chọn
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={scheduleEnabled}
-              onValueChange={setScheduleEnabled}
-              trackColor={{ false: '#cbd5e1', true: '#93c5fd' }}
-              thumbColor={scheduleEnabled ? NetHocColors.primary : '#ffffff'}
-            />
-          </View>
-
-          {scheduleEnabled ? (
-            <View className="flex-row gap-3 pt-1">
-              <View className="flex-1">
-                <TextField
-                  label="Ngày đăng"
+        {/* F062 Schedule Date/Time Pickers & Banner */}
+        {scheduled && (
+          <>
+            <View className="flex-row gap-2">
+              <View className="flex-1 h-[52px] bg-white border border-[#e2e8f0] rounded-[12px] px-3 flex-row items-center gap-2">
+                <Calendar size={16} color={NetHocColors.textSecondary} />
+                <TextInput
                   value={scheduleDate}
                   onChangeText={setScheduleDate}
-                  placeholder="DD/MM/YYYY"
+                  className="flex-1 text-[14px] text-[#0f172a]"
                 />
               </View>
-              <View className="flex-1">
-                <TextField
-                  label="Giờ đăng"
+              <View className="flex-1 h-[52px] bg-white border border-[#e2e8f0] rounded-[12px] px-3 flex-row items-center gap-2">
+                <Clock size={16} color={NetHocColors.textSecondary} />
+                <TextInput
                   value={scheduleTime}
                   onChangeText={setScheduleTime}
-                  placeholder="HH:mm"
+                  className="flex-1 text-[14px] text-[#0f172a]"
                 />
               </View>
             </View>
-          ) : null}
+
+            <View className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
+              <Text className="text-[18px] text-[#0f172a]">↗</Text>
+              <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+                Đăng lúc {scheduleTime}, {scheduleDate.slice(0, 5)}
+              </Text>
+            </View>
+          </>
+        )}
+
+        {/* Toggle 3: Tắt bình luận */}
+        <View className="bg-white rounded-[12px] px-3 py-2.5 flex-row items-center gap-2.5">
+          <Switch
+            value={disableComments}
+            onValueChange={setDisableComments}
+            trackColor={{ false: '#cbd5e1', true: NetHocColors.primary }}
+            thumbColor="#ffffff"
+          />
+          <Text className="flex-1 text-[14px] font-medium text-[#0f172a]">Tắt bình luận</Text>
         </View>
+
+        <Text className="text-[12px] text-[#475569]">
+          Thông báo sẽ được gửi đến{' '}
+          {recipientMode === 'all' ? `${cls.studentCount} sinh viên trong lớp.` : 'sinh viên đã chọn.'}
+        </Text>
       </ScrollView>
 
-      {/* Bottom CTA */}
-      <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-        <Button
-          label={scheduleEnabled ? 'Hẹn giờ đăng thông báo' : 'Đăng thông báo ngay'}
+      {/* Fixed Primary Action Pill */}
+      <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
+        <Pressable
           onPress={handleSubmit}
-        />
+          className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+        >
+          <Text className="text-[14px] font-semibold text-white">
+            {scheduled ? 'Hẹn giờ' : 'Đăng'}
+          </Text>
+        </Pressable>
       </View>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }
