@@ -1,3 +1,4 @@
+export { SetupStepHeader, type SetupStepHeaderProps } from './components/SetupStepHeader';
 export { authService } from './services/authService';
 export type {
   AuthSession,
