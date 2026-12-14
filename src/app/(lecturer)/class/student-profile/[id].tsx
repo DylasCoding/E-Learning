@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 import { getInitials, INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
@@ -92,7 +93,10 @@ export default function LecturerStudentProfileScreen() {
         {/* Metric 2: CHUYÊN CẦN (interactive -> F084) */}
         <Pressable
           onPress={() =>
-            showToast('Báo cáo chi tiết sinh viên (F084) sẽ kết nối ở Phase 7.', 'info')
+            router.push({
+              pathname: ROUTES.LECTURER_REPORTS.STUDENT,
+              params: { id: student.id, classId: cls?.id ?? 'cls-ux01' },
+            })
           }
           className="bg-[#f8fafc] rounded-[20px] p-[18px] h-[100px] justify-between"
         >
@@ -171,7 +175,10 @@ export default function LecturerStudentProfileScreen() {
 
           <Pressable
             onPress={() =>
-              showToast(`Báo cáo chi tiết của ${student.name} (F084) sẽ mở ở Phase 7.`, 'info')
+              router.push({
+                pathname: ROUTES.LECTURER_REPORTS.STUDENT,
+                params: { id: student.id, classId: cls?.id ?? 'cls-ux01' },
+              })
             }
             className="h-[52px] rounded-full border border-[#2563eb] bg-white items-center justify-center"
           >

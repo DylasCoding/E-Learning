@@ -98,10 +98,10 @@ export default function LecturerClassDetailScreen() {
       return;
     }
     if (tab === 'assignments') {
-      showToast('Danh sách bài đã giao (F069) sẽ hoàn thiện ở Phase 7.', 'info');
+      router.push({ pathname: ROUTES.LECTURER_ASSIGNMENTS.LIST, params: { classId: cls.id } });
       return;
     }
-    showToast('Sổ điểm lớp ma trận (F082) sẽ hoàn thiện ở Phase 7.', 'info');
+    router.push({ pathname: ROUTES.LECTURER_ASSIGNMENTS.GRADEBOOK, params: { id: cls.id } });
   };
 
   return (
@@ -166,7 +166,7 @@ export default function LecturerClassDetailScreen() {
             </Pressable>
             <Pressable
               onPress={() =>
-                showToast('Tổng quan báo cáo lớp học (F083) sẽ kết nối ở Phase 7.', 'info')
+                router.push({ pathname: ROUTES.LECTURER_REPORTS.OVERVIEW, params: { id: cls.id } })
               }
               className="flex-1 h-[48px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
             >

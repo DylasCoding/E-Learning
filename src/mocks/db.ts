@@ -507,6 +507,16 @@ interface MockDbStore extends MockDbSnapshot {
   completeLesson: (lessonId: string) => void;
   toggleLessonDownload: (lessonId: string) => void;
   submitAssignment: (assignmentId: string, submissionText?: string, score?: number) => void;
+  createAssignment: (input: {
+    classId: string;
+    className: string;
+    title: string;
+    type: MockAssignment['type'];
+    dueDateLabel: string;
+    maxScore?: number;
+    totalStudents?: number;
+  }) => MockAssignment;
+  gradeAssignment: (assignmentId: string, score: number, feedback?: string, status?: 'graded' | 'returned') => void;
   addOrUpdateNote: (lessonId: string, timestampLabel: string, content: string, noteId?: string) => void;
   deleteNote: (noteId: string) => void;
   submitLeaveRequest: (req: Omit<MockLeaveRequest, 'id' | 'status' | 'createdAt'>) => MockLeaveRequest;
@@ -697,6 +707,32 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
               score: score ?? a.score,
               submittedCount: a.submittedCount + 1,
             }
+          : a
+      ),
+    })),
+
+  createAssignment: ({ classId, className, title, type, dueDateLabel, maxScore = 10, totalStudents = 40 }) => {
+    const created: MockAssignment = {
+      id: `asg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      classId,
+      className,
+      title,
+      type,
+      dueDateLabel,
+      status: 'todo',
+      maxScore,
+      submittedCount: 0,
+      totalStudents,
+    };
+    set((state) => ({ assignments: [created, ...state.assignments] }));
+    return created;
+  },
+
+  gradeAssignment: (assignmentId, score, feedback, status = 'graded') =>
+    set((state) => ({
+      assignments: state.assignments.map((a) =>
+        a.id === assignmentId
+          ? { ...a, score, feedback: feedback ?? a.feedback, status }
           : a
       ),
     })),

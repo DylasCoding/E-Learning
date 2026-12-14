@@ -95,6 +95,28 @@ export const ROUTES = {
     PREVIEW: '/(lecturer)/lessons/preview',
     LIBRARY: '/(lecturer)/lessons/library',
   },
+  // Module 8: Lecturer Assign & Grade routes
+  LECTURER_ASSIGNMENTS: {
+    LIST: '/(lecturer)/assignments/list',
+    CREATE_ESSAY: '/(lecturer)/assignments/create-essay',
+    QUIZ_SETUP: '/(lecturer)/assignments/quiz-setup',
+    QUIZ_QUESTIONS: '/(lecturer)/assignments/quiz-questions',
+    QUESTION_BANK: '/(lecturer)/assignments/question-bank',
+    ASSIGN: '/(lecturer)/assignments/assign',
+    TRACKING: '/(lecturer)/assignments/tracking/[id]',
+    GRADE_ESSAY: '/(lecturer)/assignments/grade/[id]',
+    RETURN_SUBMISSIONS: '/(lecturer)/assignments/return',
+    QUIZ_RESULT: '/(lecturer)/assignments/quiz-result/[id]',
+    QUESTION_ANALYSIS: '/(lecturer)/assignments/question-analysis/[id]',
+    GRADEBOOK: '/(lecturer)/assignments/gradebook/[id]',
+  },
+  // Module 9: Lecturer Report routes
+  LECTURER_REPORTS: {
+    OVERVIEW: '/(lecturer)/reports/[id]',
+    STUDENT: '/(lecturer)/reports/student/[id]',
+    AT_RISK: '/(lecturer)/reports/at-risk/[id]',
+    EXPORT: '/(lecturer)/reports/export/[id]',
+  },
   // Module 11: Shared Profile & Settings routes
   SHARED: {
     NOTIFICATIONS: '/(shared)/notifications',

@@ -113,7 +113,10 @@ export default function LecturerLessonsManageScreen() {
       });
       return;
     }
-    showToast('Danh sách bài đã giao (F069) sẽ hoàn thiện ở Phase 7.', 'info');
+    router.push({
+      pathname: ROUTES.LECTURER_ASSIGNMENTS.LIST,
+      params: { classId: cls?.id ?? 'cls-ux01' },
+    });
   };
 
   const handleAddChapter = () => {
