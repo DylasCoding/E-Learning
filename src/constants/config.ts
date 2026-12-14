@@ -1,5 +1,7 @@
 export const APP_CONFIG = {
-  appName: 'E-Learning',
-  apiBaseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://api.example.com',
+  appName: 'Nét Học',
+  apiBaseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://api.nethoc.edu.vn/v1',
+  useMockApi: process.env.EXPO_PUBLIC_USE_MOCK_API !== 'false',
+  mockDelayMs: 320,
   requestTimeoutMs: 15_000,
 } as const;

@@ -1,0 +1,40 @@
+import type { PropsWithChildren } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export interface BottomSheetProps extends PropsWithChildren {
+  visible: boolean;
+  title?: string;
+  subtitle?: string;
+  onClose: () => void;
+}
+
+export function BottomSheet({ visible, title, subtitle, onClose, children }: BottomSheetProps) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable onPress={onClose} className="flex-1 justify-end bg-black/45">
+        <Pressable
+          onPress={() => {}}
+          className="rounded-t-[24px] bg-surface px-5 pt-3"
+          style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
+          <View className="mb-4 items-center">
+            <View className="h-1 w-10 rounded-full bg-slate-300" />
+          </View>
+
+          {title ? (
+            <View className="mb-4">
+              <Text className="text-[18px] font-bold text-ink-primary">{title}</Text>
+              {subtitle ? (
+                <Text className="mt-1 text-[13px] text-ink-secondary">{subtitle}</Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}

@@ -21,7 +21,7 @@ export function ScreenContainer({
   const Container = safeArea ? SafeAreaView : View;
 
   return (
-    <Container className={cn('flex-1 bg-white dark:bg-black', className)} {...props}>
+    <Container className={cn('flex-1 bg-background', className)} {...props}>
       {children}
     </Container>
   );

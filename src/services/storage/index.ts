@@ -1,8 +1,5 @@
-/**
- * Key-value storage abstraction.
- * Swap the implementation with `expo-secure-store` (for tokens)
- * or `@react-native-async-storage/async-storage` (for general cache).
- */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
@@ -23,8 +20,38 @@ export const memoryStorage: StorageAdapter = {
   },
 };
 
+/**
+ * Persistent app storage backed by AsyncStorage with safe fallback
+ * when running in non-browser SSR contexts.
+ */
+export const appStorage: StorageAdapter = {
+  async getItem(key) {
+    try {
+      return await AsyncStorage.getItem(key);
+    } catch {
+      return memoryStorage.getItem(key);
+    }
+  },
+  async setItem(key, value) {
+    try {
+      await AsyncStorage.setItem(key, value);
+    } catch {
+      await memoryStorage.setItem(key, value);
+    }
+  },
+  async removeItem(key) {
+    try {
+      await AsyncStorage.removeItem(key);
+    } catch {
+      await memoryStorage.removeItem(key);
+    }
+  },
+};
+
 export const STORAGE_KEYS = {
-  ACCESS_TOKEN: 'auth.access_token',
-  REFRESH_TOKEN: 'auth.refresh_token',
-  THEME_PREFERENCE: 'app.theme_preference',
+  ACCESS_TOKEN: 'nethoc.auth.access_token',
+  REFRESH_TOKEN: 'nethoc.auth.refresh_token',
+  SESSION: 'nethoc.auth.session',
+  MOCK_DB: 'nethoc.mock.db',
+  THEME_PREFERENCE: 'nethoc.app.theme_preference',
 } as const;

@@ -1,0 +1,109 @@
+import { Eye, EyeOff } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import {
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
+
+import { NetHocColors } from '@/constants/theme';
+import { cn } from '@/utils';
+
+export interface TextFieldProps extends TextInputProps {
+  label?: string;
+  helperText?: string;
+  errorText?: string;
+  leftIcon?: ReactNode;
+  rightIcon?: ReactNode;
+  isPassword?: boolean;
+  required?: boolean;
+  containerClassName?: string;
+  inputWrapperClassName?: string;
+}
+
+/**
+ * Input component matching Figma `NetHoc / TextField` (48px height, 12px radius, #e2e8f0 border).
+ */
+export function TextField({
+  label,
+  helperText,
+  errorText,
+  leftIcon,
+  rightIcon,
+  isPassword = false,
+  required = false,
+  editable = true,
+  containerClassName,
+  inputWrapperClassName,
+  className,
+  ...props
+}: TextFieldProps) {
+  const [hidden, setHidden] = useState(isPassword);
+  const [focused, setFocused] = useState(false);
+
+  const hasError = Boolean(errorText);
+
+  return (
+    <View className={cn('w-full gap-[6px]', containerClassName)}>
+      {label ? (
+        <Text className="text-[13px] font-semibold text-ink-primary">
+          {label}
+          {required ? <Text className="text-danger"> *</Text> : null}
+        </Text>
+      ) : null}
+
+      <View
+        className={cn(
+          'h-[48px] w-full flex-row items-center gap-2 rounded-[12px] border bg-surface px-3',
+          hasError
+            ? 'border-danger bg-danger-soft/30'
+            : focused
+              ? 'border-primary'
+              : 'border-border',
+          !editable && 'bg-slate-100 opacity-75',
+          inputWrapperClassName
+        )}>
+        {leftIcon ? <View className="shrink-0">{leftIcon}</View> : null}
+
+        <TextInput
+          editable={editable}
+          secureTextEntry={isPassword ? hidden : props.secureTextEntry}
+          placeholderTextColor={NetHocColors.textMuted}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
+          className={cn('flex-1 text-[14px] text-ink-primary', className)}
+          {...props}
+        />
+
+        {isPassword ? (
+          <Pressable
+            onPress={() => setHidden((prev) => !prev)}
+            hitSlop={8}
+            accessibilityLabel={hidden ? 'Hiện mật khẩu' : 'Ẩn mật khẩu'}>
+            {hidden ? (
+              <EyeOff size={20} color={NetHocColors.textSecondary} />
+            ) : (
+              <Eye size={20} color={NetHocColors.textSecondary} />
+            )}
+          </Pressable>
+        ) : rightIcon ? (
+          <View className="shrink-0">{rightIcon}</View>
+        ) : null}
+      </View>
+
+      {hasError ? (
+        <Text className="text-[12px] text-danger">{errorText}</Text>
+      ) : helperText ? (
+        <Text className="text-[12px] text-ink-secondary">{helperText}</Text>
+      ) : null}
+    </View>
+  );
+}

@@ -5,7 +5,11 @@ export interface AuthUser {
   email: string;
   fullName: string;
   avatarUrl?: string;
-  role: 'student' | 'instructor' | 'admin';
+  role: 'student' | 'lecturer';
+  school?: string;
+  studentCode?: string;
+  department?: string;
+  phone?: string;
   createdAt: ISODateString;
 }
 
