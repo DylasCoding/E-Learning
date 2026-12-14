@@ -55,6 +55,15 @@ export const ROUTES = {
     QUIZ_RESULT: '/(student)/assignments/quiz/result/[id]',
     QUIZ_REVIEW: '/(student)/assignments/quiz/review/[id]',
   },
+  // Module 5: Student Mark & Progress routes
+  STUDENT_GRADES: {
+    OVERVIEW: '/(student)/grades',
+    CLASS_DETAIL: '/(student)/grades/[id]',
+    PROGRESS: '/(student)/grades/progress',
+    ATTENDANCE: '/(student)/grades/attendance',
+    LEAVE_REQUEST: '/(student)/grades/leave-request',
+    BADGES: '/(student)/grades/badges',
+  },
   // Lecturer 5 Bottom Tabs
   LECTURER_TABS: {
     HOME: '/(lecturer)/(tabs)',

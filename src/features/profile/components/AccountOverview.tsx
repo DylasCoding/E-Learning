@@ -113,9 +113,15 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
             <Avatar name={displayName} size="lg" />
             <View className="flex-1 gap-0.5">
               <Text className="text-[18px] font-bold text-ink-primary">{displayName}</Text>
-              <Text className="text-[13px] text-ink-secondary">
-                {isLecturer ? 'Khoa Khoa học Máy tính · VKU' : 'Xem bảng điểm'}
-              </Text>
+              {isLecturer ? (
+                <Text className="text-[13px] text-ink-secondary">
+                  Khoa Khoa học Máy tính · VKU
+                </Text>
+              ) : (
+                <Pressable onPress={() => router.push(ROUTES.STUDENT_GRADES.OVERVIEW)}>
+                  <Text className="text-[13px] font-semibold text-primary">Xem bảng điểm →</Text>
+                </Pressable>
+              )}
             </View>
             <Pressable
               onPress={() => router.push(ROUTES.SHARED.EDIT_PROFILE)}
@@ -144,7 +150,7 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
               <ProfileRowCard
                 icon={<Award size={18} color={NetHocColors.primary} />}
                 label="Thành Tích"
-                onPress={() => showToast('Huy hiệu & thành tích (F050) sẽ mở ở Phase 5', 'info')}
+                onPress={() => router.push(ROUTES.STUDENT_GRADES.BADGES)}
               />
               <ProfileRowCard
                 icon={

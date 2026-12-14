@@ -80,7 +80,7 @@ export default function StudentHomeScreen() {
               <Text className="text-[11px] font-medium tracking-[0.3px] text-ink-secondary">
                 THỜI GIAN HỌC HÔM NAY
               </Text>
-              <Pressable onPress={() => router.push(ROUTES.STUDENT_TABS.CLASSES)}>
+              <Pressable onPress={() => router.push(ROUTES.STUDENT_GRADES.PROGRESS)}>
                 <Text className="text-[12px] font-medium text-primary">Mục tiêu của bạn</Text>
               </Pressable>
             </View>
