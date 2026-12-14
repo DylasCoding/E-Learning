@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Camera, Image as ImageIcon, ShieldAlert } from 'lucide-react-native';
+import { Camera, ChevronDown, Image as ImageIcon, ShieldAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -7,11 +8,13 @@ import { ScreenContainer } from '@/components/layout';
 import { Avatar, BottomSheet, Button, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { SetupStepHeader } from '@/features/auth/components/SetupStepHeader';
+import { SetupStepHeader } from '@/features/auth';
 import { useAuthStore, useToastStore } from '@/store';
 
+const YEARS = ['Năm 1', 'Năm 2', 'Năm 3', 'Năm 4'] as const;
+
 /**
- * F011 (Hồ sơ sinh viên) & F012 (Hồ sơ giảng viên) — Thiết lập · 3 / 5
+ * F011 (Hồ sơ sinh viên) & F012 (Hồ sơ giảng viên) — Thiết lập · 3 / 5 khớp Figma node 759:26216
  */
 export default function ProfileSetupScreen() {
   const draft = useAuthStore((s) => s.onboardingDraft);
@@ -24,20 +27,28 @@ export default function ProfileSetupScreen() {
   const [fullName, setFullName] = useState(
     draft.fullName || (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh')
   );
-  const [studentCode, setStudentCode] = useState(draft.studentCode || '23ITB042');
-  const [department, setDepartment] = useState(
-    draft.department || (isLecturer ? 'Khoa Khoa học Máy tính' : 'Công nghệ Thông tin')
+  const [dob, setDob] = useState('15 / 08 / 2005');
+  const [yearIdx, setYearIdx] = useState(3);
+  const [className, setClassName] = useState(
+    draft.department || (isLecturer ? 'Khoa Khoa học Máy tính' : 'UX/UI · 23ITB')
   );
-  const [phone, setPhone] = useState(draft.phone || '0905 123 456');
+  const [optionalCode, setOptionalCode] = useState('UX23UI');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [avatarSheetOpen, setAvatarSheetOpen] = useState(false);
   const [photoDenied, setPhotoDenied] = useState(false);
 
+  const userIcon = (
+    <Image
+      source={require('@/assets/figma/icon-user-blue.svg')}
+      style={{ width: 18, height: 18 }}
+      contentFit="contain"
+    />
+  );
+
   const handleSave = () => {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Vui lòng nhập họ và tên.';
-    if (!isLecturer && !studentCode.trim()) next.studentCode = 'Vui lòng nhập mã sinh viên.';
-    if (isLecturer && !department.trim()) next.department = 'Vui lòng nhập khoa / bộ môn.';
+    if (!className.trim()) next.className = isLecturer ? 'Vui lòng nhập khoa / bộ môn.' : 'Vui lòng nhập lớp.';
 
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -47,17 +58,14 @@ export default function ProfileSetupScreen() {
 
     updateOnboardingDraft({
       fullName: fullName.trim(),
-      studentCode: studentCode.trim(),
-      department: department.trim(),
-      phone: phone.trim(),
+      department: className.trim(),
+      studentCode: optionalCode.trim(),
     });
     router.push(ROUTES.AUTH.PERMISSIONS);
   };
 
   return (
     <ScreenContainer className="bg-background">
-      <SetupStepHeader step={3} totalSteps={5} />
-
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -65,38 +73,40 @@ export default function ProfileSetupScreen() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           className="px-5">
-          <View className="flex-1 justify-between pb-5 pt-4">
+          <View className="flex-1 justify-between pb-4 pt-2">
             <View className="gap-5">
-              <View className="gap-1.5">
-                <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
-                  {isLecturer ? 'Hồ sơ giảng viên' : 'Hồ sơ sinh viên'}
-                </Text>
-                <Text className="text-[14px] text-ink-secondary">
-                  {isLecturer
-                    ? 'Để sinh viên và đồng nghiệp nhận ra bạn.'
-                    : 'Để giảng viên nhận ra bạn.'}
-                </Text>
-              </View>
+              <SetupStepHeader step={3} totalSteps={5} />
 
-              <View className="items-center gap-2.5 py-2">
-                <Avatar name={fullName || 'NH'} size="xl" />
+              {/* Horizontal Avatar Card + Title matching Figma F011 */}
+              <View className="flex-row items-center gap-4">
                 <Pressable
                   onPress={() => setAvatarSheetOpen(true)}
-                  className="rounded-full bg-primary-soft px-4 py-1.5 active:bg-blue-200">
-                  <Text className="text-[13px] font-semibold text-primary">Đổi ảnh</Text>
+                  className="items-center gap-2 rounded-[16px] border border-border bg-surface px-4 py-3.5 active:bg-slate-50">
+                  <Avatar name={fullName || 'MA'} size="lg" />
+                  <Text className="text-[12px] font-semibold text-ink-primary">Đổi ảnh</Text>
                 </Pressable>
+
+                <View className="flex-1 gap-1.5">
+                  <Text className="text-[26px] font-bold leading-[32px] tracking-[-0.5px] text-ink-primary">
+                    {isLecturer ? 'Hồ sơ giảng viên' : 'Hồ sơ sinh viên'}
+                  </Text>
+                  <Text className="text-[14px] text-ink-secondary">
+                    {isLecturer
+                      ? 'Để sinh viên nhận ra bạn.'
+                      : 'Để giảng viên nhận ra bạn.'}
+                  </Text>
+                </View>
               </View>
 
               {photoDenied ? (
                 <View className="flex-row items-start gap-2.5 rounded-[12px] border border-warning/30 bg-warning-soft p-3.5">
                   <ShieldAlert size={18} color={NetHocColors.warning} />
-                  <View className="flex-1 gap-1">
+                  <View className="flex-1 gap-0.5">
                     <Text className="text-[13px] font-semibold text-warning">
                       Chưa cấp quyền truy cập ảnh
                     </Text>
                     <Text className="text-[12px] text-ink-secondary">
-                      Bạn vẫn có thể tiếp tục với ảnh chữ cái mặc định và cập nhật sau trong Cài
-                      đặt.
+                      Bạn có thể dùng ảnh mặc định và cập nhật sau trong Cài đặt.
                     </Text>
                   </View>
                 </View>
@@ -105,50 +115,79 @@ export default function ProfileSetupScreen() {
               <View className="gap-3.5">
                 <TextField
                   label="Họ và tên"
-                  required
                   value={fullName}
                   onChangeText={(v) => {
                     setFullName(v);
                     if (errors.fullName) setErrors((e) => ({ ...e, fullName: '' }));
                   }}
-                  placeholder="Nguyễn Minh Anh"
+                  leftIcon={userIcon}
                   errorText={errors.fullName || undefined}
                 />
 
                 {!isLecturer ? (
                   <TextField
-                    label="Mã số sinh viên"
-                    required
-                    value={studentCode}
-                    onChangeText={(v) => {
-                      setStudentCode(v);
-                      if (errors.studentCode) setErrors((e) => ({ ...e, studentCode: '' }));
-                    }}
-                    placeholder="23ITB042"
-                    autoCapitalize="characters"
-                    errorText={errors.studentCode || undefined}
+                    label="Ngày sinh"
+                    value={dob}
+                    onChangeText={setDob}
+                    leftIcon={userIcon}
                   />
                 ) : null}
 
-                <TextField
-                  label={isLecturer ? 'Khoa / Bộ môn' : 'Chuyên ngành'}
-                  required={isLecturer}
-                  value={department}
-                  onChangeText={(v) => {
-                    setDepartment(v);
-                    if (errors.department) setErrors((e) => ({ ...e, department: '' }));
-                  }}
-                  placeholder={isLecturer ? 'Khoa Khoa học Máy tính' : 'Công nghệ Thông tin'}
-                  errorText={errors.department || undefined}
-                />
+                <View className="gap-1.5">
+                  <Text className="text-[13px] font-semibold text-ink-primary">Trường đại học</Text>
+                  <Pressable
+                    onPress={() => router.back()}
+                    className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-3.5">
+                    <Text className="flex-1 text-[14px] text-ink-primary" numberOfLines={1}>
+                      {draft.school || 'Đại học Việt – Hàn · Đà Nẵng'}
+                    </Text>
+                    <ChevronDown size={16} color={NetHocColors.primary} />
+                  </Pressable>
+                </View>
 
-                <TextField
-                  label="Số điện thoại (tùy chọn)"
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
-                  placeholder="0905 123 456"
-                />
+                {isLecturer ? (
+                  <TextField
+                    label="Khoa / Bộ môn"
+                    value={className}
+                    onChangeText={setClassName}
+                    leftIcon={userIcon}
+                    errorText={errors.className || undefined}
+                  />
+                ) : (
+                  <>
+                    <View className="flex-row gap-3">
+                      <View className="w-[42%] gap-1.5">
+                        <Text className="text-[13px] font-semibold text-ink-primary">Năm học</Text>
+                        <Pressable
+                          onPress={() => setYearIdx((i) => (i + 1) % YEARS.length)}
+                          className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-3.5">
+                          <Text className="text-[14px] text-ink-primary">{YEARS[yearIdx]}</Text>
+                          <ChevronDown size={16} color={NetHocColors.primary} />
+                        </Pressable>
+                      </View>
+
+                      <View className="flex-1">
+                        <TextField
+                          label="Lớp"
+                          value={className}
+                          onChangeText={setClassName}
+                          leftIcon={userIcon}
+                          errorText={errors.className || undefined}
+                        />
+                      </View>
+                    </View>
+
+                    <TextField
+                      label="Mã lớp (không bắt buộc)"
+                      value={optionalCode}
+                      onChangeText={(v) => setOptionalCode(v.toUpperCase())}
+                      autoCapitalize="characters"
+                      maxLength={6}
+                      leftIcon={userIcon}
+                      helperText="6 ký tự do giảng viên cung cấp. Có thể thêm sau."
+                    />
+                  </>
+                )}
               </View>
             </View>
 

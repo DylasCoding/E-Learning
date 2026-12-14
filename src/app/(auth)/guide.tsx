@@ -1,70 +1,53 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BookOpen, CheckSquare, ClipboardList, MessageSquare, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge, Button, Card } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
+import { AuthTopBar } from '@/features/auth';
 import { useAuthStore, useToastStore } from '@/store';
+import { cn } from '@/utils';
 
 const STUDENT_STEPS = [
   {
-    tag: 'SẮP ĐẾN HẠN · UX/UI',
-    previewTitle: 'Wireframe màn hình đăng nhập',
-    previewMeta: 'Hạn nộp: Hôm nay, 20:00 · Chưa nộp',
+    highlightTab: 1,
     title: 'Lớp học của bạn ở đây',
-    description: 'Mở tab Lớp học để xem lớp đã tham gia, bảng tin và tài liệu bài giảng.',
-    icon: BookOpen,
+    description: 'Mở tab Lớp học để xem lớp đã tham gia và bài tập được giao.',
   },
   {
-    tag: 'BÀI TẬP & KIỂM TRA',
-    previewTitle: 'Kiểm tra giữa kỳ UX & Design System',
-    previewMeta: 'Tự luận, chụp nhiều trang & trắc nghiệm trực tuyến',
-    title: 'Nộp bài nhanh, không lo trễ hạn',
-    description: 'Theo dõi mọi bài cần làm, đã nộp và kết quả chấm ngay trên tab Bài tập.',
-    icon: ClipboardList,
+    highlightTab: 2,
+    title: 'Bài tập & Kiểm tra nhanh',
+    description: 'Chạm nút ở giữa để xem bài sắp đến hạn, nộp tự luận và làm trắc nghiệm.',
   },
   {
-    tag: 'TRAO ĐỔI 2 CHIỀU',
-    previewTitle: 'Nhóm lớp UX01 · K7M2QX',
-    previewMeta: 'Chat 1-1 với giảng viên & Hỏi đáp theo từng bài học',
-    title: 'Kết nối tức thì cùng lớp',
-    description: 'Hỏi đáp ngay trong bài giảng và nhận phản hồi nhanh từ giảng viên.',
-    icon: MessageSquare,
+    highlightTab: 3,
+    title: 'Tin nhắn & Hỏi đáp cùng lớp',
+    description: 'Trao đổi trực tiếp với giảng viên và bạn học bất cứ khi nào cần hỗ trợ.',
   },
 ] as const;
 
 const LECTURER_STEPS = [
   {
-    tag: 'QUẢN LÝ LỚP HỌC',
-    previewTitle: 'Thiết kế giao diện UX01 · 42 SV',
-    previewMeta: 'Tạo lớp, chia sẻ mã K7M2QX & điểm danh nhanh',
-    title: 'Quản lý mọi lớp trong một nơi',
-    description: 'Mở tab Lớp học để đăng bài giảng, điểm danh và duyệt đơn xin nghỉ.',
-    icon: Users,
+    highlightTab: 1,
+    title: 'Quản lý lớp học của bạn',
+    description: 'Tạo lớp mới, điểm danh nhanh, đăng bài giảng và chia sẻ mã mời lớp.',
   },
   {
-    tag: 'HÀNG ĐỢI CHẤM BÀI',
-    previewTitle: '20 bài tự luận đang chờ chấm',
-    previewMeta: 'Chấm điểm, nhận xét & trả nhiều bài cùng lúc',
-    title: 'Giao bài và chấm điểm gọn gàng',
-    description: 'Sử dụng ngân hàng câu hỏi, theo dõi tiến độ nộp và xuất sổ điểm lớp.',
-    icon: CheckSquare,
+    highlightTab: 2,
+    title: 'Hàng đợi chấm bài tập trung',
+    description: 'Chạm nút giữa để giao bài tập, chấm tự luận và trả điểm cho cả lớp.',
   },
   {
-    tag: 'BÁO CÁO & TRAO ĐỔI',
-    previewTitle: 'Phát hiện sớm sinh viên cần quan tâm',
-    previewMeta: 'Báo cáo chuyên cần, xuất PDF/Excel & nhắn tin lớp',
-    title: 'Đồng hành sát sao cùng sinh viên',
-    description: 'Nắm bắt tình hình học tập tức thì và hỗ trợ sinh viên kịp thời.',
-    icon: MessageSquare,
+    highlightTab: 3,
+    title: 'Kết nối và theo dõi sinh viên',
+    description: 'Phản hồi tin nhắn, hỏi đáp bài học và xem báo cáo sinh viên cần quan tâm.',
   },
 ] as const;
 
 /**
- * F009 (Hướng dẫn sinh viên · 1..3/3) & F010 (Hướng dẫn giảng viên · 1..3/3)
+ * F009 (Hướng dẫn sinh viên) & F010 (Hướng dẫn giảng viên) khớp Figma node 759:26051
  */
 export default function QuickGuideScreen() {
   const [step, setStep] = useState(0);
@@ -77,8 +60,15 @@ export default function QuickGuideScreen() {
   const isLecturer = role === 'lecturer';
   const steps = isLecturer ? LECTURER_STEPS : STUDENT_STEPS;
   const current = steps[step];
-  const IconComp = current.icon;
   const isLast = step === steps.length - 1;
+
+  const previewTabs = [
+    { label: 'Trang chủ', icon: require('@/assets/figma/tab-home-inactive.svg'), activeIcon: require('@/assets/figma/tab-home-active.svg') },
+    { label: 'Lớp học', icon: require('@/assets/figma/tab-class-inactive.svg'), activeIcon: require('@/assets/figma/tab-class-active.svg') },
+    { label: isLecturer ? 'Chấm bài' : 'Bài tập', icon: require('@/assets/figma/tab-pencil-blue.svg'), activeIcon: require('@/assets/figma/tab-pencil-blue.svg'), center: true },
+    { label: 'Tin nhắn', icon: require('@/assets/figma/tab-message-inactive.svg'), activeIcon: require('@/assets/figma/tab-message-inactive.svg') },
+    { label: isLecturer ? 'Tài khoản' : 'Cá nhân', icon: require('@/assets/figma/tab-profile-inactive.svg'), activeIcon: require('@/assets/figma/tab-profile-inactive.svg') },
+  ];
 
   const finishGuide = async () => {
     setSaving(true);
@@ -93,20 +83,12 @@ export default function QuickGuideScreen() {
 
   return (
     <ScreenContainer className="bg-background">
-      <View className="flex-1 justify-between px-5 pb-5 pt-4">
+      <View className="flex-1 justify-between px-5 pb-4 pt-2">
         <View className="gap-5">
-          <View className="flex-row items-center justify-between">
-            <Badge
-              label={`Hướng dẫn nhanh · ${isLecturer ? 'Giảng viên' : 'Sinh viên'} · ${step + 1} / ${steps.length}`}
-              tone="primary"
-            />
-            <Pressable onPress={() => void finishGuide()}>
-              <Text className="text-[13px] font-semibold text-ink-secondary">Bỏ qua</Text>
-            </Pressable>
-          </View>
+          <AuthTopBar rightLabel="Làm quen Nét Học" />
 
           <View className="gap-1.5">
-            <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
+            <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
               Sẵn sàng vào lớp!
             </Text>
             <Text className="text-[14px] text-ink-secondary">
@@ -114,52 +96,110 @@ export default function QuickGuideScreen() {
             </Text>
           </View>
 
-          <View className="rounded-[24px] bg-primary-soft/60 p-5">
-            <View className="mb-4 h-12 w-12 items-center justify-center rounded-xl bg-primary">
-              <IconComp size={24} color={NetHocColors.white} />
-            </View>
-            <Card className="gap-1.5">
-              <Text className="text-[11px] font-bold tracking-[0.6px] text-primary">
-                {current.tag}
-              </Text>
-              <Text className="text-[16px] font-bold text-ink-primary">{current.previewTitle}</Text>
-              <Text className="text-[12px] text-ink-secondary">{current.previewMeta}</Text>
-            </Card>
-          </View>
-
-          <View className="gap-2">
-            <Text className="text-[20px] font-bold text-ink-primary">{current.title}</Text>
-            <Text className="text-[14px] leading-[21px] text-ink-secondary">
-              {current.description}
+          {/* Preview assignment card matching Figma F009 */}
+          <View className="gap-1.5 rounded-[18px] border border-border bg-surface p-5">
+            <Text className="text-[11px] font-bold tracking-[0.5px] text-primary">
+              {isLecturer ? 'HÀNG ĐỢI CHẤM BÀI · UX/UI' : 'SẮP ĐẾN HẠN · UX/UI'}
             </Text>
-          </View>
-        </View>
-
-        <View className="gap-4">
-          <View className="flex-row items-center justify-center gap-2">
-            {steps.map((_, idx) => (
-              <View
-                key={idx}
-                className={
-                  idx === step
-                    ? 'h-2 w-7 rounded-full bg-primary'
-                    : 'h-2 w-2 rounded-full bg-border'
-                }
-              />
-            ))}
+            <Text className="text-[18px] font-bold text-ink-primary">
+              {isLecturer ? '20 bài tự luận chờ chấm' : 'Wireframe màn hình đăng nhập'}
+            </Text>
+            <Text className="text-[13px] text-ink-secondary">
+              {isLecturer
+                ? 'Lớp Thiết kế UI/UX căn bản · Hạn hôm nay'
+                : 'Hạn nộp: Hôm nay, 20:00 · Chưa nộp'}
+            </Text>
           </View>
 
           <Button
-            label={isLast ? 'Vào ứng dụng' : 'Tiếp'}
-            loading={saving}
-            onPress={() => {
-              if (isLast) {
-                void finishGuide();
-              } else {
-                setStep((prev) => prev + 1);
-              }
-            }}
+            label={isLecturer ? 'Tạo lớp học' : 'Tham gia lớp'}
+            variant="outline"
+            onPress={() => void finishGuide()}
           />
+
+          {/* Soft blue callout tooltip + Bottom Tab Bar preview matching Figma F009 */}
+          <View className="mt-2 gap-3">
+            <View className="gap-3 rounded-[18px] bg-primary-soft p-5">
+              <Text className="text-[18px] font-bold text-ink-primary">{current.title}</Text>
+              <Text className="text-[14px] leading-[21px] text-ink-secondary">
+                {current.description}
+              </Text>
+              <View className="flex-row items-center justify-between pt-1">
+                <Text className="text-[13px] font-medium text-ink-secondary">
+                  {step + 1} / {steps.length}
+                </Text>
+                <Pressable
+                  disabled={saving}
+                  onPress={() => {
+                    if (isLast) {
+                      void finishGuide();
+                    } else {
+                      setStep((prev) => prev + 1);
+                    }
+                  }}
+                  className="rounded-[12px] bg-primary px-8 py-2.5 active:bg-primary-dark">
+                  <Text className="text-[14px] font-semibold text-white">
+                    {isLast ? 'Xong' : 'Tiếp'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Miniature 5-tab bar preview matching Figma */}
+            <View className="flex-row items-end justify-between rounded-[16px] border border-border bg-surface px-2 pb-3 pt-2">
+              {previewTabs.map((t, idx) => {
+                const highlighted = idx === current.highlightTab;
+                return (
+                  <View key={t.label} className="flex-1 items-center gap-1">
+                    {t.center ? (
+                      <View
+                        className={cn(
+                          '-mt-4 h-11 w-11 items-center justify-center rounded-full border bg-surface',
+                          highlighted ? 'border-primary' : 'border-slate-100'
+                        )}
+                        style={{
+                          shadowColor: '#0f172a',
+                          shadowOpacity: 0.1,
+                          shadowRadius: 8,
+                          shadowOffset: { width: 0, height: 2 },
+                          elevation: 3,
+                        }}>
+                        <Image
+                          source={t.icon}
+                          style={{ width: 20, height: 20 }}
+                          contentFit="contain"
+                        />
+                      </View>
+                    ) : (
+                      <Image
+                        source={highlighted ? t.activeIcon : t.icon}
+                        style={{ width: 22, height: 22 }}
+                        contentFit="contain"
+                      />
+                    )}
+                    <Text
+                      className={cn(
+                        'text-[10px] font-semibold',
+                        highlighted ? 'text-primary' : 'text-ink-secondary'
+                      )}
+                      numberOfLines={1}>
+                      {t.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+
+        <View className="items-center gap-1.5 pt-2">
+          <Pressable onPress={() => void finishGuide()} className="py-1.5">
+            <Text className="text-[14px] font-semibold text-primary">Bỏ qua</Text>
+          </Pressable>
+          <Text className="text-[12px] text-ink-secondary">
+            Hướng dẫn nhanh · {isLecturer ? 'Giảng viên' : 'Sinh viên'} · {step + 1} /{' '}
+            {steps.length}
+          </Text>
         </View>
       </View>
     </ScreenContainer>

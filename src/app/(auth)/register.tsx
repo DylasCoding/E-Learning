@@ -1,24 +1,22 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Mail, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { AppHeader, Button, TextField } from '@/components/ui';
+import { Button, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
-import { authService } from '@/features/auth';
+import { AuthTopBar, authService } from '@/features/auth';
 import { HttpClientError } from '@/services/api';
 import { useAuthStore, useToastStore } from '@/store';
 
 /**
- * FA02, FA02c, FA02d — Đăng ký tài khoản
+ * FA02, FA02c, FA02d — Đăng ký tài khoản (khớp Figma node 759:25602)
  */
 export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
@@ -30,8 +28,7 @@ export default function RegisterScreen() {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Vui lòng nhập họ và tên.';
     if (!email.trim() || !email.includes('@')) next.email = 'Email không hợp lệ.';
-    if (password.length < 6) next.password = 'Mật khẩu cần tối thiểu 6 ký tự.';
-    if (confirmPassword !== password) next.confirmPassword = 'Mật khẩu nhập lại không khớp.';
+    if (password.length < 8) next.password = 'Mật khẩu cần tối thiểu 8 ký tự, kết hợp chữ và số.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -59,7 +56,6 @@ export default function RegisterScreen() {
 
   return (
     <ScreenContainer className="bg-background">
-      <AppHeader title="Đăng ký tài khoản" />
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -67,74 +63,82 @@ export default function RegisterScreen() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           className="px-5">
-          <View className="flex-1 justify-between pb-5 pt-4">
-            <View className="gap-5">
-              <View className="gap-1.5">
-                <Text className="text-[24px] font-bold text-ink-primary">Tạo tài khoản mới</Text>
-                <Text className="text-[14px] text-ink-secondary">
-                  Bắt đầu hành trình học tập hoặc giảng dạy cùng Nét Học.
+          <View className="flex-1 justify-between pb-3 pt-2">
+            <View className="gap-6">
+              <AuthTopBar rightLabel="Tạo tài khoản mới" />
+
+              <View className="gap-2">
+                <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
+                  Đăng ký
+                </Text>
+                <Text className="text-[14px] leading-[21px] text-ink-secondary">
+                  Tạo tài khoản để bắt đầu hành trình học tập cùng Nét Học.
                 </Text>
               </View>
 
-              <View className="gap-3.5">
+              <View className="gap-4">
                 <TextField
                   label="Họ và tên"
-                  required
                   value={fullName}
                   onChangeText={(v) => {
                     setFullName(v);
                     if (errors.fullName) setErrors((e) => ({ ...e, fullName: '' }));
                   }}
-                  placeholder="Nguyễn Minh Anh"
-                  leftIcon={<User size={18} color={NetHocColors.textSecondary} />}
+                  placeholder=""
+                  helperText="Dùng tên thật để giảng viên nhận ra bạn."
+                  leftIcon={
+                    <Image
+                      source={require('@/assets/figma/icon-user-blue.svg')}
+                      style={{ width: 20, height: 20 }}
+                      contentFit="contain"
+                    />
+                  }
                   errorText={errors.fullName || undefined}
                 />
 
                 <TextField
-                  label="Email trường học / cá nhân"
-                  required
+                  label="Email"
                   value={email}
                   onChangeText={(v) => {
                     setEmail(v);
                     if (errors.email) setErrors((e) => ({ ...e, email: '' }));
                   }}
-                  placeholder="ten@vku.udn.vn"
+                  placeholder=""
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  leftIcon={<Mail size={18} color={NetHocColors.textSecondary} />}
+                  helperText="Dùng email trường hoặc email cá nhân."
+                  leftIcon={
+                    <Image
+                      source={require('@/assets/figma/icon-mail-blue.svg')}
+                      style={{ width: 20, height: 20 }}
+                      contentFit="contain"
+                    />
+                  }
                   errorText={errors.email || undefined}
                 />
 
                 <TextField
                   label="Mật khẩu"
-                  required
                   value={password}
                   onChangeText={(v) => {
                     setPassword(v);
                     if (errors.password) setErrors((e) => ({ ...e, password: '' }));
                   }}
-                  placeholder="Tối thiểu 6 ký tự"
+                  placeholder=""
                   isPassword
+                  helperText="Tối thiểu 8 ký tự, kết hợp chữ và số."
                   errorText={errors.password || undefined}
                 />
-
-                <TextField
-                  label="Xác nhận mật khẩu"
-                  required
-                  value={confirmPassword}
-                  onChangeText={(v) => {
-                    setConfirmPassword(v);
-                    if (errors.confirmPassword) setErrors((e) => ({ ...e, confirmPassword: '' }));
-                  }}
-                  placeholder="Nhập lại mật khẩu"
-                  isPassword
-                  errorText={errors.confirmPassword || undefined}
-                />
               </View>
+
+              <Text className="px-2 text-center text-[12px] leading-[18px] text-ink-secondary">
+                Bằng cách đăng ký, bạn đồng ý với Điều khoản sử dụng và Chính sách bảo mật của Nét
+                Học.
+              </Text>
             </View>
 
             <View className="gap-3 pt-6">
-              <Button label="Tiếp tục" loading={loading} onPress={() => void handleRegister()} />
+              <Button label="Tạo tài khoản" loading={loading} onPress={() => void handleRegister()} />
 
               <Pressable
                 onPress={() => router.replace(ROUTES.AUTH.LOGIN)}

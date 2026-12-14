@@ -1,7 +1,6 @@
 import { Tabs } from 'expo-router';
-import { BookOpen, ClipboardList, Home, MessageSquare, User } from 'lucide-react-native';
 
-import { NetHocColors } from '@/constants/theme';
+import { NetHocTabBar } from '@/components/layout';
 
 /**
  * Student 5 Bottom Tabs matching Figma `UI (Fixed Test)`:
@@ -10,57 +9,13 @@ import { NetHocColors } from '@/constants/theme';
 export default function StudentTabsLayout() {
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: NetHocColors.primary,
-        tabBarInactiveTintColor: NetHocColors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: NetHocColors.surface,
-          borderTopColor: NetHocColors.border,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-        },
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Trang chủ',
-          tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="classes"
-        options={{
-          title: 'Lớp học',
-          tabBarIcon: ({ color, size }) => <BookOpen size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="assignments"
-        options={{
-          title: 'Bài tập',
-          tabBarIcon: ({ color, size }) => <ClipboardList size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="messages"
-        options={{
-          title: 'Tin nhắn',
-          tabBarIcon: ({ color, size }) => <MessageSquare size={size - 2} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Cá nhân',
-          tabBarIcon: ({ color, size }) => <User size={size - 2} color={color} />,
-        }}
-      />
+      tabBar={(props) => <NetHocTabBar {...props} />}
+      screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="index" options={{ title: 'Trang chủ' }} />
+      <Tabs.Screen name="classes" options={{ title: 'Lớp học' }} />
+      <Tabs.Screen name="assignments" options={{ title: 'Bài tập' }} />
+      <Tabs.Screen name="messages" options={{ title: 'Tin nhắn' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Cá nhân' }} />
     </Tabs>
   );
 }

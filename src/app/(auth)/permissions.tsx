@@ -1,17 +1,17 @@
 import { router } from 'expo-router';
-import { Bell, Camera, Image as ImageIcon } from 'lucide-react-native';
+import { Bell, PlaySquare } from 'lucide-react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Button, Card, ConfirmModal } from '@/components/ui';
+import { Button, ConfirmModal } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { SetupStepHeader } from '@/features/auth/components/SetupStepHeader';
+import { SetupStepHeader } from '@/features/auth';
 import { useAuthStore, useToastStore } from '@/store';
 
 /**
- * F007 (Quyền thông báo · 4/5) & F008 (Quyền máy ảnh và thư viện · 5/5)
+ * F007 (Nhắc bạn đúng lúc · 4/5) & F008 (Ảnh, QR & tệp · 5/5) khớp Figma nodes 759:25918 & 759:25558
  */
 export default function PermissionsScreen() {
   const [subStep, setSubStep] = useState<'notification' | 'media'>('notification');
@@ -44,90 +44,75 @@ export default function PermissionsScreen() {
 
   return (
     <ScreenContainer className="bg-background">
-      <SetupStepHeader
-        step={isNotification ? 4 : 5}
-        totalSteps={5}
-        onBack={() => {
-          if (!isNotification) {
-            setSubStep('notification');
-          } else if (router.canGoBack()) {
-            router.back();
-          }
-        }}
-      />
+      <View className="flex-1 justify-between px-5 pb-4 pt-2">
+        <View className="gap-5">
+          <SetupStepHeader
+            step={isNotification ? 4 : 5}
+            totalSteps={5}
+            onBack={() => {
+              if (!isNotification) {
+                setSubStep('notification');
+              } else if (router.canGoBack()) {
+                router.back();
+              }
+            }}
+          />
 
-      <View className="flex-1 justify-between px-5 pb-5 pt-4">
-        <View className="gap-6">
           <View className="gap-1.5">
-            <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
-              {isNotification ? 'Nhắc bạn đúng lúc' : 'Máy ảnh & Thư viện'}
+            <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
+              {isNotification ? 'Nhắc bạn đúng lúc' : 'Ảnh, QR & tệp'}
             </Text>
             <Text className="text-[14px] leading-[21px] text-ink-secondary">
               {isNotification
                 ? 'Tập trung học tập, Nét Học giúp bạn nhớ lịch.'
-                : 'Hỗ trợ quét mã QR tham gia lớp và chụp ảnh nộp bài tập nhanh chóng.'}
+                : 'Chụp bài làm hoặc đính kèm tệp để nộp bài thuận tiện.'}
             </Text>
           </View>
 
-          <View className="items-center rounded-[24px] bg-primary-soft/60 px-5 py-7">
-            <View className="mb-5 h-16 w-16 items-center justify-center rounded-2xl bg-primary">
+          {/* Soft blue illustration card matching Figma F007 / F008 */}
+          <View className="rounded-[24px] bg-primary-soft p-6">
+            <View className="gap-3 rounded-[18px] bg-surface p-5">
+              <Text className="text-[11px] font-bold tracking-[0.5px] text-ink-secondary">
+                LỚP HỌC NET HOC
+              </Text>
+              <Text className="text-[24px] font-bold tracking-[-0.4px] text-primary">
+                {isNotification ? 'Hôm nay · 20:00' : 'Ảnh + QR + Tệp'}
+              </Text>
+              <View className="h-[6px] w-4/5 rounded-full bg-[#dbeafe]" />
+            </View>
+          </View>
+
+          {/* White permission card with CTA inside (matching Figma F007 & F008) */}
+          <View className="gap-4 rounded-[20px] border border-border bg-surface p-5">
+            <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft">
               {isNotification ? (
-                <Bell size={30} color={NetHocColors.white} />
+                <Bell size={22} color={NetHocColors.primary} />
               ) : (
-                <Camera size={30} color={NetHocColors.white} />
+                <PlaySquare size={22} color={NetHocColors.primary} />
               )}
             </View>
 
-            {isNotification ? (
-              <Card className="w-full gap-1.5">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-bold text-primary">LỚP HỌC NÉT HỌC</Text>
-                  <Text className="text-[11px] text-ink-secondary">Hôm nay · 20:00</Text>
-                </View>
-                <Text className="text-[15px] font-bold text-ink-primary">
-                  Không bỏ lỡ điều quan trọng
-                </Text>
-                <Text className="text-[13px] leading-[19px] text-ink-secondary">
-                  Nhận nhắc nhở hạn nộp bài và cập nhật từ giảng viên của bạn.
-                </Text>
-              </Card>
-            ) : (
-              <View className="w-full gap-2.5">
-                <Card className="flex-row items-center gap-3 p-3.5">
-                  <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-primary-soft">
-                    <Camera size={20} color={NetHocColors.primary} />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[14px] font-semibold text-ink-primary">Máy ảnh</Text>
-                    <Text className="text-[12px] text-ink-secondary">
-                      Quét QR vào lớp & chụp bài tự luận nhiều trang
-                    </Text>
-                  </View>
-                </Card>
+            <View className="gap-1.5">
+              <Text className="text-[18px] font-bold text-ink-primary">
+                {isNotification ? 'Không bỏ lỡ điều quan trọng' : 'Máy ảnh & thư viện'}
+              </Text>
+              <Text className="text-[14px] leading-[21px] text-ink-secondary">
+                {isNotification
+                  ? 'Nhận nhắc nhở hạn nộp bài và cập nhật từ giảng viên của bạn.'
+                  : 'Chụp bài làm, quét mã QR lớp học và đính kèm tệp từ thư viện của bạn.'}
+              </Text>
+            </View>
 
-                <Card className="flex-row items-center gap-3 p-3.5">
-                  <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-success-soft">
-                    <ImageIcon size={20} color={NetHocColors.success} />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[14px] font-semibold text-ink-primary">Thư viện ảnh</Text>
-                    <Text className="text-[12px] text-ink-secondary">
-                      Đính kèm hình ảnh, tài liệu và ảnh đại diện
-                    </Text>
-                  </View>
-                </Card>
-              </View>
-            )}
+            <Button label="Cho phép" onPress={() => setPromptVisible(true)} />
           </View>
         </View>
 
-        <View className="gap-2.5">
-          <Button label="Cho phép" onPress={() => setPromptVisible(true)} />
-          <Button label="Để sau" variant="ghost" size="md" onPress={proceedNext} />
+        <View className="gap-2.5 pt-3">
+          <Button label="Để sau" variant="outline" onPress={proceedNext} />
           <Text className="text-center text-[12px] text-ink-secondary">
             {isNotification
               ? 'Bạn có thể bật thông báo sau trong Cài đặt.'
-              : 'Bạn có thể thay đổi quyền truy cập bất kỳ lúc nào.'}
+              : 'Chỉ hỏi quyền máy ảnh hoặc thư viện khi bạn dùng.'}
           </Text>
         </View>
       </View>

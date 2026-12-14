@@ -1,12 +1,7 @@
-import { Eye, EyeOff } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { Eye } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import {
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { NetHocColors } from '@/constants/theme';
 import { cn } from '@/utils';
@@ -24,7 +19,10 @@ export interface TextFieldProps extends TextInputProps {
 }
 
 /**
- * Input component matching Figma `NetHoc / TextField` (48px height, 12px radius, #e2e8f0 border).
+ * Exact Figma `NetHocTextField`:
+ * - 13px SemiBold #0f172a label
+ * - 48px white surface, 1px #e2e8f0 border, 12px radius
+ * - Primary blue (#2563eb) icons matching Figma FA01/FA02/FA03
  */
 export function TextField({
   label,
@@ -89,9 +87,13 @@ export function TextField({
             hitSlop={8}
             accessibilityLabel={hidden ? 'Hiện mật khẩu' : 'Ẩn mật khẩu'}>
             {hidden ? (
-              <EyeOff size={20} color={NetHocColors.textSecondary} />
+              <Image
+                source={require('@/assets/figma/icon-eye-off-blue.svg')}
+                style={{ width: 20, height: 20 }}
+                contentFit="contain"
+              />
             ) : (
-              <Eye size={20} color={NetHocColors.textSecondary} />
+              <Eye size={20} color={NetHocColors.primary} />
             )}
           </Pressable>
         ) : rightIcon ? (
@@ -99,7 +101,7 @@ export function TextField({
         ) : null}
       </View>
 
-      {hasError ? (
+      {hasError && errorText?.trim() ? (
         <Text className="text-[12px] text-danger">{errorText}</Text>
       ) : helperText ? (
         <Text className="text-[12px] text-ink-secondary">{helperText}</Text>

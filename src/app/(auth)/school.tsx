@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Building2, Check, PlusCircle, Search } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Home, Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -7,36 +7,48 @@ import { ScreenContainer } from '@/components/layout';
 import { Button, EmptyState, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { SetupStepHeader } from '@/features/auth/components/SetupStepHeader';
-import { useMockDbStore } from '@/mocks';
+import { SetupStepHeader } from '@/features/auth';
 import { useAuthStore, useToastStore } from '@/store';
 import { cn } from '@/utils';
 
+const FIGMA_SCHOOLS = [
+  { id: 'vku', name: 'Đại học Việt – Hàn (VKU)', city: 'Đà Nẵng', level: 'Đại học' },
+  { id: 'dut', name: 'ĐH Bách khoa Đà Nẵng', city: 'Đà Nẵng', level: 'Đại học' },
+  { id: 'dtu', name: 'Đại học Duy Tân', city: 'Đà Nẵng', level: 'Đại học' },
+  { id: 'due', name: 'ĐH Kinh tế Đà Nẵng', city: 'Đà Nẵng', level: 'Đại học' },
+  { id: 'uit', name: 'ĐH Công nghệ Thông tin (UIT)', city: 'TP. Hồ Chí Minh', level: 'Đại học' },
+];
+
+const CITIES = ['Đà Nẵng', 'TP. Hồ Chí Minh', 'Tất cả'] as const;
+const LEVELS = ['Đại học', 'Cao đẳng', 'THPT'] as const;
+
 /**
- * F006 — Chọn trường (Thiết lập · 2 / 5)
- * Hỗ trợ tìm kiếm, trạng thái rỗng, nhập trường thủ công & validation.
+ * F006 — Chọn trường (Thiết lập · 2 / 5) khớp Figma node 759:25806
  */
 export default function SelectSchoolScreen() {
-  const schools = useMockDbStore((s) => s.schools);
   const selectedSchool = useAuthStore((s) => s.onboardingDraft.school);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);
 
   const [query, setQuery] = useState('');
+  const [cityIdx, setCityIdx] = useState(0);
+  const [levelIdx, setLevelIdx] = useState(0);
   const [manualMode, setManualMode] = useState(false);
   const [manualName, setManualName] = useState('');
   const [errorText, setErrorText] = useState<string | undefined>();
 
+  const city = CITIES[cityIdx];
+  const level = LEVELS[levelIdx];
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return schools;
-    return schools.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.shortName.toLowerCase().includes(q) ||
-        s.city.toLowerCase().includes(q)
-    );
-  }, [query, schools]);
+    return FIGMA_SCHOOLS.filter((s) => {
+      const matchCity = city === 'Tất cả' || s.city === city;
+      const matchLevel = s.level === level;
+      const matchQuery = !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q);
+      return matchCity && matchLevel && matchQuery;
+    });
+  }, [city, level, query]);
 
   const handleConfirmManual = () => {
     if (!manualName.trim()) {
@@ -64,12 +76,12 @@ export default function SelectSchoolScreen() {
 
   return (
     <ScreenContainer className="bg-background">
-      <SetupStepHeader step={2} totalSteps={5} />
-
-      <View className="flex-1 justify-between px-5 pb-5 pt-4">
+      <View className="flex-1 justify-between px-5 pb-4 pt-2">
         <View className="flex-1 gap-4">
+          <SetupStepHeader step={2} totalSteps={5} />
+
           <View className="gap-1.5">
-            <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
+            <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
               Trường của bạn
             </Text>
             <Text className="text-[14px] text-ink-secondary">
@@ -81,7 +93,6 @@ export default function SelectSchoolScreen() {
             <View className="gap-4 rounded-[16px] border border-border bg-surface p-4">
               <TextField
                 label="Tên trường (nhập thủ công)"
-                required
                 value={manualName}
                 onChangeText={(v) => {
                   setManualName(v);
@@ -93,7 +104,7 @@ export default function SelectSchoolScreen() {
               <View className="flex-row gap-3">
                 <View className="flex-1">
                   <Button
-                    label="Quay lại danh sách"
+                    label="Quay lại"
                     variant="secondary"
                     size="md"
                     onPress={() => {
@@ -110,36 +121,53 @@ export default function SelectSchoolScreen() {
           ) : (
             <>
               <TextField
+                label="Tìm trường"
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Tìm tên trường, mã trường hoặc thành phố..."
-                leftIcon={<Search size={18} color={NetHocColors.textSecondary} />}
+                placeholder="Đại học"
+                leftIcon={<Search size={18} color={NetHocColors.primary} />}
                 errorText={errorText}
               />
 
-              <View className="flex-row items-center justify-between">
-                <Text className="text-[12px] font-semibold text-ink-secondary">
-                  {filtered.length} trường phù hợp
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    setManualMode(true);
-                    setManualName(query);
-                  }}
-                  className="flex-row items-center gap-1">
-                  <PlusCircle size={14} color={NetHocColors.primary} />
-                  <Text className="text-[12px] font-semibold text-primary">
-                    Không tìm thấy trường
+              {/* 2 side-by-side filter dropdowns matching Figma F006 */}
+              <View className="flex-row gap-3">
+                <View className="flex-1 gap-1.5">
+                  <Text className="text-[13px] font-semibold text-ink-primary">
+                    Tỉnh / Thành phố
                   </Text>
-                </Pressable>
+                  <Pressable
+                    onPress={() => setCityIdx((i) => (i + 1) % CITIES.length)}
+                    className="h-[46px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-3.5">
+                    <Text className="text-[14px] text-ink-primary" numberOfLines={1}>
+                      {city}
+                    </Text>
+                    <ChevronDown size={16} color={NetHocColors.primary} />
+                  </Pressable>
+                </View>
+
+                <View className="flex-1 gap-1.5">
+                  <Text className="text-[13px] font-semibold text-ink-primary">Bậc đào tạo</Text>
+                  <Pressable
+                    onPress={() => setLevelIdx((i) => (i + 1) % LEVELS.length)}
+                    className="h-[46px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-3.5">
+                    <Text className="text-[14px] text-ink-primary" numberOfLines={1}>
+                      {level}
+                    </Text>
+                    <ChevronDown size={16} color={NetHocColors.primary} />
+                  </Pressable>
+                </View>
               </View>
+
+              <Text className="text-[13px] font-medium text-ink-secondary">
+                {filtered.length} trường phù hợp
+              </Text>
 
               <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
                 {filtered.length === 0 ? (
                   <EmptyState
-                    icon={<Building2 size={28} color={NetHocColors.primary} />}
+                    icon={<Home size={26} color={NetHocColors.primary} />}
                     title="Không tìm thấy trường phù hợp"
-                    description="Bạn có thể nhập tên trường thủ công để tiếp tục thiết lập."
+                    description="Thử từ khóa khác hoặc nhập tên trường thủ công."
                     actionLabel="Nhập trường thủ công"
                     onAction={() => {
                       setManualMode(true);
@@ -147,22 +175,7 @@ export default function SelectSchoolScreen() {
                     }}
                   />
                 ) : (
-                  <View className="gap-2.5 pb-4">
-                    {selectedSchool && !schools.some((s) => s.name === selectedSchool) ? (
-                      <View className="flex-row items-center gap-3 rounded-[14px] border border-primary bg-primary-soft/50 p-3.5">
-                        <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-primary">
-                          <Building2 size={18} color={NetHocColors.white} />
-                        </View>
-                        <View className="flex-1">
-                          <Text className="text-[14px] font-semibold text-ink-primary">
-                            {selectedSchool}
-                          </Text>
-                          <Text className="text-[12px] text-primary">Đã nhập thủ công</Text>
-                        </View>
-                        <Check size={18} color={NetHocColors.primary} />
-                      </View>
-                    ) : null}
-
+                  <View className="gap-3 pb-2">
                     {filtered.map((school) => {
                       const active = selectedSchool === school.name;
                       return (
@@ -173,30 +186,29 @@ export default function SelectSchoolScreen() {
                             setErrorText(undefined);
                           }}
                           className={cn(
-                            'flex-row items-center gap-3 rounded-[14px] border p-3.5',
+                            'flex-row items-center gap-3.5 rounded-[16px] border p-4',
                             active
-                              ? 'border-primary bg-primary-soft/50'
+                              ? 'border-2 border-primary bg-primary-soft/65'
                               : 'border-border bg-surface active:bg-slate-50'
                           )}>
-                          <View
-                            className={cn(
-                              'h-10 w-10 items-center justify-center rounded-[10px]',
-                              active ? 'bg-primary' : 'bg-slate-100'
-                            )}>
-                            <Building2
-                              size={18}
-                              color={active ? NetHocColors.white : NetHocColors.textSecondary}
-                            />
+                          <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft">
+                            <Home size={20} color={NetHocColors.primary} />
                           </View>
-                          <View className="flex-1">
-                            <Text className="text-[14px] font-semibold text-ink-primary">
+                          <View className="flex-1 gap-0.5">
+                            <Text className="text-[15px] font-bold text-ink-primary">
                               {school.name}
                             </Text>
                             <Text className="text-[12px] text-ink-secondary">
-                              {school.shortName} · {school.city}
+                              {school.city} · {school.level}
                             </Text>
                           </View>
-                          {active ? <Check size={18} color={NetHocColors.primary} /> : null}
+                          {active ? (
+                            <View className="h-6 w-6 items-center justify-center rounded-full bg-primary">
+                              <Check size={14} color={NetHocColors.white} strokeWidth={2.5} />
+                            </View>
+                          ) : (
+                            <ChevronRight size={18} color={NetHocColors.primary} />
+                          )}
                         </Pressable>
                       );
                     })}
@@ -207,7 +219,18 @@ export default function SelectSchoolScreen() {
           )}
         </View>
 
-        <View className="pt-3">
+        <View className="gap-2 pt-3">
+          {!manualMode ? (
+            <Button
+              label="Không tìm thấy trường"
+              variant="ghost"
+              size="sm"
+              onPress={() => {
+                setManualMode(true);
+                setManualName(query);
+              }}
+            />
+          ) : null}
           <Button label="Tiếp tục" onPress={handleContinue} />
         </View>
       </View>

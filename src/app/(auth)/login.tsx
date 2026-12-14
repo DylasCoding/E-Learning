@@ -1,5 +1,6 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { AlertCircle, Mail } from 'lucide-react-native';
+import { AlertCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -12,7 +13,7 @@ import { HttpClientError } from '@/services/api';
 import { useAuthStore, useToastStore } from '@/store';
 
 /**
- * FA01 & FA01b — Đăng nhập (Mặc định & Lỗi xác thực)
+ * FA01 & FA01b — Đăng nhập (khớp từng chi tiết Figma node 759:25526)
  */
 export default function LoginScreen() {
   const [email, setEmail] = useState('anhnm.23itb@vku.udn.vn');
@@ -65,12 +66,12 @@ export default function LoginScreen() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           className="px-5">
-          <View className="flex-1 justify-between pb-4 pt-2">
+          <View className="flex-1 justify-between pb-3 pt-2">
             <View className="gap-6">
               <BrandHeader />
 
               <View className="gap-2">
-                <Text className="text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
+                <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
                   Đăng nhập
                 </Text>
                 <Text className="text-[14px] leading-[21px] text-ink-secondary">
@@ -95,10 +96,16 @@ export default function LoginScreen() {
                     setEmail(v);
                     if (authError) setAuthError(null);
                   }}
-                  placeholder="name@school.edu.vn"
+                  placeholder="anhnm.23itb@vku.udn.vn"
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  leftIcon={<Mail size={18} color={NetHocColors.textSecondary} />}
+                  leftIcon={
+                    <Image
+                      source={require('@/assets/figma/icon-mail-blue.svg')}
+                      style={{ width: 20, height: 20 }}
+                      contentFit="contain"
+                    />
+                  }
                   errorText={authError ? ' ' : undefined}
                 />
 
@@ -109,32 +116,11 @@ export default function LoginScreen() {
                     setPassword(v);
                     if (authError) setAuthError(null);
                   }}
-                  placeholder="Nhập mật khẩu"
+                  placeholder="••••••••"
                   isPassword
                 />
 
-                <View className="flex-row items-center justify-between pt-0.5">
-                  <View className="flex-row gap-2">
-                    <Pressable
-                      onPress={() => {
-                        setEmail('anhnm.23itb@vku.udn.vn');
-                        setPassword('password123');
-                        setAuthError(null);
-                      }}
-                      className="rounded-full bg-primary-soft px-2.5 py-1">
-                      <Text className="text-[11px] font-semibold text-primary">Demo SV</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        setEmail('baotq@vku.udn.vn');
-                        setPassword('password123');
-                        setAuthError(null);
-                      }}
-                      className="rounded-full bg-slate-200 px-2.5 py-1">
-                      <Text className="text-[11px] font-semibold text-ink-primary">Demo GV</Text>
-                    </Pressable>
-                  </View>
-
+                <View className="flex-row items-center justify-end pt-0.5">
                   <Pressable onPress={() => router.push(ROUTES.AUTH.FORGOT_PASSWORD)}>
                     <Text className="text-[14px] font-semibold text-primary">Quên mật khẩu?</Text>
                   </Pressable>
@@ -149,7 +135,7 @@ export default function LoginScreen() {
 
               <Pressable
                 onPress={handleGoogleLogin}
-                className="h-12 w-full flex-row items-center justify-center gap-3 rounded-[12px] border border-border bg-surface active:bg-slate-50">
+                className="h-[48px] w-full flex-row items-center justify-center gap-3 rounded-[12px] border border-border bg-surface active:bg-slate-50">
                 <Text className="text-[18px] font-bold text-[#4285f5]">G</Text>
                 <Text className="text-[14px] font-medium text-ink-primary">
                   Tiếp tục với Google

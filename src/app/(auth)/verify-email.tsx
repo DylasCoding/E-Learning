@@ -1,70 +1,92 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { MailCheck } from 'lucide-react-native';
+import { Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { AppHeader, Button, TextField } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { AuthTopBar } from '@/features/auth';
 import { useToastStore } from '@/store';
 
 /**
- * FA02b — Đăng ký — Xác thực email
+ * FA02b — Đăng ký — Xác thực email (khớp Figma node 759:25624)
  */
 export default function VerifyEmailScreen() {
   const { email } = useLocalSearchParams<{ email?: string }>();
-  const [code, setCode] = useState('482910');
+  const [bannerVisible, setBannerVisible] = useState(true);
   const showPreset = useToastStore((s) => s.showPreset);
-
-  const handleContinue = () => {
-    if (code.trim().length < 6) {
-      showPreset('required', 'Vui lòng nhập đủ 6 chữ số xác thực');
-      return;
-    }
-    router.replace(ROUTES.AUTH.ROLE);
-  };
 
   return (
     <ScreenContainer className="bg-background">
-      <AppHeader title="Xác thực email" />
-
-      <View className="flex-1 justify-between px-5 pb-5 pt-6">
+      <View className="flex-1 justify-between px-5 pb-4 pt-2">
         <View className="gap-6">
-          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft">
-            <MailCheck size={28} color={NetHocColors.primary} />
-          </View>
+          <AuthTopBar rightLabel="Xác thực tài khoản" />
 
-          <View className="gap-2">
-            <Text className="text-[24px] font-bold text-ink-primary">Kiểm tra hộp thư của bạn</Text>
-            <Text className="text-[14px] leading-[21px] text-ink-secondary">
-              Chúng tôi đã gửi mã xác thực 6 chữ số đến{' '}
-              <Text className="font-semibold text-ink-primary">
-                {email || 'email của bạn'}
-              </Text>
-              .
+          {/* Soft blue centered envelope hero matching Figma FA02b */}
+          <View className="h-[190px] items-center justify-center gap-3.5 rounded-[20px] bg-primary-soft px-6">
+            <View className="h-[68px] w-[68px] items-center justify-center rounded-full bg-primary">
+              <Mail size={30} color={NetHocColors.white} />
+            </View>
+            <Text className="text-[14px] font-bold text-primary">
+              {email || 'anhnm.23itb@vku.udn.vn'}
             </Text>
           </View>
 
-          <TextField
-            label="Mã xác thực (OTP)"
-            value={code}
-            onChangeText={setCode}
-            keyboardType="number-pad"
-            maxLength={6}
-            placeholder="Nhập 6 chữ số"
-            helperText="Chế độ demo: nhập bất kỳ 6 chữ số nào để tiếp tục."
-          />
-
-          <View className="flex-row items-center gap-1.5">
-            <Text className="text-[13px] text-ink-secondary">Chưa nhận được mã?</Text>
-            <Pressable onPress={() => showPreset('resend')}>
-              <Text className="text-[13px] font-semibold text-primary">Gửi lại email</Text>
-            </Pressable>
+          <View className="gap-2">
+            <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
+              Kiểm tra hộp thư của bạn
+            </Text>
+            <Text className="text-[14px] leading-[21px] text-ink-secondary">
+              Chúng tôi đã gửi link xác thực tới email của bạn. Nhấn vào link đó để kích hoạt tài
+              khoản.
+            </Text>
           </View>
+
+          {/* Inline NetHocToast success card matching Figma */}
+          {bannerVisible ? (
+            <View className="flex-row items-start gap-3 rounded-[12px] border border-border bg-surface p-4">
+              <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-success-soft">
+                <Image
+                  source={require('@/assets/figma/icon-check-success.svg')}
+                  style={{ width: 24, height: 24 }}
+                  contentFit="contain"
+                />
+              </View>
+              <View className="flex-1 gap-1">
+                <Text className="text-[14px] font-semibold text-success">Email đã được gửi</Text>
+                <Text className="text-[13px] leading-[19px] text-ink-secondary">
+                  Kiểm tra cả thư mục spam nếu không thấy email.
+                </Text>
+              </View>
+              <Pressable onPress={() => setBannerVisible(false)} hitSlop={8}>
+                <Image
+                  source={require('@/assets/figma/icon-close-blue.svg')}
+                  style={{ width: 16, height: 16 }}
+                  contentFit="contain"
+                />
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
-        <Button label="Xác nhận và tiếp tục" onPress={handleContinue} />
+        <View className="gap-2">
+          <Button
+            label="Mở ứng dụng email"
+            onPress={() => router.replace(ROUTES.AUTH.ROLE)}
+          />
+          <Button
+            label="Gửi lại email"
+            variant="ghost"
+            size="md"
+            onPress={() => {
+              setBannerVisible(true);
+              showPreset('resend');
+            }}
+          />
+        </View>
       </View>
     </ScreenContainer>
   );

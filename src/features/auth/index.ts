@@ -1,3 +1,4 @@
+export { AuthTopBar, type AuthTopBarProps } from './components/AuthTopBar';
 export { SetupStepHeader, type SetupStepHeaderProps } from './components/SetupStepHeader';
 export { authService } from './services/authService';
 export type {

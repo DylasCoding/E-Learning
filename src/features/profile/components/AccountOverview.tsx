@@ -1,27 +1,28 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import {
-  Archive,
   Award,
   Bell,
   ChevronRight,
   HelpCircle,
   LogOut,
+  MoreVertical,
+  Pencil,
   Repeat,
-  Settings,
-  Shield,
-  UserPen,
+  ShieldCheck,
+  SquarePen,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { AppHeader, Avatar, Badge, Card, ConfirmModal } from '@/components/ui';
+import { Avatar, Badge, ConfirmModal } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
 import { useAuthStore, useToastStore } from '@/store';
 
-interface MenuItemProps {
+interface ProfileRowProps {
   icon: ReactNode;
   label: string;
   badgeText?: string;
@@ -29,30 +30,39 @@ interface MenuItemProps {
   onPress: () => void;
 }
 
-function MenuItem({ icon, label, badgeText, danger, onPress }: MenuItemProps) {
+/**
+ * Individual white rounded-[16px] row card with #dbeafe icon square & blue chevron
+ * matching Figma F094 (node 759:28099).
+ */
+function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowProps) {
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-3 px-4 py-3.5 active:bg-slate-50">
-      <View className="h-9 w-9 items-center justify-center rounded-[10px] bg-background">
+      className="flex-row items-center gap-3.5 rounded-[16px] bg-surface px-4 py-3.5 active:opacity-85">
+      <View
+        className={
+          danger
+            ? 'h-11 w-11 items-center justify-center rounded-[12px] bg-danger-soft'
+            : 'h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft'
+        }>
         {icon}
       </View>
       <Text
         className={
           danger
-            ? 'flex-1 text-[14px] font-semibold text-danger'
-            : 'flex-1 text-[14px] font-medium text-ink-primary'
+            ? 'flex-1 text-[15px] font-semibold text-danger'
+            : 'flex-1 text-[15px] font-semibold text-ink-primary'
         }>
         {label}
       </Text>
       {badgeText ? <Badge label={badgeText} tone="primary" /> : null}
-      <ChevronRight size={18} color={NetHocColors.textMuted} />
+      <ChevronRight size={18} color={danger ? NetHocColors.error : NetHocColors.primary} />
     </Pressable>
   );
 }
 
 /**
- * Shared Profile overview for F094 (Sinh viên) & F101 (Giảng viên) + F103 (Modal đăng xuất)
+ * F094 (Tài khoản SV) & F101 (Tài khoản GV) + F103 (Xác nhận đăng xuất) khớp Figma node 759:28099
  */
 export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -61,18 +71,12 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
   const logout = useAuthStore((s) => s.logout);
   const notifications = useMockDbStore((s) => s.notifications);
-  const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = role === 'lecturer';
   const unreadNoti = notifications.filter((n) => !n.read).length;
-  const activeCount = classes.filter(
-    (c) => c.status === 'active' && c.enrollmentStatus === 'joined'
-  ).length;
-
   const displayName =
     user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
-  const displaySchool = user?.school ?? 'Trường ĐH CNTT & TT Việt - Hàn (VKU)';
 
   const handleLogout = async () => {
     setLogoutConfirmOpen(false);
@@ -95,116 +99,111 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
 
   return (
     <ScreenContainer className="bg-background">
-      <AppHeader title={isLecturer ? 'Tài khoản giảng viên' : 'Tài khoản'} showBack={false} />
-
       <ScrollView
-        className="flex-1 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
+        className="flex-1 px-5 pt-3"
+        contentContainerStyle={{ paddingBottom: 32, gap: 12 }}
         showsVerticalScrollIndicator={false}>
-        {/* Profile Header Card */}
-        <Card className="flex-row items-center gap-4">
-          <Avatar name={displayName} size="lg" />
-          <View className="flex-1 gap-1">
-            <Text className="text-[17px] font-bold text-ink-primary">{displayName}</Text>
-            <Text className="text-[12px] text-ink-secondary" numberOfLines={1}>
-              {isLecturer ? 'Giảng viên' : 'Sinh viên'} · {displaySchool}
-            </Text>
-            <View className="pt-0.5">
-              <Badge
-                label={
-                  isLecturer
-                    ? `${classes.length} lớp giảng dạy · Học kỳ I`
-                    : `${activeCount} lớp đang học · 38/60 phút hôm nay`
-                }
-                tone="primary"
-              />
-            </View>
-          </View>
-        </Card>
+        <Text className="pb-1 text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
+          {isLecturer ? 'Tài khoản giảng viên' : 'Tài khoản'}
+        </Text>
 
-        {/* Main Profile Actions */}
-        <Card padded={false} className="overflow-hidden">
-          <MenuItem
-            icon={<UserPen size={18} color={NetHocColors.primary} />}
+        {/* Top User Summary Card matching Figma F094 */}
+        <View className="gap-3 rounded-[18px] border border-border bg-surface p-4">
+          <View className="flex-row items-center gap-3.5">
+            <Avatar name={displayName} size="lg" />
+            <View className="flex-1 gap-0.5">
+              <Text className="text-[18px] font-bold text-ink-primary">{displayName}</Text>
+              <Text className="text-[13px] text-ink-secondary">
+                {isLecturer ? 'Khoa Khoa học Máy tính · VKU' : 'Xem bảng điểm'}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push(ROUTES.SHARED.EDIT_PROFILE)}
+              hitSlop={8}
+              className="h-9 w-9 items-center justify-center">
+              <SquarePen size={20} color={NetHocColors.primary} />
+            </Pressable>
+          </View>
+
+          <Text className="text-[13px] text-ink-secondary">
+            {isLecturer
+              ? 'Giảng viên · Đại học Việt – Hàn (VKU)'
+              : 'Năm 4 · Thiết kế UX/UI · 23ITB'}
+          </Text>
+        </View>
+
+        <View className="gap-2.5 pt-1">
+          <ProfileRowCard
+            icon={<Pencil size={18} color={NetHocColors.primary} />}
             label="Chỉnh sửa hồ sơ"
             onPress={() => router.push(ROUTES.SHARED.EDIT_PROFILE)}
           />
-          <View className="h-px bg-border" />
-          <MenuItem
-            icon={<Bell size={18} color={NetHocColors.primary} />}
-            label="Hộp thông báo hệ thống"
-            badgeText={unreadNoti > 0 ? `${unreadNoti} mới` : undefined}
-            onPress={() => router.push(ROUTES.SHARED.NOTIFICATIONS)}
-          />
+
           {!isLecturer ? (
             <>
-              <View className="h-px bg-border" />
-              <MenuItem
-                icon={<Award size={18} color={NetHocColors.warning} />}
-                label="Thành tích & Huy hiệu"
-                onPress={() =>
-                  showToast('Huy hiệu & thành tích (F050) sẽ mở ở Phase 5', 'info')
-                }
+              <ProfileRowCard
+                icon={<Award size={18} color={NetHocColors.primary} />}
+                label="Thành Tích"
+                onPress={() => showToast('Huy hiệu & thành tích (F050) sẽ mở ở Phase 5', 'info')}
               />
-              <View className="h-px bg-border" />
-              <MenuItem
-                icon={<Archive size={18} color={NetHocColors.textSecondary} />}
+              <ProfileRowCard
+                icon={
+                  <Image
+                    source={require('@/assets/figma/brand-book-blue.svg')}
+                    style={{ width: 20, height: 20 }}
+                    contentFit="contain"
+                  />
+                }
                 label="Lớp đã lưu trữ"
                 onPress={() => router.push(ROUTES.STUDENT_TABS.CLASSES)}
               />
             </>
           ) : null}
-        </Card>
 
-        {/* Settings & Security */}
-        <Card padded={false} className="overflow-hidden">
-          <MenuItem
-            icon={<Settings size={18} color={NetHocColors.textPrimary} />}
+          <ProfileRowCard
+            icon={<MoreVertical size={18} color={NetHocColors.primary} />}
             label="Cài đặt"
             onPress={() => router.push(ROUTES.SHARED.SETTINGS)}
           />
-          <View className="h-px bg-border" />
-          <MenuItem
-            icon={<Bell size={18} color={NetHocColors.textPrimary} />}
+
+          <ProfileRowCard
+            icon={<Bell size={18} color={NetHocColors.primary} />}
             label="Cài đặt thông báo"
+            badgeText={unreadNoti > 0 ? `${unreadNoti}` : undefined}
             onPress={() => router.push(ROUTES.SHARED.NOTIFICATION_SETTINGS)}
           />
-          <View className="h-px bg-border" />
-          <MenuItem
-            icon={<Shield size={18} color={NetHocColors.textPrimary} />}
+
+          <ProfileRowCard
+            icon={<ShieldCheck size={18} color={NetHocColors.primary} />}
             label="Bảo mật tài khoản"
             onPress={() => router.push(ROUTES.SHARED.SECURITY)}
           />
-          <View className="h-px bg-border" />
-          <MenuItem
-            icon={<HelpCircle size={18} color={NetHocColors.textPrimary} />}
-            label="Trợ giúp và hỗ trợ"
+
+          <ProfileRowCard
+            icon={<HelpCircle size={18} color={NetHocColors.primary} />}
+            label="Trợ giúp"
             onPress={() => router.push(ROUTES.SHARED.HELP)}
           />
-        </Card>
 
-        {/* Demo Switcher & Logout */}
-        <Card padded={false} className="overflow-hidden">
-          <MenuItem
+          <ProfileRowCard
             icon={<Repeat size={18} color={NetHocColors.primary} />}
             label={isLecturer ? 'Chuyển sang giao diện Sinh viên' : 'Chuyển sang giao diện Giảng viên'}
             onPress={() => void handleSwitchRole()}
           />
-          <View className="h-px bg-border" />
-          <MenuItem
+
+          <ProfileRowCard
             icon={<LogOut size={18} color={NetHocColors.error} />}
             label="Đăng xuất"
             danger
             onPress={() => setLogoutConfirmOpen(true)}
           />
-        </Card>
+        </View>
 
-        <Text className="text-center text-[12px] text-ink-secondary">
+        <Text className="pt-2 text-center text-[12px] text-ink-secondary">
           Nét Học · Học mỗi ngày, vững tương lai
         </Text>
       </ScrollView>
 
-      {/* F103 — Xác nhận đăng xuất */}
       <ConfirmModal
         visible={logoutConfirmOpen}
         title="Đăng xuất khỏi Nét Học?"

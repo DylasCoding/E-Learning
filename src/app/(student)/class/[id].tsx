@@ -1,13 +1,14 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   BookOpen,
   ClipboardList,
   Copy,
-  FileText,
   FolderOpen,
   LogOut,
   MessageSquare,
   MoreHorizontal,
+  Paperclip,
   Pin,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -65,20 +66,34 @@ export default function StudentClassDetailScreen() {
   return (
     <ScreenContainer className="bg-background">
       <AppHeader
-        title={cls.name}
-        subtitle={`${cls.lecturerName} · ${cls.studentCount} sinh viên`}
+        title="Bảng tin lớp"
+        className="border-b-0 bg-background"
         rightSlot={
           <Pressable
             onPress={() => setMenuOpen(true)}
             hitSlop={8}
-            className="h-9 w-9 items-center justify-center rounded-[10px] bg-background">
-            <MoreHorizontal size={20} color={NetHocColors.textPrimary} />
+            className="h-9 w-9 items-center justify-center rounded-[10px]">
+            <MoreHorizontal size={20} color={NetHocColors.textSecondary} />
           </Pressable>
         }
       />
 
+      <View className="gap-2.5 bg-background px-5 pb-3 pt-1">
+        <Image
+          source={require('@/assets/figma/class-cover-1.png')}
+          style={{ width: '100%', height: 128, borderRadius: 16 }}
+          contentFit="cover"
+        />
+        <View className="gap-0.5">
+          <Text className="text-[22px] font-bold text-ink-primary">{cls.name}</Text>
+          <Text className="text-[13px] text-ink-secondary">
+            {cls.lecturerName} · {cls.studentCount} sinh viên
+          </Text>
+        </View>
+      </View>
+
       {/* Segmented Tabs matching F016 */}
-      <View className="flex-row border-b border-border bg-surface px-3">
+      <View className="flex-row border-b border-border bg-background px-5">
         {(
           [
             { key: 'feed', label: 'Bảng tin' },
@@ -175,10 +190,12 @@ export default function StudentClassDetailScreen() {
 
                   <Pressable
                     onPress={() => showPreset('pdf')}
-                    className="flex-row items-center gap-2.5 rounded-[12px] border border-border bg-background p-3">
-                    <FileText size={18} color={NetHocColors.primary} />
+                    className="flex-row items-center gap-3 rounded-[12px] bg-background p-3">
+                    <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-primary-soft">
+                      <Paperclip size={18} color={NetHocColors.textSecondary} />
+                    </View>
                     <View className="flex-1">
-                      <Text className="text-[13px] font-semibold text-ink-primary">
+                      <Text className="text-[13px] font-bold text-ink-primary">
                         Tu_duy_thiet_ke.pdf
                       </Text>
                       <Text className="text-[11px] text-ink-secondary">PDF · 12 trang · 2,4 MB</Text>

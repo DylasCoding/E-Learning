@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, CheckCircle2, Clock, QrCode, Users, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
@@ -97,35 +98,45 @@ export default function JoinClassScreen() {
 
           <Button
             label="Quét mã QR"
-            variant="secondary"
-            size="md"
+            variant="outline"
+            size="lg"
             leftIcon={<QrCode size={18} color={NetHocColors.primary} />}
             onPress={() => router.push(ROUTES.STUDENT_CLASS.JOIN_QR)}
           />
         </View>
 
-        {/* Preview Card */}
+        {/* Preview Card matching Figma F015 with real cover image */}
         {previewClass && resultState === 'idle' ? (
-          <View className="gap-2">
-            <Text className="text-[13px] font-semibold text-ink-secondary">Xem trước lớp học</Text>
-            <Card className="gap-3">
-              <View className="flex-row items-center justify-between">
-                <Badge label={previewClass.code} tone="primary" />
-                <Badge
-                  label={
-                    previewClass.enrollmentStatus === 'joined' ? 'Đã tham gia' : 'Mở tham gia'
-                  }
-                  tone={previewClass.enrollmentStatus === 'joined' ? 'success' : 'neutral'}
-                />
+          <View className="gap-2.5">
+            <Text className="text-[16px] font-bold text-ink-primary">Xem trước lớp học</Text>
+            <Card bordered={false} className="gap-3 rounded-[20px]">
+              <Image
+                source={require('@/assets/figma/class-cover-1.png')}
+                style={{ width: '100%', height: 140, borderRadius: 14 }}
+                contentFit="cover"
+              />
+              <Text className="text-[18px] font-bold text-ink-primary">{previewClass.name}</Text>
+              <View className="flex-row items-center gap-3">
+                <View className="h-10 w-10 items-center justify-center rounded-[12px] bg-primary-soft">
+                  <Users size={18} color={NetHocColors.primary} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[14px] font-bold text-ink-primary">
+                    {previewClass.lecturerName}
+                  </Text>
+                  <Text className="text-[12px] text-ink-secondary">
+                    {previewClass.studentCount} sinh viên · {previewClass.semester}
+                  </Text>
+                </View>
               </View>
-              <Text className="text-[17px] font-bold text-ink-primary">{previewClass.name}</Text>
-              <Text className="text-[13px] text-ink-secondary">{previewClass.lecturerName}</Text>
-              <View className="flex-row items-center gap-1.5">
-                <Users size={14} color={NetHocColors.textSecondary} />
-                <Text className="text-[12px] text-ink-secondary">
-                  {previewClass.studentCount} sinh viên · {previewClass.semester}
-                </Text>
-              </View>
+              <Badge
+                label={
+                  previewClass.enrollmentStatus === 'joined'
+                    ? 'Đã tham gia lớp này'
+                    : 'Lớp mở tham gia ngay'
+                }
+                tone="primary"
+              />
             </Card>
           </View>
         ) : null}
