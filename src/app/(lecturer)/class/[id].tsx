@@ -15,7 +15,6 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { useToastStore } from '@/store';
 
 const CLASS_COVER = require('../../../../assets/figma/lecturer-class-cover.png');
 const BACK_ICON = require('../../../../assets/figma/icon-back.svg');
@@ -35,7 +34,6 @@ export default function LecturerClassDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const announcements = useMockDbStore((s) => s.announcements);
-  const showToast = useToastStore((s) => s.show);
 
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -173,9 +171,7 @@ export default function LecturerClassDetailScreen() {
               <Text className="text-[14px] font-semibold text-[#2563eb]">Báo cáo</Text>
             </Pressable>
             <Pressable
-              onPress={() =>
-                showToast('Hỏi đáp bài học Q&A (F090) sẽ kết nối ở Phase 8.', 'info')
-              }
+              onPress={() => router.push(ROUTES.SHARED.QA_LIST)}
               className="flex-1 h-[48px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
             >
               <Text className="text-[14px] font-semibold text-[#2563eb]">Hỏi đáp</Text>

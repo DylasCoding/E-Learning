@@ -117,8 +117,17 @@ export const ROUTES = {
     AT_RISK: '/(lecturer)/reports/at-risk/[id]',
     EXPORT: '/(lecturer)/reports/export/[id]',
   },
-  // Module 11: Shared Profile & Settings routes
+  // Module 10 & 11: Shared Conversation, Calendar, Profile & Settings routes
   SHARED: {
+    CHAT_DIRECT: '/(shared)/chat/[id]',
+    CHAT_GROUP: '/(shared)/chat/group/[id]',
+    QA_LIST: '/(shared)/qa/list',
+    QA_NEW: '/(shared)/qa/new',
+    QA_DETAIL: '/(shared)/qa/[id]',
+    CALENDAR: '/(shared)/calendar/month',
+    CALENDAR_WEEK: '/(shared)/calendar/week',
+    CALENDAR_CREATE: '/(shared)/calendar/create',
+    CALENDAR_EVENT: '/(shared)/calendar/[id]',
     NOTIFICATIONS: '/(shared)/notifications',
     EDIT_PROFILE: '/(shared)/edit-profile',
     SETTINGS: '/(shared)/settings',

@@ -109,20 +109,72 @@ export interface MockLeaveRequest {
   createdAt: string;
 }
 
+export interface MockMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  time: string;
+  seen?: boolean;
+  attachmentType?: 'image' | 'file';
+  attachmentName?: string;
+  failed?: boolean;
+}
+
 export interface MockConversation {
   id: string;
   type: 'direct' | 'group';
   title: string;
+  studentName?: string;
+  lecturerName?: string;
+  initials: string;
   subtitle: string;
   unreadCount: number;
   chatDisabled?: boolean;
-  messages: {
-    id: string;
-    senderId: string;
-    senderName: string;
-    content: string;
-    time: string;
-  }[];
+  pinnedTitle?: string;
+  pinnedContent?: string;
+  messages: MockMessage[];
+}
+
+export interface MockQaAnswer {
+  id: string;
+  authorName: string;
+  authorRole: UserRole;
+  initials: string;
+  content: string;
+  createdAt: string;
+  helpfulCount: number;
+  isHelpful?: boolean;
+  isCorrect?: boolean;
+}
+
+export interface MockQaQuestion {
+  id: string;
+  lessonTitle: string;
+  classLabel: string;
+  authorName: string;
+  initials: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  answers: MockQaAnswer[];
+}
+
+export interface MockCalendarEvent {
+  id: string;
+  day: number;
+  month: number;
+  year: number;
+  dayLabel: string;
+  classCode: string;
+  classLabel: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  durationLabel: string;
+  location: string;
+  description: string;
+  dotColor: string;
 }
 
 export interface MockNotification {
@@ -144,6 +196,8 @@ export interface MockDbSnapshot {
   assignments: MockAssignment[];
   leaveRequests: MockLeaveRequest[];
   conversations: MockConversation[];
+  qaQuestions: MockQaQuestion[];
+  calendarEvents: MockCalendarEvent[];
   notifications: MockNotification[];
 }
 
@@ -429,35 +483,252 @@ export function createInitialMockDb(): MockDbSnapshot {
       {
         id: 'conv-1',
         type: 'direct',
-        title: 'ThS. Trần Quốc Bảo',
-        subtitle: 'Giảng viên · Thiết kế giao diện UX01',
-        unreadCount: 1,
+        title: 'Nguyễn Minh Anh',
+        studentName: 'Nguyễn Minh Anh',
+        lecturerName: 'Cô Lý Quỳnh Trân',
+        initials: 'MA',
+        subtitle: 'MAT101.01 – Toán cao cấp',
+        unreadCount: 2,
         messages: [
           {
             id: 'msg-1',
             senderId: 'lec-1',
-            senderName: 'ThS. Trần Quốc Bảo',
-            content: 'Em nhớ kiểm tra lại phần contrast của nút chính trước khi nộp nhé.',
-            time: '09:20',
+            senderName: 'Cô Trân',
+            content:
+              'Minh Anh ơi, em còn thiếu bài Khảo sát hàm số và Bài tập đồ thị parabol. Em cần cô hỗ trợ phần nào?',
+            time: '09:28',
+          },
+          {
+            id: 'msg-2',
+            senderId: 'stu-1',
+            senderName: 'Nguyễn Minh Anh',
+            content: 'Em chưa hiểu cách tìm tọa độ đỉnh ạ. Em sẽ nộp đủ 2 bài còn thiếu.',
+            time: '09:30',
+          },
+          {
+            id: 'msg-3',
+            senderId: 'stu-1',
+            senderName: 'Nguyễn Minh Anh',
+            content: 'Bai_lam_Minh_Anh.jpg',
+            attachmentType: 'image',
+            attachmentName: 'Bai_lam_Minh_Anh.jpg',
+            time: '09:31',
+          },
+          {
+            id: 'msg-4',
+            senderId: 'lec-1',
+            senderName: 'Cô Trân',
+            content: 'Huong_dan_ham_so.pdf · 240 KB',
+            attachmentType: 'file',
+            attachmentName: 'Huong_dan_ham_so.pdf · 240 KB',
+            time: '09:32',
+          },
+          {
+            id: 'msg-5',
+            senderId: 'lec-1',
+            senderName: 'Cô Trân',
+            content: 'Cô sẽ xem và góp ý cho em nhé.',
+            time: '09:35',
+            seen: true,
           },
         ],
       },
       {
         id: 'conv-2',
         type: 'group',
-        title: 'Nhóm lớp UX01 · K7M2QX',
-        subtitle: '42 thành viên',
-        unreadCount: 3,
+        title: 'MAT101.01 – Toán cao cấp',
+        initials: 'MAT',
+        subtitle: '40 sinh viên · Cô Trân',
+        unreadCount: 4,
         chatDisabled: false,
+        pinnedTitle: 'Đã ghim · Kiểm tra giữa kỳ',
+        pinnedContent: 'Thứ Sáu 16/10 · Ôn bài 1–5, mang máy tính.',
         messages: [
           {
-            id: 'msg-2',
+            id: 'msg-g1',
             senderId: 'lec-1',
-            senderName: 'ThS. Trần Quốc Bảo',
-            content: 'Tối nay 18:00 lớp mình review prototype ở phòng B204 nhé cả lớp.',
-            time: '08:05',
+            senderName: 'Cô Trân',
+            content: 'Các em xem phiếu ôn tập Hàm số bậc hai. Chỗ nào chưa rõ, mình cùng hỏi đáp nhé!',
+            time: '09:20',
+          },
+          {
+            id: 'msg-g2',
+            senderId: 'stu-1',
+            senderName: 'Nguyễn Minh Anh',
+            content: 'Em cảm ơn cô ạ!',
+            time: '09:25',
+          },
+          {
+            id: 'msg-g3',
+            senderId: 'stu-2',
+            senderName: 'Trần Gia Bảo',
+            content: 'Mình cùng ôn bài nhé!',
+            time: '09:30',
           },
         ],
+      },
+      {
+        id: 'conv-3',
+        type: 'direct',
+        title: 'Trần Gia Bảo',
+        studentName: 'Trần Gia Bảo',
+        lecturerName: 'ThS. Trần Quốc Bảo',
+        initials: 'GB',
+        subtitle: 'MAT101.01 – Toán cao cấp',
+        unreadCount: 1,
+        messages: [
+          {
+            id: 'msg-3a',
+            senderId: 'stu-2',
+            senderName: 'Trần Gia Bảo',
+            content: 'Cô giúp em ôn lại phần đồ thị nhé?',
+            time: '08:50',
+          },
+        ],
+      },
+      {
+        id: 'conv-4',
+        type: 'group',
+        title: 'PHY101.02 – Vật lý đại cương',
+        initials: 'PHY',
+        subtitle: '38 sinh viên · Cô Trân',
+        unreadCount: 0,
+        chatDisabled: false,
+        pinnedTitle: 'Đã ghim · Thực hành phòng Lab B102',
+        pinnedContent: 'Thứ Năm 15/10 · Mang theo phiếu báo cáo thí nghiệm.',
+        messages: [
+          {
+            id: 'msg-4a',
+            senderId: 'lec-1',
+            senderName: 'Cô Trân',
+            content: 'Cô Trân: Các em xem phiếu ôn tập nhé.',
+            time: 'Hôm qua',
+          },
+        ],
+      },
+    ],
+    qaQuestions: [
+      {
+        id: 'qa-1',
+        lessonTitle: '07. Hàm số bậc hai',
+        classLabel: 'MAT101.01 – Toán cao cấp',
+        authorName: 'Nguyễn Minh Anh',
+        initials: 'MA',
+        title: 'Vì sao hoành độ đỉnh là x = -b/(2a)?',
+        content:
+          'Với y = ax² + bx + c, em chưa hiểu vì sao công thức này cho ra tọa độ đỉnh của parabol ạ.',
+        createdAt: '14/10 · 08:30',
+        answers: [
+          {
+            id: 'ans-1',
+            authorName: 'Cô Trân',
+            authorRole: 'lecturer',
+            initials: 'LT',
+            content:
+              'Ta viết lại: y = a(x + b/(2a))² + c - b²/(4a). Khi x = -b/(2a), biểu thức bình phương bằng 0. Đó là hoành độ đỉnh; thay x vào hàm số để tìm tung độ nhé.',
+            createdAt: '14/10/2026 · 08:45',
+            helpfulCount: 8,
+            isCorrect: true,
+          },
+          {
+            id: 'ans-2',
+            authorName: 'Trần Gia Bảo',
+            authorRole: 'student',
+            initials: 'GB',
+            content:
+              'Bạn thử với y = x² - 4x + 3 nhé. Đỉnh có x = 2 và y = -1, vẽ đồ thị sẽ thấy rất rõ.',
+            createdAt: '14/10/2026 · 09:00',
+            helpfulCount: 3,
+          },
+        ],
+      },
+      {
+        id: 'qa-2',
+        lessonTitle: '07. Hàm số bậc hai',
+        classLabel: 'MAT101.01 – Toán cao cấp',
+        authorName: 'Trần Gia Bảo',
+        initials: 'GB',
+        title: 'Khi a < 0, hàm số đồng biến ở đâu?',
+        content: 'Em còn nhầm khoảng đồng biến và nghịch biến khi hệ số a âm.',
+        createdAt: '14/10 · 09:10',
+        answers: [],
+      },
+      {
+        id: 'qa-3',
+        lessonTitle: '07. Hàm số bậc hai',
+        classLabel: 'MAT101.01 – Toán cao cấp',
+        authorName: 'Phạm Ngọc Hà',
+        initials: 'NH',
+        title: 'Cách tìm GTLN trên đoạn [m, n]?',
+        content: 'Nếu hoành độ đỉnh nằm ngoài đoạn [m, n] thì ta chỉ cần xét hai đầu mút đúng không ạ?',
+        createdAt: '13/10 · 20:15',
+        answers: [],
+      },
+    ],
+    calendarEvents: [
+      {
+        id: 'ev-1',
+        day: 14,
+        month: 10,
+        year: 2026,
+        dayLabel: 'Thứ Tư, 14/10/2026',
+        classCode: 'MAT101.01',
+        classLabel: 'MAT101.01 – Toán cao cấp',
+        title: 'Toán cao cấp · MAT101.01',
+        startTime: '07:30',
+        endTime: '08:15',
+        durationLabel: '45 phút',
+        location: 'Phòng A201',
+        description: 'Bài 07: Hàm số bậc hai và khảo sát đồ thị parabol.',
+        dotColor: '#2563eb',
+      },
+      {
+        id: 'ev-2',
+        day: 14,
+        month: 10,
+        year: 2026,
+        dayLabel: 'Thứ Tư, 14/10/2026',
+        classCode: 'PHY101.02',
+        classLabel: 'PHY101.02 – Vật lý đại cương',
+        title: 'Vật lý đại cương · PHY101.02',
+        startTime: '09:20',
+        endTime: '10:05',
+        durationLabel: '45 phút',
+        location: 'Phòng B102',
+        description: 'Dao động điều hòa và bài tập vận dụng.',
+        dotColor: '#38bdf8',
+      },
+      {
+        id: 'ev-3',
+        day: 16,
+        month: 10,
+        year: 2026,
+        dayLabel: 'Thứ Sáu, 16/10/2026',
+        classCode: 'MAT101.01',
+        classLabel: 'MAT101.01 – Toán cao cấp',
+        title: 'Kiểm tra giữa kỳ',
+        startTime: '07:30',
+        endTime: '08:15',
+        durationLabel: '45 phút',
+        location: 'Phòng A201',
+        description: 'Chương Hàm số. Ôn bài 1–5 và mang máy tính.',
+        dotColor: '#2563eb',
+      },
+      {
+        id: 'ev-4',
+        day: 21,
+        month: 10,
+        year: 2026,
+        dayLabel: 'Thứ Tư, 21/10/2026',
+        classCode: 'MAT101.01',
+        classLabel: 'MAT101.01 – Toán cao cấp',
+        title: 'Chữa phiếu bài tập Chương 2',
+        startTime: '07:30',
+        endTime: '08:15',
+        durationLabel: '45 phút',
+        location: 'Phòng A201',
+        description: 'Giải đáp các câu hỏi khó và ôn tập đạo hàm.',
+        dotColor: '#2563eb',
       },
     ],
     notifications: [
@@ -521,7 +792,34 @@ interface MockDbStore extends MockDbSnapshot {
   deleteNote: (noteId: string) => void;
   submitLeaveRequest: (req: Omit<MockLeaveRequest, 'id' | 'status' | 'createdAt'>) => MockLeaveRequest;
   updateLeaveStatus: (leaveId: string, status: MockLeaveRequest['status']) => void;
-  sendMessage: (conversationId: string, senderId: string, senderName: string, content: string) => void;
+  sendMessage: (
+    conversationId: string,
+    senderId: string,
+    senderName: string,
+    content: string,
+    options?: { attachmentType?: 'image' | 'file'; attachmentName?: string; failed?: boolean }
+  ) => void;
+  retryMessage: (conversationId: string, messageId: string) => void;
+  deleteMessage: (conversationId: string, messageId: string) => void;
+  markConversationRead: (conversationId: string) => void;
+  toggleGroupChatDisabled: (conversationId: string) => void;
+  pinGroupMessage: (conversationId: string, title: string, content: string) => void;
+  addQaQuestion: (input: {
+    lessonTitle: string;
+    classLabel: string;
+    authorName: string;
+    initials: string;
+    title: string;
+    content: string;
+  }) => MockQaQuestion;
+  addQaAnswer: (
+    questionId: string,
+    input: { authorName: string; authorRole: UserRole; initials: string; content: string }
+  ) => void;
+  toggleQaAnswerHelpful: (questionId: string, answerId: string) => void;
+  markQaAnswerCorrect: (questionId: string, answerId: string) => void;
+  addCalendarEvent: (event: Omit<MockCalendarEvent, 'id'>) => MockCalendarEvent;
+  updateCalendarEvent: (eventId: string, patch: Partial<Omit<MockCalendarEvent, 'id'>>) => void;
   markAllNotificationsRead: () => void;
 }
 
@@ -760,7 +1058,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  sendMessage: (conversationId, senderId, senderName, content) =>
+  sendMessage: (conversationId, senderId, senderName, content, options) =>
     set((state) => ({
       conversations: state.conversations.map((conv) =>
         conv.id === conversationId
@@ -769,15 +1067,150 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
               messages: [
                 ...conv.messages,
                 {
-                  id: `msg-${Date.now()}`,
+                  id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
                   senderId,
                   senderName,
                   content,
                   time: 'Vừa xong',
+                  seen: !options?.failed,
+                  attachmentType: options?.attachmentType,
+                  attachmentName: options?.attachmentName,
+                  failed: options?.failed,
                 },
               ],
             }
           : conv
+      ),
+    })),
+
+  retryMessage: (conversationId, messageId) =>
+    set((state) => ({
+      conversations: state.conversations.map((conv) =>
+        conv.id === conversationId
+          ? {
+              ...conv,
+              messages: conv.messages.map((m) =>
+                m.id === messageId ? { ...m, failed: false, seen: true, time: 'Vừa xong' } : m
+              ),
+            }
+          : conv
+      ),
+    })),
+
+  deleteMessage: (conversationId, messageId) =>
+    set((state) => ({
+      conversations: state.conversations.map((conv) =>
+        conv.id === conversationId
+          ? { ...conv, messages: conv.messages.filter((m) => m.id !== messageId) }
+          : conv
+      ),
+    })),
+
+  markConversationRead: (conversationId) =>
+    set((state) => ({
+      conversations: state.conversations.map((conv) =>
+        conv.id === conversationId ? { ...conv, unreadCount: 0 } : conv
+      ),
+    })),
+
+  toggleGroupChatDisabled: (conversationId) =>
+    set((state) => ({
+      conversations: state.conversations.map((conv) =>
+        conv.id === conversationId ? { ...conv, chatDisabled: !conv.chatDisabled } : conv
+      ),
+    })),
+
+  pinGroupMessage: (conversationId, title, content) =>
+    set((state) => ({
+      conversations: state.conversations.map((conv) =>
+        conv.id === conversationId
+          ? { ...conv, pinnedTitle: title, pinnedContent: content }
+          : conv
+      ),
+    })),
+
+  addQaQuestion: (input) => {
+    const created: MockQaQuestion = {
+      id: `qa-${Date.now()}`,
+      ...input,
+      createdAt: 'Vừa xong',
+      answers: [],
+    };
+    set((state) => ({ qaQuestions: [created, ...state.qaQuestions] }));
+    return created;
+  },
+
+  addQaAnswer: (questionId, input) =>
+    set((state) => ({
+      qaQuestions: state.qaQuestions.map((q) =>
+        q.id === questionId
+          ? {
+              ...q,
+              answers: [
+                ...q.answers,
+                {
+                  id: `ans-${Date.now()}`,
+                  ...input,
+                  createdAt: 'Vừa xong',
+                  helpfulCount: 0,
+                  isCorrect: false,
+                },
+              ],
+            }
+          : q
+      ),
+    })),
+
+  toggleQaAnswerHelpful: (questionId, answerId) =>
+    set((state) => ({
+      qaQuestions: state.qaQuestions.map((q) =>
+        q.id === questionId
+          ? {
+              ...q,
+              answers: q.answers.map((a) =>
+                a.id === answerId
+                  ? {
+                      ...a,
+                      isHelpful: !a.isHelpful,
+                      helpfulCount: a.isHelpful
+                        ? Math.max(0, a.helpfulCount - 1)
+                        : a.helpfulCount + 1,
+                    }
+                  : a
+              ),
+            }
+          : q
+      ),
+    })),
+
+  markQaAnswerCorrect: (questionId, answerId) =>
+    set((state) => ({
+      qaQuestions: state.qaQuestions.map((q) =>
+        q.id === questionId
+          ? {
+              ...q,
+              answers: q.answers.map((a) => ({
+                ...a,
+                isCorrect: a.id === answerId ? !a.isCorrect : false,
+              })),
+            }
+          : q
+      ),
+    })),
+
+  addCalendarEvent: (event) => {
+    const created: MockCalendarEvent = {
+      ...event,
+      id: `ev-${Date.now()}`,
+    };
+    set((state) => ({ calendarEvents: [...state.calendarEvents, created] }));
+    return created;
+  },
+
+  updateCalendarEvent: (eventId, patch) =>
+    set((state) => ({
+      calendarEvents: state.calendarEvents.map((e) =>
+        e.id === eventId ? { ...e, ...patch } : e
       ),
     })),
 

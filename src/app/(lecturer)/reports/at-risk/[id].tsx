@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { INITIAL_AT_RISK_STUDENTS } from '@/features/lecturer/phase7MockData';
-import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 
@@ -18,7 +17,6 @@ type AtRiskFilter = 'all' | 'score_drop' | 'absence' | 'missing' | 'empty';
  */
 export default function AtRiskStudentsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const showToast = useToastStore((s) => s.show);
 
   const [filter, setFilter] = useState<AtRiskFilter>('all');
 
@@ -147,7 +145,10 @@ export default function AtRiskStudentsScreen() {
 
                 <Pressable
                   onPress={() =>
-                    showToast(`Đang mở tin nhắn tới ${stu.studentName} (F088 ở Phase 8)`, 'info')
+                    router.push({
+                      pathname: ROUTES.SHARED.CHAT_DIRECT,
+                      params: { id: stu.id === 'stu-2' ? 'conv-3' : 'conv-1' },
+                    })
                   }
                   className="h-[48px] items-center justify-center rounded-[12px] bg-[#2563eb]">
                   <Text className="text-[14px] font-semibold text-white">Nhắn tin</Text>

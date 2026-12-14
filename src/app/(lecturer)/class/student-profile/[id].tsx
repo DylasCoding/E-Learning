@@ -5,7 +5,6 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { useToastStore } from '@/store';
 import { getInitials, INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
@@ -14,7 +13,6 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 export default function LecturerStudentProfileScreen() {
   const { id, classId } = useLocalSearchParams<{ id?: string; classId?: string }>();
   const classes = useMockDbStore((s) => s.classes);
-  const showToast = useToastStore((s) => s.show);
 
   const student = useMemo(
     () => INITIAL_CLASS_STUDENTS.find((s) => s.id === id) ?? INITIAL_CLASS_STUDENTS[0],
@@ -166,7 +164,7 @@ export default function LecturerStudentProfileScreen() {
         <View className="gap-3 mt-1">
           <Pressable
             onPress={() =>
-              showToast(`Chat 1-1 với ${student.name} (F088) sẽ mở ở Phase 8.`, 'info')
+              router.push({ pathname: ROUTES.SHARED.CHAT_DIRECT, params: { id: 'conv-1' } })
             }
             className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
           >

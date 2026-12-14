@@ -16,7 +16,6 @@ import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { LessonCompleteModal } from '@/features/lessons';
 import { useMockDbStore } from '@/mocks';
-import { useToastStore } from '@/store';
 import { cn } from '@/utils';
 
 type PlayerState = 'playing' | 'paused' | 'loading' | 'error';
@@ -34,7 +33,6 @@ export default function VideoLessonScreen() {
   const lessons = useMockDbStore((s) => s.lessons);
   const notes = useMockDbStore((s) => s.notes);
   const completeLesson = useMockDbStore((s) => s.completeLesson);
-  const showToast = useToastStore((s) => s.show);
 
   const lesson = lessons.find((l) => l.id === id) ?? lessons[1] ?? lessons[0];
   const lessonNotes = notes.filter((n) => n.lessonId === lesson.id);
@@ -220,7 +218,7 @@ export default function VideoLessonScreen() {
                   } else if (tab.key === 'docs') {
                     router.push({ pathname: ROUTES.STUDENT_LESSONS.PDF, params: { id: 'les-4' } });
                   } else if (tab.key === 'qa') {
-                    showToast('Hỏi đáp bài học (F090) sẽ mở ở Phase 8', 'info');
+                    router.push(ROUTES.SHARED.QA_LIST);
                   }
                 }}
                 className={cn(

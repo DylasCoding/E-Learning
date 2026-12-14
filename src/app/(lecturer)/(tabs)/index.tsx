@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { useAuthStore, useDevScenarioStore, useToastStore } from '@/store';
+import { useAuthStore, useDevScenarioStore } from '@/store';
 
 const CLASS_COVER_IMG = require('../../../../assets/figma/lecturer-class-cover.png');
 const BELL_ICON = require('../../../../assets/figma/icon-bell.svg');
@@ -55,7 +55,6 @@ export default function LecturerHomeScreen() {
   const leaveRequests = useMockDbStore((s) => s.leaveRequests);
   const assignments = useMockDbStore((s) => s.assignments);
   const notifications = useMockDbStore((s) => s.notifications);
-  const showToast = useToastStore((s) => s.show);
 
   const [slowFinished, setSlowFinished] = useState(false);
   const [welcomeToastVisible, setWelcomeToastVisible] = useState(true);
@@ -156,9 +155,7 @@ export default function LecturerHomeScreen() {
             {/* Summary Inset Card (ELearning / Learning summary) */}
             <View className="px-5">
               <Pressable
-                onPress={() =>
-                  showToast('Lịch dạy tháng & tuần (F092) sẽ được kết nối ở Phase 8.', 'info')
-                }
+                onPress={() => router.push(ROUTES.SHARED.CALENDAR)}
                 className="bg-white rounded-[20px] p-[18px] h-[100px] justify-between"
                 style={{
                   shadowColor: '#0f172a',

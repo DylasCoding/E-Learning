@@ -1,28 +1,30 @@
+import { router } from 'expo-router';
 import { Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui';
+import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
-import { useToastStore } from '@/store';
 import { cn } from '@/utils';
 
 /**
- * F087 — Tin nhắn — Danh sách (HS) khớp từng chi tiết Figma node 759:22181
+ * F087 — Tin nhắn — Danh sách (HS) khớp Figma node 759:22181
  */
 export default function StudentMessagesTab() {
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [query, setQuery] = useState('');
   const conversations = useMockDbStore((s) => s.conversations);
-  const showToast = useToastStore((s) => s.show);
+  const markConversationRead = useMockDbStore((s) => s.markConversationRead);
 
   const visible = conversations.filter((c) => {
     const matchTab = tab === 'all' || c.unreadCount > 0;
+    const displayName = c.type === 'direct' ? c.lecturerName ?? c.title : c.title;
     const matchQuery =
       !query.trim() ||
-      c.title.toLowerCase().includes(query.toLowerCase()) ||
+      displayName.toLowerCase().includes(query.toLowerCase()) ||
       c.subtitle.toLowerCase().includes(query.toLowerCase());
     return matchTab && matchQuery;
   });
@@ -31,7 +33,7 @@ export default function StudentMessagesTab() {
 
   return (
     <View className="flex-1 bg-background">
-      {/* Blue Header matching Figma F087 */}
+      {/* Blue Header matching Figma F087 (HS) */}
       <View className="bg-primary pb-5">
         <SafeAreaView edges={['top']} className="gap-1.5 px-5 pt-3">
           <Text className="text-[11px] font-bold tracking-[0.8px] text-white/90">NÉT HỌC</Text>
@@ -44,7 +46,7 @@ export default function StudentMessagesTab() {
         className="flex-1 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
         showsVerticalScrollIndicator={false}>
-        {/* Pill Search Bar matching Figma F087 */}
+        {/* Pill Search Bar */}
         <View className="h-[46px] flex-row items-center gap-2.5 rounded-full border border-border bg-surface px-4">
           <Search size={18} color={NetHocColors.primary} />
           <TextInput
@@ -91,17 +93,25 @@ export default function StudentMessagesTab() {
         <View className="gap-3">
           {visible.map((conv) => {
             const lastMsg = conv.messages[conv.messages.length - 1];
+            const displayName = conv.type === 'direct' ? conv.lecturerName ?? conv.title : conv.title;
             return (
               <Pressable
                 key={conv.id}
-                onPress={() =>
-                  showToast('Chi tiết hội thoại Chat 1-1 / Chat nhóm sẽ mở ở Phase 8', 'info')
-                }
+                onPress={() => {
+                  markConversationRead(conv.id);
+                  router.push({
+                    pathname:
+                      conv.type === 'group'
+                        ? ROUTES.SHARED.CHAT_GROUP
+                        : ROUTES.SHARED.CHAT_DIRECT,
+                    params: { id: conv.id },
+                  });
+                }}
                 className="flex-row items-center gap-3.5 rounded-[18px] bg-surface p-4 active:opacity-90">
-                <Avatar name={conv.title} size="md" />
+                <Avatar name={displayName} size="md" />
                 <View className="flex-1 gap-0.5">
                   <Text className="text-[15px] font-bold text-ink-primary" numberOfLines={1}>
-                    {conv.title}
+                    {displayName}
                   </Text>
                   <Text className="text-[13px] text-ink-secondary" numberOfLines={1}>
                     {lastMsg?.content ?? conv.subtitle}

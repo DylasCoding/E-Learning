@@ -8,7 +8,7 @@ import { Avatar, Badge, Card, EmptyState, SkeletonCard } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
-import { useAuthStore, useDevScenarioStore, useToastStore } from '@/store';
+import { useAuthStore, useDevScenarioStore } from '@/store';
 
 /**
  * F013 — Trang chủ sinh viên khớp từng chi tiết Figma node 759:18382
@@ -18,7 +18,6 @@ export default function StudentHomeScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);
   const announcements = useMockDbStore((s) => s.announcements);
-  const showToast = useToastStore((s) => s.show);
 
   const joinedClasses = classes.filter(
     (c) => c.status === 'active' && c.enrollmentStatus === 'joined'
@@ -112,7 +111,7 @@ export default function StudentHomeScreen() {
               <View className="gap-3">
                 <View className="flex-row items-center justify-between">
                   <Text className="text-[18px] font-bold text-ink-primary">Lịch học hôm nay</Text>
-                  <Pressable onPress={() => showToast('Lịch tuần (F092-W) sẽ mở ở Phase 8', 'info')}>
+                  <Pressable onPress={() => router.push(ROUTES.SHARED.CALENDAR_WEEK)}>
                     <Text className="text-[12px] font-semibold text-primary">Xem lịch →</Text>
                   </Pressable>
                 </View>
