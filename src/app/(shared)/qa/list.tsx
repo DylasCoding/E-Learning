@@ -58,7 +58,7 @@ export default function LessonQaListScreen() {
             Hỏi đáp bài học
           </Text>
           <Text className="text-[14px] text-[#475569]">
-            MAT101.01 – Toán cao cấp · Cùng gỡ những điều chưa rõ.
+            UX01 – Thiết kế giao diện UX01 · Cùng gỡ những điều chưa rõ.
           </Text>
         </View>
 
@@ -91,7 +91,9 @@ export default function LessonQaListScreen() {
 
         {/* Lesson Group Header */}
         <View className="flex-row items-center justify-between pt-1">
-          <Text className="text-[16px] font-bold text-[#0f172a]">07. Hàm số bậc hai</Text>
+          <Text className="text-[16px] font-bold text-[#0f172a]">
+            {qaQuestions[0]?.lessonTitle ?? 'Bài 02 · Thiết kế Component & Variants'}
+          </Text>
           <Text className="text-[13px] text-[#475569]">{visible.length} câu hỏi</Text>
         </View>
 

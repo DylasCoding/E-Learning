@@ -40,13 +40,13 @@ export default function LessonStudentPreviewScreen() {
   const [notes, setNotes] = useState<PreviewNote[]>([]);
   const [noteInput, setNoteInput] = useState('');
 
-  const displayCourse = courseName || 'Giải tích 1 – Nhóm 02';
-  const displayChapter = (chapter || 'Chương 2 · Đạo hàm và vi phân').toUpperCase();
+  const displayCourse = courseName || 'Thiết kế giao diện UX01';
+  const displayChapter = (chapter || 'Chương 1 · Nền tảng Design System').toUpperCase();
   const displayTitle = title
     ? title.startsWith('0')
       ? title
-      : `03. ${title}`
-    : '03. Định nghĩa đạo hàm';
+      : `02. ${title}`
+    : '02. Thiết kế Component & Variants';
 
   const handleAddNote = () => {
     const trimmed = noteInput.trim();
@@ -167,7 +167,7 @@ export default function LessonStudentPreviewScreen() {
 
           <View className="flex-row items-center justify-between pt-0.5">
             <Text className="text-[12px] text-[#475569]">
-              ThS. Lý Quỳnh Trân · Giảng viên Toán
+              ThS. Trần Quốc Bảo · Khoa Khoa học Máy tính
             </Text>
             <Pressable onPress={() => setMaterialsOpen(true)} hitSlop={8}>
               <Text className="text-[12px] font-semibold text-[#2563eb]">2 tài liệu ↗</Text>

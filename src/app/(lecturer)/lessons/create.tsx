@@ -113,8 +113,8 @@ export default function LecturerCreateLessonScreen() {
               router.push({
                 pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
                 params: {
-                  title: title.trim() || 'Định nghĩa đạo hàm',
-                  courseName: 'Giải tích 1 – Nhóm 02',
+                  title: title.trim() || 'Thiết kế Component & Variants',
+                  courseName: 'Thiết kế giao diện UX01',
                 },
               })
             }
@@ -124,7 +124,7 @@ export default function LecturerCreateLessonScreen() {
         </View>
 
         <Text className="text-[12px] text-[#475569]">
-          Giải tích 1 – Nhóm 02 · Chương 2 · ThS. Lý Quỳnh Trân
+          Thiết kế giao diện UX01 · Chương 1 · ThS. Trần Quốc Bảo
         </Text>
 
         {/* Tiêu đề bài giảng * */}

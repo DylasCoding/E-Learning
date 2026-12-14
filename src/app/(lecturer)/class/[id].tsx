@@ -49,11 +49,11 @@ export default function LecturerClassDetailScreen() {
       {
         id: 'ann-demo-1',
         classId: cls?.id ?? 'cls-ux01',
-        authorName: 'Cô Trân',
+        authorName: cls?.lecturerName ?? 'ThS. Trần Quốc Bảo',
         authorRole: 'lecturer' as const,
         title: 'Lịch kiểm tra giữa kỳ',
         content:
-          'Thứ Sáu 16/10, lớp kiểm tra chương Hàm số. Các em ôn bài 1–5 và mang máy tính nhé!',
+          'Thứ Sáu 16/10, lớp kiểm tra giữa kỳ nội dung Chương 1–2. Các em ôn bài kỹ trước khi vào lớp nhé!',
         createdAt: 'Hôm nay, 07:00',
         pinned: true,
         comments: Array.from({ length: 6 }, (_, i) => ({
@@ -66,11 +66,11 @@ export default function LecturerClassDetailScreen() {
       {
         id: 'ann-demo-2',
         classId: cls?.id ?? 'cls-ux01',
-        authorName: 'Cô Trân',
+        authorName: cls?.lecturerName ?? 'ThS. Trần Quốc Bảo',
         authorRole: 'lecturer' as const,
         title: 'Tài liệu ôn tập đã sẵn sàng',
         content:
-          'Cô đã thêm phiếu bài tập Hàm số bậc hai ở mục Bài giảng. Các em xem trước để cùng trao đổi vào tiết tới.',
+          'Thầy đã thêm tài liệu hướng dẫn thực hành ở mục Bài giảng. Các em xem trước để cùng trao đổi vào tiết tới.',
         createdAt: 'Hôm qua, 16:30',
         pinned: false,
         comments: Array.from({ length: 4 }, (_, i) => ({
@@ -81,7 +81,7 @@ export default function LecturerClassDetailScreen() {
         })),
       },
     ];
-  }, [announcements, cls?.id]);
+  }, [announcements, cls?.id, cls?.lecturerName]);
 
   if (!cls) return null;
 

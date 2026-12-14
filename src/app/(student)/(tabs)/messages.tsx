@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
+import { useAuthStore } from '@/store';
 import { cn } from '@/utils';
 
 /**
@@ -18,11 +19,15 @@ export default function StudentMessagesTab() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [query, setQuery] = useState('');
+  const user = useAuthStore((s) => s.user);
   const conversations = useMockDbStore((s) => s.conversations);
   const markConversationRead = useMockDbStore((s) => s.markConversationRead);
 
-  const visible = conversations.filter((c) => {
-    const matchTab = tab === 'all' || c.unreadCount > 0;
+  const studentId = user?.role === 'student' ? user.id : 'stu-1';
+  const myConversations = conversations.filter((c) => c.participantIds.includes(studentId));
+
+  const visible = myConversations.filter((c) => {
+    const matchTab = tab === 'all' || c.unreadForStudent > 0;
     const displayName = c.type === 'direct' ? c.lecturerName ?? c.title : c.title;
     const matchQuery =
       !query.trim() ||
@@ -31,7 +36,7 @@ export default function StudentMessagesTab() {
     return matchTab && matchQuery;
   });
 
-  const unreadCount = conversations.filter((c) => c.unreadCount > 0).length;
+  const unreadCount = myConversations.filter((c) => c.unreadForStudent > 0).length;
 
   return (
     <View className="flex-1 bg-background">
@@ -76,7 +81,7 @@ export default function StudentMessagesTab() {
                 'text-[14px] font-semibold',
                 tab === 'all' ? 'text-primary' : 'text-ink-secondary'
               )}>
-              Tất cả ({conversations.length})
+              Tất cả ({myConversations.length})
             </Text>
           </Pressable>
           <Pressable
@@ -103,7 +108,7 @@ export default function StudentMessagesTab() {
               <Pressable
                 key={conv.id}
                 onPress={() => {
-                  markConversationRead(conv.id);
+                  markConversationRead(conv.id, 'student');
                   router.push({
                     pathname:
                       conv.type === 'group'
@@ -128,9 +133,11 @@ export default function StudentMessagesTab() {
 
                 <View className="items-end gap-1.5">
                   <Text className="text-[11px] text-ink-secondary">{lastMsg?.time ?? '09:35'}</Text>
-                  {conv.unreadCount > 0 ? (
+                  {conv.unreadForStudent > 0 ? (
                     <View className="h-6 min-w-[24px] items-center justify-center rounded-full bg-primary px-1.5">
-                      <Text className="text-[11px] font-bold text-white">{conv.unreadCount}</Text>
+                      <Text className="text-[11px] font-bold text-white">
+                        {conv.unreadForStudent}
+                      </Text>
                     </View>
                   ) : null}
                 </View>

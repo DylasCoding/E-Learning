@@ -550,7 +550,7 @@ export default function DocumentLibraryScreen() {
                       pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
                       params: {
                         title: target.name.replace(/\.[^.]+$/, ''),
-                        courseName: target.usedInClasses[0] ?? 'Giải tích 1 – Nhóm 02',
+                        courseName: target.usedInClasses[0] ?? 'Thiết kế giao diện UX01',
                       },
                     });
                   }}

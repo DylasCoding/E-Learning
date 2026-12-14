@@ -34,15 +34,15 @@ export default function GroupChatScreen() {
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = user?.role === 'lecturer';
-  const mySenderId = isLecturer ? 'lec-1' : 'stu-1';
-  const mySenderName = user?.fullName ?? (isLecturer ? 'Cô Trân' : 'Nguyễn Minh Anh');
+  const mySenderId = user?.id ?? (isLecturer ? 'lec-1' : 'stu-1');
+  const mySenderName = user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
 
   const conv = useMemo(
     () =>
       conversations.find((c) => c.id === id) ??
-      conversations.find((c) => c.type === 'group') ??
+      conversations.find((c) => c.type === 'group' && c.participantIds.includes(mySenderId)) ??
       conversations[0],
-    [conversations, id]
+    [conversations, id, mySenderId]
   );
 
   const [draft, setDraft] = useState('');
@@ -73,7 +73,7 @@ export default function GroupChatScreen() {
             {conv.title}
           </Text>
           <Text className="text-[12px] text-[#475569]" numberOfLines={1}>
-            41 thành viên · {conv.subtitle}
+            {conv.subtitle}
           </Text>
         </View>
         <View className="h-[44px] w-[44px] items-end justify-center">

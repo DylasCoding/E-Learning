@@ -74,7 +74,7 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = role === 'lecturer';
-  const unreadNoti = notifications.filter((n) => !n.read).length;
+  const unreadNoti = notifications.filter((n) => n.targetRole === role && !n.read).length;
   const displayName =
     user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
 

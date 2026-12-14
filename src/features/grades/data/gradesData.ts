@@ -24,8 +24,8 @@ export interface ClassGradeSummary {
 export const MOCK_CLASS_GRADES: ClassGradeSummary[] = [
   {
     id: 'cls-ux01',
-    className: 'Thiết kế UI/UX căn bản',
-    lecturerName: 'GV Lý Quỳnh Trân',
+    className: 'Thiết kế giao diện UX01',
+    lecturerName: 'ThS. Trần Quốc Bảo',
     average: 7.9,
     rank: 'Khá',
     lessonsWatched: 18,
@@ -72,9 +72,9 @@ export const MOCK_CLASS_GRADES: ClassGradeSummary[] = [
     ],
   },
   {
-    id: 'cls-fig01',
-    className: 'Figma từ con số 0',
-    lecturerName: 'GV Nguyễn Hoàng Nam',
+    id: 'cls-rn02',
+    className: 'Lập trình Di động React Native',
+    lecturerName: 'ThS. Trần Quốc Bảo',
     average: 8.8,
     rank: 'Giỏi',
     lessonsWatched: 14,

@@ -49,9 +49,9 @@ export default function LessonListScreen() {
         showsVerticalScrollIndicator={false}>
         <View className="gap-1.5">
           <Text className="text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
-            Thiết kế UI/UX căn bản
+            Thiết kế giao diện UX01
           </Text>
-          <Text className="text-[14px] text-ink-secondary">GV Lý Quỳnh Trân · 24 bài học</Text>
+          <Text className="text-[14px] text-ink-secondary">ThS. Trần Quốc Bảo · 12 bài học</Text>
         </View>
 
         <ClassLessonsContent lockedMode={lockedMode} />

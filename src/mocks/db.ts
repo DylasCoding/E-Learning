@@ -123,13 +123,17 @@ export interface MockMessage {
 
 export interface MockConversation {
   id: string;
+  classId?: string;
   type: 'direct' | 'group';
+  participantIds: string[];
   title: string;
+  studentId?: string;
   studentName?: string;
   lecturerName?: string;
   initials: string;
   subtitle: string;
-  unreadCount: number;
+  unreadForStudent: number;
+  unreadForLecturer: number;
   chatDisabled?: boolean;
   pinnedTitle?: string;
   pinnedContent?: string;
@@ -162,6 +166,8 @@ export interface MockQaQuestion {
 
 export interface MockCalendarEvent {
   id: string;
+  classId: string;
+  lecturerId: string;
   day: number;
   month: number;
   year: number;
@@ -179,6 +185,7 @@ export interface MockCalendarEvent {
 
 export interface MockNotification {
   id: string;
+  targetRole: UserRole;
   title: string;
   body: string;
   time: string;
@@ -321,8 +328,8 @@ export function createInitialMockDb(): MockDbSnapshot {
         name: 'Nhập môn Trí tuệ Nhân tạo',
         subject: 'Artificial Intelligence',
         semester: 'HK1 · 2026–2027',
-        lecturerId: 'lec-1',
-        lecturerName: 'ThS. Trần Quốc Bảo',
+        lecturerId: 'lec-2',
+        lecturerName: 'TS. Lê Minh Quân',
         studentCount: 35,
         lessonCount: 12,
         completedLessons: 0,
@@ -478,56 +485,72 @@ export function createInitialMockDb(): MockDbSnapshot {
         status: 'pending',
         createdAt: '14/10/2026 · 08:15',
       },
+      {
+        id: 'lv-2',
+        classId: 'cls-rn02',
+        className: 'Lập trình Di động React Native',
+        studentId: 'stu-2',
+        studentName: 'Trần Gia Bảo',
+        sessionDate: '18/10/2026',
+        reason: 'Có lịch khám sức khỏe định kỳ theo giấy hẹn của bệnh viện.',
+        status: 'pending',
+        createdAt: '14/10/2026 · 09:05',
+      },
     ],
     conversations: [
       {
         id: 'conv-1',
+        classId: 'cls-ux01',
         type: 'direct',
+        participantIds: ['lec-1', 'stu-1'],
         title: 'Nguyễn Minh Anh',
+        studentId: 'stu-1',
         studentName: 'Nguyễn Minh Anh',
-        lecturerName: 'Cô Lý Quỳnh Trân',
+        lecturerName: 'ThS. Trần Quốc Bảo',
         initials: 'MA',
-        subtitle: 'MAT101.01 – Toán cao cấp',
-        unreadCount: 2,
+        subtitle: 'UX01 – Thiết kế giao diện UX01',
+        unreadForStudent: 1,
+        unreadForLecturer: 0,
         messages: [
           {
             id: 'msg-1',
             senderId: 'lec-1',
-            senderName: 'Cô Trân',
+            senderName: 'ThS. Trần Quốc Bảo',
             content:
-              'Minh Anh ơi, em còn thiếu bài Khảo sát hàm số và Bài tập đồ thị parabol. Em cần cô hỗ trợ phần nào?',
+              'Minh Anh ơi, em nhớ hoàn thiện luồng Onboarding & Đăng nhập cho Bài tập 03 nhé. Em cần thầy góp ý phần nào?',
             time: '09:28',
           },
           {
             id: 'msg-2',
             senderId: 'stu-1',
             senderName: 'Nguyễn Minh Anh',
-            content: 'Em chưa hiểu cách tìm tọa độ đỉnh ạ. Em sẽ nộp đủ 2 bài còn thiếu.',
+            content:
+              'Em còn băn khoăn phần căn chỉnh lưới 8pt trên màn hình nhỏ ạ. Em gửi bản nháp thầy xem giúp em nhé.',
             time: '09:30',
           },
           {
             id: 'msg-3',
             senderId: 'stu-1',
             senderName: 'Nguyễn Minh Anh',
-            content: 'Bai_lam_Minh_Anh.jpg',
+            content: 'Wireframe_Onboarding_MinhAnh.jpg',
             attachmentType: 'image',
-            attachmentName: 'Bai_lam_Minh_Anh.jpg',
+            attachmentName: 'Wireframe_Onboarding_MinhAnh.jpg',
             time: '09:31',
           },
           {
             id: 'msg-4',
             senderId: 'lec-1',
-            senderName: 'Cô Trân',
-            content: 'Huong_dan_ham_so.pdf · 240 KB',
+            senderName: 'ThS. Trần Quốc Bảo',
+            content: 'Huong_dan_Grid_8pt_UX01.pdf · 240 KB',
             attachmentType: 'file',
-            attachmentName: 'Huong_dan_ham_so.pdf · 240 KB',
+            attachmentName: 'Huong_dan_Grid_8pt_UX01.pdf · 240 KB',
             time: '09:32',
           },
           {
             id: 'msg-5',
             senderId: 'lec-1',
-            senderName: 'Cô Trân',
-            content: 'Cô sẽ xem và góp ý cho em nhé.',
+            senderName: 'ThS. Trần Quốc Bảo',
+            content: 'Thầy đã xem qua bản nháp, chiều nay thầy gửi góp ý chi tiết cho em nhé.',
             time: '09:35',
             seen: true,
           },
@@ -535,73 +558,84 @@ export function createInitialMockDb(): MockDbSnapshot {
       },
       {
         id: 'conv-2',
+        classId: 'cls-ux01',
         type: 'group',
-        title: 'MAT101.01 – Toán cao cấp',
-        initials: 'MAT',
-        subtitle: '40 sinh viên · Cô Trân',
-        unreadCount: 4,
+        participantIds: ['lec-1', 'stu-1', 'stu-2'],
+        title: 'UX01 – Thiết kế giao diện UX01',
+        initials: 'UX',
+        subtitle: '42 sinh viên · ThS. Trần Quốc Bảo',
+        unreadForStudent: 2,
+        unreadForLecturer: 2,
         chatDisabled: false,
-        pinnedTitle: 'Đã ghim · Kiểm tra giữa kỳ',
-        pinnedContent: 'Thứ Sáu 16/10 · Ôn bài 1–5, mang máy tính.',
+        pinnedTitle: 'Đã ghim · Kiểm tra giữa kỳ UX01',
+        pinnedContent: 'Thứ Năm 15/10 · Ôn Chương 1–2 về Nguyên lý UX & Design System.',
         messages: [
           {
             id: 'msg-g1',
             senderId: 'lec-1',
-            senderName: 'Cô Trân',
-            content: 'Các em xem phiếu ôn tập Hàm số bậc hai. Chỗ nào chưa rõ, mình cùng hỏi đáp nhé!',
+            senderName: 'ThS. Trần Quốc Bảo',
+            content:
+              'Các em xem tài liệu ôn tập Design System & Component Variants. Chỗ nào chưa rõ, mình cùng trao đổi nhé!',
             time: '09:20',
           },
           {
             id: 'msg-g2',
             senderId: 'stu-1',
             senderName: 'Nguyễn Minh Anh',
-            content: 'Em cảm ơn cô ạ!',
+            content: 'Em cảm ơn thầy ạ!',
             time: '09:25',
           },
           {
             id: 'msg-g3',
             senderId: 'stu-2',
             senderName: 'Trần Gia Bảo',
-            content: 'Mình cùng ôn bài nhé!',
+            content: 'Mình cùng ôn bài trước buổi kiểm tra nhé!',
             time: '09:30',
           },
         ],
       },
       {
         id: 'conv-3',
+        classId: 'cls-ux01',
         type: 'direct',
+        participantIds: ['lec-1', 'stu-2'],
         title: 'Trần Gia Bảo',
+        studentId: 'stu-2',
         studentName: 'Trần Gia Bảo',
         lecturerName: 'ThS. Trần Quốc Bảo',
         initials: 'GB',
-        subtitle: 'MAT101.01 – Toán cao cấp',
-        unreadCount: 1,
+        subtitle: 'UX01 – Thiết kế giao diện UX01',
+        unreadForStudent: 0,
+        unreadForLecturer: 1,
         messages: [
           {
             id: 'msg-3a',
             senderId: 'stu-2',
             senderName: 'Trần Gia Bảo',
-            content: 'Cô giúp em ôn lại phần đồ thị nhé?',
+            content: 'Thầy ơi, thầy giúp em xem lại phần Prototype tương tác nhé?',
             time: '08:50',
           },
         ],
       },
       {
         id: 'conv-4',
+        classId: 'cls-rn02',
         type: 'group',
-        title: 'PHY101.02 – Vật lý đại cương',
-        initials: 'PHY',
-        subtitle: '38 sinh viên · Cô Trân',
-        unreadCount: 0,
+        participantIds: ['lec-1', 'stu-1', 'stu-2'],
+        title: 'RN02 – Lập trình Di động React Native',
+        initials: 'RN',
+        subtitle: '38 sinh viên · ThS. Trần Quốc Bảo',
+        unreadForStudent: 0,
+        unreadForLecturer: 0,
         chatDisabled: false,
-        pinnedTitle: 'Đã ghim · Thực hành phòng Lab B102',
-        pinnedContent: 'Thứ Năm 15/10 · Mang theo phiếu báo cáo thí nghiệm.',
+        pinnedTitle: 'Đã ghim · Thực hành phòng Lab A305',
+        pinnedContent: 'Thứ Sáu 16/10 · Chuẩn bị sẵn Expo Go để chạy thử bài tập.',
         messages: [
           {
             id: 'msg-4a',
             senderId: 'lec-1',
-            senderName: 'Cô Trân',
-            content: 'Cô Trân: Các em xem phiếu ôn tập nhé.',
+            senderName: 'ThS. Trần Quốc Bảo',
+            content: 'Các em xem trước tài liệu Expo Router và trạng thái mạng trước giờ thực hành nhé.',
             time: 'Hôm qua',
           },
         ],
@@ -610,22 +644,22 @@ export function createInitialMockDb(): MockDbSnapshot {
     qaQuestions: [
       {
         id: 'qa-1',
-        lessonTitle: '07. Hàm số bậc hai',
-        classLabel: 'MAT101.01 – Toán cao cấp',
+        lessonTitle: 'Bài 02 · Thiết kế Component & Variants',
+        classLabel: 'UX01 – Thiết kế giao diện UX01',
         authorName: 'Nguyễn Minh Anh',
         initials: 'MA',
-        title: 'Vì sao hoành độ đỉnh là x = -b/(2a)?',
+        title: 'Khi nào nên dùng Auto Layout thay vì Constraints cố định?',
         content:
-          'Với y = ax² + bx + c, em chưa hiểu vì sao công thức này cho ra tọa độ đỉnh của parabol ạ.',
+          'Khi thiết kế thẻ khóa học có tiêu đề dài 1–2 dòng, em nên cấu hình Auto Layout như thế nào để không bị tràn khung ạ?',
         createdAt: '14/10 · 08:30',
         answers: [
           {
             id: 'ans-1',
-            authorName: 'Cô Trân',
+            authorName: 'ThS. Trần Quốc Bảo',
             authorRole: 'lecturer',
-            initials: 'LT',
+            initials: 'TB',
             content:
-              'Ta viết lại: y = a(x + b/(2a))² + c - b²/(4a). Khi x = -b/(2a), biểu thức bình phương bằng 0. Đó là hoành độ đỉnh; thay x vào hàm số để tìm tung độ nhé.',
+              'Với card có chiều cao linh hoạt theo nội dung, em dùng Auto Layout dọc (Vertical) kèm Fill container cho text và Hug contents cho card. Chỉ dùng Constraints khi đặt phần tử trang trí cố định theo góc.',
             createdAt: '14/10/2026 · 08:45',
             helpfulCount: 8,
             isCorrect: true,
@@ -636,7 +670,7 @@ export function createInitialMockDb(): MockDbSnapshot {
             authorRole: 'student',
             initials: 'GB',
             content:
-              'Bạn thử với y = x² - 4x + 3 nhé. Đỉnh có x = 2 và y = -1, vẽ đồ thị sẽ thấy rất rõ.',
+              'Bạn nhớ set thêm min-width hoặc truncate 2 dòng để card giữa các màn hình iPhone SE và Pro Max vẫn cân đối nhé.',
             createdAt: '14/10/2026 · 09:00',
             helpfulCount: 3,
           },
@@ -644,23 +678,23 @@ export function createInitialMockDb(): MockDbSnapshot {
       },
       {
         id: 'qa-2',
-        lessonTitle: '07. Hàm số bậc hai',
-        classLabel: 'MAT101.01 – Toán cao cấp',
+        lessonTitle: 'Bài 02 · Thiết kế Component & Variants',
+        classLabel: 'UX01 – Thiết kế giao diện UX01',
         authorName: 'Trần Gia Bảo',
         initials: 'GB',
-        title: 'Khi a < 0, hàm số đồng biến ở đâu?',
-        content: 'Em còn nhầm khoảng đồng biến và nghịch biến khi hệ số a âm.',
+        title: 'Cách đặt tên Design Tokens màu semantic cho dễ map sang NativeWind?',
+        content: 'Em đang phân vân giữa đặt theo màu gốc (blue-600) hay theo vai trò (primary, surface).',
         createdAt: '14/10 · 09:10',
         answers: [],
       },
       {
         id: 'qa-3',
-        lessonTitle: '07. Hàm số bậc hai',
-        classLabel: 'MAT101.01 – Toán cao cấp',
+        lessonTitle: 'Bài 02 · Thiết kế Component & Variants',
+        classLabel: 'UX01 – Thiết kế giao diện UX01',
         authorName: 'Phạm Ngọc Hà',
         initials: 'NH',
-        title: 'Cách tìm GTLN trên đoạn [m, n]?',
-        content: 'Nếu hoành độ đỉnh nằm ngoài đoạn [m, n] thì ta chỉ cần xét hai đầu mút đúng không ạ?',
+        title: 'Có cần tách Variant riêng cho trạng thái Disabled của nút không?',
+        content: 'Nếu chỉ giảm opacity xuống 50% thì nên tạo Variant hay chỉnh trực tiếp trên instance ạ?',
         createdAt: '13/10 · 20:15',
         answers: [],
       },
@@ -668,72 +702,81 @@ export function createInitialMockDb(): MockDbSnapshot {
     calendarEvents: [
       {
         id: 'ev-1',
+        classId: 'cls-ux01',
+        lecturerId: 'lec-1',
         day: 14,
         month: 10,
         year: 2026,
         dayLabel: 'Thứ Tư, 14/10/2026',
-        classCode: 'MAT101.01',
-        classLabel: 'MAT101.01 – Toán cao cấp',
-        title: 'Toán cao cấp · MAT101.01',
-        startTime: '07:30',
-        endTime: '08:15',
-        durationLabel: '45 phút',
-        location: 'Phòng A201',
-        description: 'Bài 07: Hàm số bậc hai và khảo sát đồ thị parabol.',
+        classCode: 'UX01',
+        classLabel: 'UX01 – Thiết kế giao diện UX01',
+        title: 'Thiết kế giao diện UX01 · Buổi 07',
+        startTime: '18:00',
+        endTime: '19:30',
+        durationLabel: '90 phút',
+        location: 'Phòng B204',
+        description: 'Thực hành Tư duy thiết kế, Component & Variants trên Figma.',
         dotColor: '#2563eb',
       },
       {
         id: 'ev-2',
+        classId: 'cls-rn02',
+        lecturerId: 'lec-1',
         day: 14,
         month: 10,
         year: 2026,
         dayLabel: 'Thứ Tư, 14/10/2026',
-        classCode: 'PHY101.02',
-        classLabel: 'PHY101.02 – Vật lý đại cương',
-        title: 'Vật lý đại cương · PHY101.02',
+        classCode: 'RN02',
+        classLabel: 'RN02 – Lập trình Di động React Native',
+        title: 'Hướng dẫn thực hành React Native · RN02',
         startTime: '09:20',
-        endTime: '10:05',
-        durationLabel: '45 phút',
-        location: 'Phòng B102',
-        description: 'Dao động điều hòa và bài tập vận dụng.',
+        endTime: '10:50',
+        durationLabel: '90 phút',
+        location: 'Phòng Lab A305',
+        description: 'Xây dựng điều hướng Expo Router và xử lý trạng thái tải dữ liệu.',
         dotColor: '#38bdf8',
       },
       {
         id: 'ev-3',
+        classId: 'cls-ux01',
+        lecturerId: 'lec-1',
         day: 16,
         month: 10,
         year: 2026,
         dayLabel: 'Thứ Sáu, 16/10/2026',
-        classCode: 'MAT101.01',
-        classLabel: 'MAT101.01 – Toán cao cấp',
-        title: 'Kiểm tra giữa kỳ',
-        startTime: '07:30',
-        endTime: '08:15',
-        durationLabel: '45 phút',
-        location: 'Phòng A201',
-        description: 'Chương Hàm số. Ôn bài 1–5 và mang máy tính.',
+        classCode: 'UX01',
+        classLabel: 'UX01 – Thiết kế giao diện UX01',
+        title: 'Kiểm tra giữa kỳ · UX01',
+        startTime: '08:00',
+        endTime: '09:30',
+        durationLabel: '90 phút',
+        location: 'Phòng B204',
+        description: 'Nội dung Chương 1–2: Nguyên lý UX, hệ thống lưới 8pt & Design System.',
         dotColor: '#2563eb',
       },
       {
         id: 'ev-4',
+        classId: 'cls-rn02',
+        lecturerId: 'lec-1',
         day: 21,
         month: 10,
         year: 2026,
         dayLabel: 'Thứ Tư, 21/10/2026',
-        classCode: 'MAT101.01',
-        classLabel: 'MAT101.01 – Toán cao cấp',
-        title: 'Chữa phiếu bài tập Chương 2',
-        startTime: '07:30',
-        endTime: '08:15',
-        durationLabel: '45 phút',
-        location: 'Phòng A201',
-        description: 'Giải đáp các câu hỏi khó và ôn tập đạo hàm.',
-        dotColor: '#2563eb',
+        classCode: 'RN02',
+        classLabel: 'RN02 – Lập trình Di động React Native',
+        title: 'Review đồ án giữa kỳ · RN02',
+        startTime: '08:00',
+        endTime: '09:45',
+        durationLabel: '105 phút',
+        location: 'Phòng Lab A305',
+        description: 'Trình bày tiến độ ứng dụng mobile và góp ý tối ưu hiệu năng.',
+        dotColor: '#38bdf8',
       },
     ],
     notifications: [
       {
-        id: 'noti-1',
+        id: 'noti-stu-1',
+        targetRole: 'student',
         title: 'Bài tập sắp đến hạn',
         body: 'Bài tập 03: Thiết kế luồng Onboarding sẽ đóng lúc 23:59 hôm nay.',
         time: '15 phút trước',
@@ -741,7 +784,8 @@ export function createInitialMockDb(): MockDbSnapshot {
         category: 'assignment',
       },
       {
-        id: 'noti-2',
+        id: 'noti-stu-2',
+        targetRole: 'student',
         title: 'Thông báo mới từ UX01',
         body: 'ThS. Trần Quốc Bảo vừa đăng lịch nộp bài tuần 6.',
         time: '1 giờ trước',
@@ -749,12 +793,40 @@ export function createInitialMockDb(): MockDbSnapshot {
         category: 'class',
       },
       {
-        id: 'noti-3',
+        id: 'noti-stu-3',
+        targetRole: 'student',
         title: 'Đã có điểm bài tập',
         body: 'Bài tập 02 môn React Native đã được chấm: 9.2/10.',
         time: 'Hôm qua',
         read: true,
         category: 'grade',
+      },
+      {
+        id: 'noti-lec-1',
+        targetRole: 'lecturer',
+        title: 'Đơn xin nghỉ mới cần duyệt',
+        body: 'Nguyễn Minh Anh (UX01) vừa gửi đơn xin nghỉ buổi học ngày 16/10/2026.',
+        time: '10 phút trước',
+        read: false,
+        category: 'class',
+      },
+      {
+        id: 'noti-lec-2',
+        targetRole: 'lecturer',
+        title: 'Bài nộp mới chờ chấm',
+        body: 'Lớp UX01 đã có 34/42 sinh viên nộp Bài tập 03: Thiết kế luồng Onboarding.',
+        time: '45 phút trước',
+        read: false,
+        category: 'assignment',
+      },
+      {
+        id: 'noti-lec-3',
+        targetRole: 'lecturer',
+        title: 'Cảnh báo sinh viên cần hỗ trợ',
+        body: 'Có 3 sinh viên lớp UX01 giảm điểm hoặc thiếu bài tập tuần này.',
+        time: 'Hôm qua',
+        read: true,
+        category: 'system',
       },
     ],
   };
@@ -769,7 +841,15 @@ interface MockDbStore extends MockDbSnapshot {
     cls?: MockClass;
   };
   leaveClass: (classId: string) => void;
-  createClass: (input: { name: string; subject: string; semester: string; room: string; scheduleText?: string }) => MockClass;
+  createClass: (input: {
+    name: string;
+    subject: string;
+    semester: string;
+    room: string;
+    scheduleText?: string;
+    lecturerId?: string;
+    lecturerName?: string;
+  }) => MockClass;
   updateClass: (classId: string, patch: Partial<Pick<MockClass, 'name' | 'code' | 'subject' | 'room' | 'scheduleText'>>) => void;
   archiveClass: (classId: string) => void;
   createAnnouncement: (classId: string, authorName: string, title: string, content: string, scheduled?: string, pinned?: boolean) => void;
@@ -801,7 +881,7 @@ interface MockDbStore extends MockDbSnapshot {
   ) => void;
   retryMessage: (conversationId: string, messageId: string) => void;
   deleteMessage: (conversationId: string, messageId: string) => void;
-  markConversationRead: (conversationId: string) => void;
+  markConversationRead: (conversationId: string, role?: UserRole) => void;
   toggleGroupChatDisabled: (conversationId: string) => void;
   pinGroupMessage: (conversationId: string, title: string, content: string) => void;
   addQaQuestion: (input: {
@@ -820,7 +900,7 @@ interface MockDbStore extends MockDbSnapshot {
   markQaAnswerCorrect: (questionId: string, answerId: string) => void;
   addCalendarEvent: (event: Omit<MockCalendarEvent, 'id'>) => MockCalendarEvent;
   updateCalendarEvent: (eventId: string, patch: Partial<Omit<MockCalendarEvent, 'id'>>) => void;
-  markAllNotificationsRead: () => void;
+  markAllNotificationsRead: (role?: UserRole) => void;
 }
 
 export const useMockDbStore = create<MockDbStore>((set, get) => ({
@@ -867,23 +947,24 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  createClass: ({ name, subject, semester, room, scheduleText }) => {
+  createClass: ({ name, subject, semester, room, scheduleText, lecturerId, lecturerName }) => {
     const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const defaultLecturer = get().users.find((u) => u.role === 'lecturer');
     const created: MockClass = {
       id: `cls-${Date.now()}`,
       code,
       name,
       subject,
       semester,
-      lecturerId: 'lec-1',
-      lecturerName: 'Cô Lý Quỳnh Trân',
+      lecturerId: lecturerId ?? defaultLecturer?.id ?? 'lec-1',
+      lecturerName: lecturerName ?? defaultLecturer?.fullName ?? 'ThS. Trần Quốc Bảo',
       studentCount: 0,
       lessonCount: 0,
       completedLessons: 0,
-      scheduleText: scheduleText || 'Thứ Hai · Thứ Tư · 07:30–08:15',
-      room: room || 'Phòng A201',
+      scheduleText: scheduleText || 'Thứ Hai · Thứ Tư · 18:00–19:30',
+      room: room || 'Phòng B204',
       status: 'active',
-      enrollmentStatus: 'joined',
+      enrollmentStatus: 'not_joined',
       coverColor: '#2563eb',
     };
     set((state) => ({ classes: [created, ...state.classes] }));
@@ -1059,29 +1140,40 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
     })),
 
   sendMessage: (conversationId, senderId, senderName, content, options) =>
-    set((state) => ({
-      conversations: state.conversations.map((conv) =>
-        conv.id === conversationId
-          ? {
-              ...conv,
-              messages: [
-                ...conv.messages,
-                {
-                  id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-                  senderId,
-                  senderName,
-                  content,
-                  time: 'Vừa xong',
-                  seen: !options?.failed,
-                  attachmentType: options?.attachmentType,
-                  attachmentName: options?.attachmentName,
-                  failed: options?.failed,
-                },
-              ],
-            }
-          : conv
-      ),
-    })),
+    set((state) => {
+      const isFromLecturer = senderId.startsWith('lec-');
+      return {
+        conversations: state.conversations.map((conv) =>
+          conv.id === conversationId
+            ? {
+                ...conv,
+                unreadForStudent:
+                  !options?.failed && isFromLecturer
+                    ? conv.unreadForStudent + 1
+                    : conv.unreadForStudent,
+                unreadForLecturer:
+                  !options?.failed && !isFromLecturer
+                    ? conv.unreadForLecturer + 1
+                    : conv.unreadForLecturer,
+                messages: [
+                  ...conv.messages,
+                  {
+                    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                    senderId,
+                    senderName,
+                    content,
+                    time: 'Vừa xong',
+                    seen: !options?.failed,
+                    attachmentType: options?.attachmentType,
+                    attachmentName: options?.attachmentName,
+                    failed: options?.failed,
+                  },
+                ],
+              }
+            : conv
+        ),
+      };
+    }),
 
   retryMessage: (conversationId, messageId) =>
     set((state) => ({
@@ -1106,11 +1198,14 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  markConversationRead: (conversationId) =>
+  markConversationRead: (conversationId, role) =>
     set((state) => ({
-      conversations: state.conversations.map((conv) =>
-        conv.id === conversationId ? { ...conv, unreadCount: 0 } : conv
-      ),
+      conversations: state.conversations.map((conv) => {
+        if (conv.id !== conversationId) return conv;
+        if (role === 'student') return { ...conv, unreadForStudent: 0 };
+        if (role === 'lecturer') return { ...conv, unreadForLecturer: 0 };
+        return { ...conv, unreadForStudent: 0, unreadForLecturer: 0 };
+      }),
     })),
 
   toggleGroupChatDisabled: (conversationId) =>
@@ -1214,8 +1309,10 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  markAllNotificationsRead: () =>
+  markAllNotificationsRead: (role) =>
     set((state) => ({
-      notifications: state.notifications.map((n) => ({ ...n, read: true })),
+      notifications: state.notifications.map((n) =>
+        !role || n.targetRole === role ? { ...n, read: true } : n
+      ),
     })),
 }));

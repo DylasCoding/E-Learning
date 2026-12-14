@@ -43,15 +43,15 @@ export default function DirectChatScreen() {
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = user?.role === 'lecturer';
-  const mySenderId = isLecturer ? 'lec-1' : 'stu-1';
-  const mySenderName = user?.fullName ?? (isLecturer ? 'Cô Trân' : 'Nguyễn Minh Anh');
+  const mySenderId = user?.id ?? (isLecturer ? 'lec-1' : 'stu-1');
+  const mySenderName = user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
 
   const conv = useMemo(
     () =>
       conversations.find((c) => c.id === id) ??
-      conversations.find((c) => c.type === 'direct') ??
+      conversations.find((c) => c.type === 'direct' && c.participantIds.includes(mySenderId)) ??
       conversations[0],
-    [conversations, id]
+    [conversations, id, mySenderId]
   );
 
   const [draft, setDraft] = useState('');
@@ -68,8 +68,11 @@ export default function DirectChatScreen() {
 
   if (!conv) return null;
 
-  const headerName = isLecturer ? conv.studentName ?? conv.title : conv.lecturerName ?? 'Cô Lý Quỳnh Trân';
+  const headerName = isLecturer
+    ? conv.studentName ?? conv.title
+    : conv.lecturerName ?? 'ThS. Trần Quốc Bảo';
   const headerSubtitle = isLecturer ? 'Xem hồ sơ sinh viên →' : conv.subtitle;
+  const peerId = isLecturer ? conv.studentId ?? 'stu-1' : 'lec-1';
 
   const handleSend = (simulateFail = false) => {
     const text = draft.trim();
@@ -100,11 +103,11 @@ export default function DirectChatScreen() {
     setTimeout(() => {
       setPeerTyping(false);
       const incomingText = isLecturer
-        ? 'Dạ em đã xem file hướng dẫn và nộp lại bài tập rồi ạ!'
-        : 'Cô đã xem bài của em rồi, phần đồ thị làm rất tốt nhé!';
+        ? 'Dạ em đã xem tài liệu hướng dẫn và cập nhật lại bài tập rồi ạ!'
+        : 'Thầy đã xem bản nháp của em rồi, bố cục và khoảng cách 8pt làm rất tốt nhé!';
       sendMessage(
         conv.id,
-        isLecturer ? 'stu-1' : 'lec-1',
+        peerId,
         headerName,
         incomingText
       );
@@ -139,7 +142,7 @@ export default function DirectChatScreen() {
             if (isLecturer) {
               router.push({
                 pathname: ROUTES.LECTURER_CLASS.STUDENT_PROFILE,
-                params: { id: 'stu-1', classId: 'cls-ux01' },
+                params: { id: conv.studentId ?? 'stu-1', classId: conv.classId ?? 'cls-ux01' },
               });
             }
           }}

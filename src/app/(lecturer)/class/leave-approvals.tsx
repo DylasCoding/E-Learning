@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore, type MockLeaveRequest } from '@/mocks/db';
-import { useToastStore } from '@/store';
+import { useAuthStore, useToastStore } from '@/store';
 import { getInitials } from '@/features/lecturer/mockData';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
@@ -19,20 +19,30 @@ const ATTACHMENT_NAME_MAP: Record<number, string> = {
 };
 
 export default function LecturerLeaveApprovalsScreen() {
+  const user = useAuthStore((s) => s.user);
+  const classes = useMockDbStore((s) => s.classes);
   const leaveRequests = useMockDbStore((s) => s.leaveRequests);
   const updateLeaveStatus = useMockDbStore((s) => s.updateLeaveStatus);
   const showToast = useToastStore((s) => s.show);
 
   const [filter, setFilter] = useState<'pending' | 'processed'>('pending');
 
+  const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
+  const lecturerLeaveRequests = useMemo(() => {
+    const classIds = new Set(
+      classes.filter((c) => c.lecturerId === lecturerId).map((c) => c.id)
+    );
+    return leaveRequests.filter((lv) => classIds.has(lv.classId));
+  }, [classes, leaveRequests, lecturerId]);
+
   const pendingList = useMemo(
-    () => leaveRequests.filter((lv) => lv.status === 'pending'),
-    [leaveRequests]
+    () => lecturerLeaveRequests.filter((lv) => lv.status === 'pending'),
+    [lecturerLeaveRequests]
   );
 
   const processedList = useMemo(
-    () => leaveRequests.filter((lv) => lv.status !== 'pending'),
-    [leaveRequests]
+    () => lecturerLeaveRequests.filter((lv) => lv.status !== 'pending'),
+    [lecturerLeaveRequests]
   );
 
   const handleDecision = (lv: MockLeaveRequest, status: 'approved' | 'rejected') => {
@@ -68,7 +78,7 @@ export default function LecturerLeaveApprovalsScreen() {
       >
         <Text className="text-[24px] font-bold text-[#0f172a]">Đơn xin nghỉ của lớp</Text>
         <Text className="text-[14px] text-[#475569]">
-          MAT101.01 – Toán cao cấp · Theo dõi và duyệt đơn
+          Các lớp đang phụ trách · Theo dõi và duyệt đơn xin nghỉ
         </Text>
 
         {/* 2 Filter Chips */}
@@ -150,7 +160,7 @@ export default function LecturerLeaveApprovalsScreen() {
                           {lv.studentName}
                         </Text>
                         <Text className="text-[12px] text-[#475569]">
-                          Xin nghỉ ngày {lv.sessionDate}
+                          {lv.className} · Xin nghỉ ngày {lv.sessionDate}
                         </Text>
                       </View>
                     </View>

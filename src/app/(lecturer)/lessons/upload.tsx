@@ -82,7 +82,7 @@ export default function LecturerLessonUploadScreen() {
           Thêm nội dung bài giảng
         </Text>
         <Text className="text-[14px] text-[#475569]">
-          {displayName} · Giải tích 1 – Nhóm 02
+          {displayName} · Thiết kế giao diện UX01
         </Text>
 
         {/* 2 Source Buttons (pill outline) */}

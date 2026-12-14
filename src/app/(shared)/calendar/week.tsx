@@ -31,13 +31,13 @@ const WEEK_DATA: WeekDayColumn[] = [
     dow: 'T2',
     day: 12,
     session: {
-      shortName: 'Figma',
+      shortName: 'UX01',
       timeTop: '18:00',
       timeBottom: '19:30',
-      room: 'P.302',
-      fullTitle: 'Auto layout & Component',
-      courseMeta: 'Figma từ con số 0 · Phòng 302',
-      lecturerMeta: 'GV Lý Quỳnh Trân · Phòng Lab P.302',
+      room: 'B204',
+      fullTitle: 'Auto Layout & Component',
+      courseMeta: 'Thiết kế giao diện UX01 · Phòng B204',
+      lecturerMeta: 'ThS. Trần Quốc Bảo · Phòng B204',
     },
   },
   { dow: 'T3', day: 13 },
@@ -45,42 +45,42 @@ const WEEK_DATA: WeekDayColumn[] = [
     dow: 'T4',
     day: 14,
     session: {
-      shortName: 'UI/UX',
+      shortName: 'UX01',
       timeTop: '18:00',
       timeBottom: '19:30',
       room: 'Meet',
-      fullTitle: 'Tư duy thiết kế',
-      courseMeta: 'Thiết kế UI/UX căn bản · Google Meet',
-      lecturerMeta: 'GV Lý Quỳnh Trân · meet.google.com/net-hoc',
+      fullTitle: 'Tư duy thiết kế & Component Variants',
+      courseMeta: 'Thiết kế giao diện UX01 · Google Meet',
+      lecturerMeta: 'ThS. Trần Quốc Bảo · meet.nethoc.edu.vn/ux01',
     },
   },
   {
     dow: 'T5',
     day: 15,
     session: {
-      shortName: 'T.Anh',
-      timeTop: '19:00',
-      timeBottom: '20:00',
-      room: 'P.201',
-      fullTitle: 'Giao tiếp trong công việc',
-      courseMeta: 'Tiếng Anh giao tiếp · Phòng 201',
-      lecturerMeta: 'GV Nguyễn Lan Anh · Phòng P.201',
+      shortName: 'RN02',
+      timeTop: '09:20',
+      timeBottom: '10:50',
+      room: 'A305',
+      fullTitle: 'Điều hướng Expo Router & State',
+      courseMeta: 'Lập trình Di động React Native · Lab A305',
+      lecturerMeta: 'ThS. Trần Quốc Bảo · Phòng Lab A305',
     },
   },
-  { dow: 'T6', day: 16 },
   {
-    dow: 'T7',
-    day: 17,
+    dow: 'T6',
+    day: 16,
     session: {
-      shortName: 'Figma',
-      timeTop: '09:00',
-      timeBottom: '10:30',
-      room: 'P.302',
-      fullTitle: 'Thực hành Prototype',
-      courseMeta: 'Figma từ con số 0 · Phòng 302',
-      lecturerMeta: 'GV Lý Quỳnh Trân · Phòng Lab P.302',
+      shortName: 'RN02',
+      timeTop: '08:00',
+      timeBottom: '09:45',
+      room: 'A305',
+      fullTitle: 'Thực hành API & Offline Cache',
+      courseMeta: 'Lập trình Di động React Native · Lab A305',
+      lecturerMeta: 'ThS. Trần Quốc Bảo · Phòng Lab A305',
     },
   },
+  { dow: 'T7', day: 17 },
   { dow: 'CN', day: 18 },
 ];
 
@@ -117,7 +117,7 @@ export default function WeeklyTimetableScreen() {
         showsVerticalScrollIndicator={false}>
         <View className="gap-2 px-1">
           <Text className="text-[28px] font-bold tracking-[-0.6px] text-[#0f172a]">
-            Tuần này học gì?
+            {isLecturer ? 'Tuần này dạy gì?' : 'Tuần này học gì?'}
           </Text>
           <View className="flex-row items-center justify-between">
             <Text className="text-[17px] font-bold text-[#0f172a]">12 – 18/10/2026</Text>
@@ -181,7 +181,7 @@ export default function WeeklyTimetableScreen() {
 
         {/* Legend */}
         <Text className="px-1 text-[12px] leading-[18px] text-[#475569]">
-          UI/UX: Thiết kế UI/UX căn bản · T.Anh: Tiếng Anh giao tiếp · Figma: Figma từ con số 0
+          UX01: Thiết kế giao diện UX01 · RN02: Lập trình Di động React Native
         </Text>
 
         {/* Selected Day Session Card or Empty State */}

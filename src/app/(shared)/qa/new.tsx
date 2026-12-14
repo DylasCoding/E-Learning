@@ -36,8 +36,8 @@ export default function AskQuestionScreen() {
       .toUpperCase();
 
     addQaQuestion({
-      lessonTitle: '07. Hàm số bậc hai',
-      classLabel: 'MAT101.01 – Toán cao cấp',
+      lessonTitle: 'Bài 02 · Thiết kế Component & Variants',
+      classLabel: 'UX01 – Thiết kế giao diện UX01',
       authorName: name,
       initials,
       title: title.trim(),
@@ -63,7 +63,9 @@ export default function AskQuestionScreen() {
           </Pressable>
           <View className="flex-1">
             <Text className="text-[16px] font-bold text-white">Đặt câu hỏi mới</Text>
-            <Text className="text-[12px] text-white/85">07. Hàm số bậc hai</Text>
+            <Text className="text-[12px] text-white/85">
+              Bài 02 · Thiết kế Component & Variants
+            </Text>
           </View>
           <View className="h-[40px] w-[40px] items-center justify-center">
             <MoreVertical size={20} color="#ffffff" />
@@ -85,7 +87,7 @@ export default function AskQuestionScreen() {
             <TextInput
               value={title}
               onChangeText={setTitle}
-              placeholder="Ví dụ: Vì sao hoành độ đỉnh là x = -b/(2a)?"
+              placeholder="Ví dụ: Khi nào nên dùng Auto Layout thay vì Constraints?"
               placeholderTextColor="#94a3b8"
               className="text-[14px] text-[#0f172a]"
             />
@@ -100,7 +102,7 @@ export default function AskQuestionScreen() {
               onChangeText={setContent}
               multiline
               textAlignVertical="top"
-              placeholder="Với y = ax² + bx + c, em chưa hiểu vì sao công thức này cho ra tọa độ đỉnh của parabol ạ."
+              placeholder="Mô tả chi tiết phần bài giảng hoặc ví dụ bạn đang gặp vướng mắc..."
               placeholderTextColor="#94a3b8"
               className="min-h-[108px] text-[14px] leading-[21px] text-[#0f172a]"
             />

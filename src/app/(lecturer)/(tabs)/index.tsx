@@ -18,18 +18,18 @@ const CALENDAR_BLUE_ICON = require('../../../../assets/figma/icon-calendar-blue.
 const TODAY_SCHEDULE = [
   {
     id: 'sch-1',
-    classId: 'cls-ux01',
-    title: 'Toán cao cấp · MAT101.01',
-    time: '07:30–08:15',
-    detail: 'Phòng A201 · Hàm số bậc hai',
+    classId: 'cls-rn02',
+    title: 'Lập trình Di động React Native · RN02',
+    time: '09:20–10:50',
+    detail: 'Phòng Lab A305 · Expo Router & Trạng thái tải',
     done: true,
   },
   {
     id: 'sch-2',
-    classId: 'cls-rn02',
-    title: 'Vật lý đại cương · PHY101.02',
-    time: '09:20–10:05',
-    detail: 'Phòng B102 · Dao động điều hòa',
+    classId: 'cls-ux01',
+    title: 'Thiết kế giao diện UX01 · K7M2QX',
+    time: '18:00–19:30',
+    detail: 'Phòng B204 · Tư duy thiết kế & Component Variants',
     done: false,
   },
 ];
@@ -70,20 +70,33 @@ export default function LecturerHomeScreen() {
 
   const loading = scenario === 'slow' && !slowFinished;
 
-  const activeClasses = classes.filter((c) => c.status === 'active');
+  const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
+  const activeClasses = classes.filter(
+    (c) => c.status === 'active' && c.lecturerId === lecturerId
+  );
+  const lecturerClassIds = new Set(activeClasses.map((c) => c.id));
   const isEmpty = scenario === 'empty' || activeClasses.length === 0;
-  const pendingLeavesCount = leaveRequests.filter((lv) => lv.status === 'pending').length;
-  const unreadNotiCount = notifications.filter((n) => !n.read).length;
+  const pendingLeavesCount = leaveRequests.filter(
+    (lv) => lv.status === 'pending' && lecturerClassIds.has(lv.classId)
+  ).length;
+  const unreadNotiCount = notifications.filter(
+    (n) => n.targetRole === 'lecturer' && !n.read
+  ).length;
+  const lecturerAssignments = assignments.filter((a) => lecturerClassIds.has(a.classId));
   const pendingGradingCount = Math.max(
     12,
-    assignments.filter((a) => a.status === 'submitted').length * 6
+    lecturerAssignments.reduce((sum, a) => sum + (a.status === 'graded' ? 0 : a.submittedCount), 0)
   );
 
-  const greetingName = user?.fullName?.includes('Trân')
-    ? 'cô Trân'
-    : user?.fullName?.split(' ').slice(-1)[0]
-      ? `thầy ${user.fullName.split(' ').slice(-1)[0]}`
-      : 'cô Trân';
+  const lecturerFullName = user?.role === 'lecturer' ? user.fullName : 'ThS. Trần Quốc Bảo';
+  const nameWords = lecturerFullName.replace(/^(ThS\.|TS\.|PGS\.|GS\.|GV)\s*/i, '').trim().split(/\s+/);
+  const lastName = nameWords[nameWords.length - 1] || 'Bảo';
+  const greetingName = `thầy ${lastName}`;
+  const avatarInitials = nameWords
+    .slice(-2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
 
   const recentClass = activeClasses[0];
 
@@ -104,7 +117,7 @@ export default function LecturerHomeScreen() {
                 </View>
                 <View className="flex-1 gap-1">
                   <Text className="text-[14px] font-semibold text-[#2563eb]">
-                    Chào mừng cô đến với Nét Học!
+                    Chào mừng {greetingName} đến với Nét Học!
                   </Text>
                   <Text className="text-[13px] text-[#475569] leading-[18px]">
                     Tạo lớp đầu tiên để bắt đầu hành trình dạy học.
@@ -146,7 +159,7 @@ export default function LecturerHomeScreen() {
                   className="w-[38px] h-[38px] rounded-full bg-[#dbeafe] border border-[#bfdbfe] items-center justify-center"
                 >
                   <Text className="text-[13px] font-bold text-[#2563eb]">
-                    {greetingName.slice(-2).toUpperCase()}
+                    {avatarInitials}
                   </Text>
                 </Pressable>
               </View>
@@ -213,7 +226,7 @@ export default function LecturerHomeScreen() {
                     </Text>
                   </View>
                   <Text className="text-[24px] font-bold text-[#0f172a] leading-[30px]">
-                    Lớp đầu tiên của cô
+                    Lớp đầu tiên của bạn
                   </Text>
                 </View>
               </View>

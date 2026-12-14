@@ -34,8 +34,12 @@ export default function LeaveRequestScreen() {
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
 
-  const activeClasses = classes.filter((c) => c.status === 'active');
-  const selectedClass = activeClasses[classIdx % activeClasses.length] ?? classes[0];
+  const studentId = user?.role === 'student' ? user.id : 'stu-1';
+  const myLeaveRequests = leaveRequests.filter((lv) => lv.studentId === studentId);
+  const activeClasses = classes.filter(
+    (c) => c.status === 'active' && c.enrollmentStatus === 'joined'
+  );
+  const selectedClass = activeClasses[classIdx % Math.max(activeClasses.length, 1)] ?? classes[0];
 
   const handleSubmit = () => {
     if (!reason.trim()) {
@@ -109,7 +113,7 @@ export default function LeaveRequestScreen() {
               'text-[13px] font-semibold',
               tab === 'history' ? 'text-white' : 'text-ink-secondary'
             )}>
-            Đơn của tôi ({leaveRequests.length})
+            Đơn của tôi ({myLeaveRequests.length})
           </Text>
         </Pressable>
       </View>
@@ -202,7 +206,7 @@ export default function LeaveRequestScreen() {
         <ScrollView
           className="flex-1 px-5"
           contentContainerStyle={{ paddingBottom: 32, gap: 12 }}>
-          {leaveRequests.map((req) => (
+          {myLeaveRequests.map((req) => (
             <Card key={req.id} bordered={false} className="gap-2.5">
               <View className="flex-row items-center justify-between gap-2">
                 <Text className="flex-1 text-[15px] font-bold text-ink-primary">

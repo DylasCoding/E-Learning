@@ -8,13 +8,13 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { useToastStore } from '@/store';
+import { useAuthStore, useToastStore } from '@/store';
 
 const COVER_SAMPLE = require('../../../../assets/figma/lecturer-class-cover.png');
 const BACK_ICON = require('../../../../assets/figma/icon-back.svg');
 const MORE_ICON = require('../../../../assets/figma/icon-more-vertical.svg');
 
-const SUBJECT_OPTIONS = ['Toán cao cấp', 'Vật lý đại cương', 'UX/UI Design', 'Mobile Development'];
+const SUBJECT_OPTIONS = ['UX/UI Design', 'Mobile Development', 'Database Systems', 'Software Engineering'];
 const YEAR_OPTIONS = ['2026–2027', '2025–2026', 'HK2 · 2026–2027'];
 const DAY_OPTIONS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const SLOT_OPTIONS = ['07:30–08:15', '09:20–10:05', '13:30–15:00', '18:00–19:30'];
@@ -26,14 +26,15 @@ interface ScheduleRow {
 }
 
 export default function LecturerCreateClassScreen() {
+  const user = useAuthStore((s) => s.user);
   const createClass = useMockDbStore((s) => s.createClass);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const [name, setName] = useState('MAT101.01 – Toán cao cấp');
-  const [subject, setSubject] = useState('Toán cao cấp');
+  const [name, setName] = useState('Thiết kế Hệ thống Giao diện UX02');
+  const [subject, setSubject] = useState('UX/UI Design');
   const [year, setYear] = useState('2026–2027');
-  const [room, setRoom] = useState('A201');
+  const [room, setRoom] = useState('B204');
   const [hasCover, setHasCover] = useState(false);
   const [allowSelfJoin, setAllowSelfJoin] = useState(false);
   const [schedules, setSchedules] = useState<ScheduleRow[]>([
@@ -88,9 +89,11 @@ export default function LecturerCreateClassScreen() {
     const created = createClass({
       name: name.trim(),
       subject: subject.trim(),
-      semester: `Năm học ${year}`,
-      room: room.trim() ? `Phòng ${room.trim()}` : 'Phòng A201',
+      semester: `HK1 · ${year}`,
+      room: room.trim() ? `Phòng ${room.trim()}` : 'Phòng B204',
       scheduleText: scheduleSummary,
+      lecturerId: user?.role === 'lecturer' ? user.id : 'lec-1',
+      lecturerName: user?.role === 'lecturer' ? user.fullName : 'ThS. Trần Quốc Bảo',
     });
 
     router.replace({
@@ -168,7 +171,7 @@ export default function LecturerCreateClassScreen() {
                 setName(t);
                 if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
               }}
-              placeholder="Ví dụ: MAT101.01 – Toán cao cấp"
+              placeholder="Ví dụ: Thiết kế Hệ thống Giao diện UX02"
               placeholderTextColor={NetHocColors.textSecondary}
               className="text-[14px] text-[#0f172a]"
             />

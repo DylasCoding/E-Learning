@@ -68,9 +68,9 @@ export const MOCK_CLASS_MATERIALS: ClassMaterialItem[] = [
 export const MOCK_CLASS_MEMBERS: ClassMemberItem[] = [
   {
     id: 'mem-lec',
-    name: 'Cô Lý Quỳnh Trân',
+    name: 'ThS. Trần Quốc Bảo',
     role: 'lecturer',
-    email: 'tranlq@vku.udn.vn',
+    email: 'baotq@vku.udn.vn',
   },
   {
     id: 'mem-1',
@@ -107,7 +107,7 @@ export const MOCK_SESSION_DETAIL: ClassSessionDetail = {
   classId: 'cls-ux01',
   className: 'Thiết kế giao diện UX01',
   title: 'Buổi 07 · Tư duy thiết kế & Phỏng vấn người dùng',
-  lecturerName: 'GV Lý Quỳnh Trân',
+  lecturerName: 'ThS. Trần Quốc Bảo',
   dateLabel: 'Thứ Tư · 14/10/2026',
   timeRange: '18:00 – 19:30',
   mode: 'Trực tuyến',

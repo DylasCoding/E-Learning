@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks/db';
-import { useToastStore } from '@/store';
+import { useAuthStore, useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 
@@ -16,6 +16,7 @@ const BACK_ICON = require('@/assets/figma/icon-back.svg');
  */
 export default function CreateCalendarEventScreen() {
   const { day, editId } = useLocalSearchParams<{ day?: string; editId?: string }>();
+  const user = useAuthStore((s) => s.user);
   const calendarEvents = useMockDbStore((s) => s.calendarEvents);
   const addCalendarEvent = useMockDbStore((s) => s.addCalendarEvent);
   const updateCalendarEvent = useMockDbStore((s) => s.updateCalendarEvent);
@@ -25,15 +26,15 @@ export default function CreateCalendarEventScreen() {
   const existing = editId ? calendarEvents.find((e) => e.id === editId) : undefined;
   const initDay = existing?.day ?? Number(day || '16');
 
-  const [classLabel] = useState(existing?.classLabel ?? 'MAT101.01 – Toán cao cấp');
-  const [title, setTitle] = useState(existing?.title ?? 'Kiểm tra giữa kỳ');
+  const [classLabel] = useState(existing?.classLabel ?? 'UX01 – Thiết kế giao diện UX01');
+  const [title, setTitle] = useState(existing?.title ?? 'Kiểm tra giữa kỳ · UX01');
   const [startDate, setStartDate] = useState(`${String(initDay).padStart(2, '0')}/10/2026`);
-  const [startTime, setStartTime] = useState(existing?.startTime ?? '07:30');
+  const [startTime, setStartTime] = useState(existing?.startTime ?? '18:00');
   const [endDate, setEndDate] = useState(`${String(initDay).padStart(2, '0')}/10/2026`);
-  const [endTime, setEndTime] = useState(existing?.endTime ?? '08:15');
-  const [location, setLocation] = useState(existing?.location ?? 'Phòng A201');
+  const [endTime, setEndTime] = useState(existing?.endTime ?? '19:30');
+  const [location, setLocation] = useState(existing?.location ?? 'Phòng B204');
   const [description, setDescription] = useState(
-    existing?.description ?? 'Chương Hàm số. Ôn bài 1–5 và mang máy tính.'
+    existing?.description ?? 'Nội dung Chương 1–2: Nguyên lý UX, hệ thống lưới 8pt & Design System.'
   );
 
   const handleSave = () => {
@@ -44,17 +45,19 @@ export default function CreateCalendarEventScreen() {
 
     const parsedDay = Math.min(31, Math.max(1, Number(startDate.split('/')[0]) || 16));
     const payload = {
+      classId: existing?.classId ?? 'cls-ux01',
+      lecturerId: existing?.lecturerId ?? (user?.role === 'lecturer' ? user.id : 'lec-1'),
       day: parsedDay,
       month: 10,
       year: 2026,
       dayLabel: `Ngày ${String(parsedDay).padStart(2, '0')}/10/2026`,
-      classCode: 'MAT101.01',
+      classCode: existing?.classCode ?? 'UX01',
       classLabel,
       title: title.trim(),
-      startTime: startTime.trim() || '07:30',
-      endTime: endTime.trim() || '08:15',
-      durationLabel: '45 phút',
-      location: location.trim() || 'Phòng A201',
+      startTime: startTime.trim() || '18:00',
+      endTime: endTime.trim() || '19:30',
+      durationLabel: '90 phút',
+      location: location.trim() || 'Phòng B204',
       description: description.trim(),
       dotColor: '#2563eb',
     };

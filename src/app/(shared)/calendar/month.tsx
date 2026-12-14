@@ -57,14 +57,28 @@ const DOT_DAYS = new Set([5, 8, 11, 14, 16, 21, 23, 28]);
  */
 export default function MonthCalendarScreen() {
   const user = useAuthStore((s) => s.user);
+  const classes = useMockDbStore((s) => s.classes);
   const calendarEvents = useMockDbStore((s) => s.calendarEvents);
 
   const isLecturer = user?.role === 'lecturer';
   const [selectedDay, setSelectedDay] = useState(14);
 
+  const visibleEvents = useMemo(() => {
+    const allowedClassIds = new Set(
+      classes
+        .filter((c) =>
+          isLecturer
+            ? c.lecturerId === (user?.id ?? 'lec-1')
+            : c.enrollmentStatus === 'joined'
+        )
+        .map((c) => c.id)
+    );
+    return calendarEvents.filter((ev) => allowedClassIds.has(ev.classId));
+  }, [calendarEvents, classes, isLecturer, user?.id]);
+
   const dayEvents = useMemo(
-    () => calendarEvents.filter((ev) => ev.day === selectedDay),
-    [calendarEvents, selectedDay]
+    () => visibleEvents.filter((ev) => ev.day === selectedDay),
+    [visibleEvents, selectedDay]
   );
 
   const weekdayName = useMemo(() => {
@@ -112,7 +126,7 @@ export default function MonthCalendarScreen() {
           </Text>
           <Text className="text-[14px] text-[#475569]">
             {isLecturer
-              ? 'Lịch dạy, bài tập và kiểm tra của cô.'
+              ? 'Lịch dạy, bài tập và kiểm tra của bạn.'
               : 'Lịch học, hạn nộp và kiểm tra của bạn.'}
           </Text>
         </View>
@@ -152,7 +166,7 @@ export default function MonthCalendarScreen() {
               }
               const active = day === selectedDay;
               const hasEvent =
-                DOT_DAYS.has(day) || calendarEvents.some((ev) => ev.day === day);
+                DOT_DAYS.has(day) || visibleEvents.some((ev) => ev.day === day);
               return (
                 <Pressable
                   key={`day-${day}`}
@@ -194,11 +208,11 @@ export default function MonthCalendarScreen() {
           <View className="flex-row flex-wrap items-center gap-4 border-t border-[#f1f5f9] pt-2.5">
             <View className="flex-row items-center gap-1.5">
               <View className="h-2 w-2 rounded-full bg-[#2563eb]" />
-              <Text className="text-[11px] text-[#475569]">MAT101.01 · Toán cao cấp</Text>
+              <Text className="text-[11px] text-[#475569]">UX01 · Thiết kế giao diện UX01</Text>
             </View>
             <View className="flex-row items-center gap-1.5">
               <View className="h-2 w-2 rounded-full bg-[#38bdf8]" />
-              <Text className="text-[11px] text-[#475569]">PHY101.02 · Vật lý đại cương</Text>
+              <Text className="text-[11px] text-[#475569]">RN02 · Lập trình Di động React Native</Text>
             </View>
           </View>
         </View>

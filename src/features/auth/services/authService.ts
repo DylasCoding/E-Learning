@@ -114,16 +114,23 @@ export const authService = {
     }
 
     await simulateNetwork(150);
-    const first = useMockDbStore.getState().users[0];
+    const users = useMockDbStore.getState().users;
+    const matched =
+      users.find(
+        (u) => token === `mock-access-${u.id}` || token === `mock-token-${u.role}`
+      ) ?? users[0];
     return {
       success: true,
       data: {
-        id: first.id,
-        email: first.email,
-        fullName: first.fullName,
-        role: first.role,
-        school: first.school,
-        studentCode: first.studentCode,
+        id: matched.id,
+        email: matched.email,
+        fullName: matched.fullName,
+        role: matched.role,
+        school: matched.school,
+        studentCode: matched.studentCode,
+        department: matched.department,
+        phone: matched.phone,
+        avatarUrl: matched.avatarUrl,
         createdAt: new Date().toISOString(),
       },
     };

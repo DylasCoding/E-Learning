@@ -21,7 +21,7 @@ export default function LecturerCreateClassSuccessScreen() {
   const showPreset = useToastStore((s) => s.showPreset);
 
   const classCode = code || 'K7M2QX';
-  const className = name || 'MAT101.01 – Toán cao cấp';
+  const className = name || 'Thiết kế giao diện UX01';
   const joinLink = `nethoc.vn/join/${classCode}`;
 
   return (

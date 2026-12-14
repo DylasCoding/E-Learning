@@ -11,9 +11,9 @@ import { type MockLesson, useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 
 const PUBLISH_GROUPS = [
-  { id: 'cls-ux01', name: 'Giải tích 1 – Nhóm 02', shortName: 'Nhóm 02', studentCount: 60 },
-  { id: 'cls-rn02', name: 'Giải tích 1 – Nhóm 03', shortName: 'Nhóm 03', studentCount: 58 },
-  { id: 'cls-gt04', name: 'Giải tích 1 – Nhóm 04', shortName: 'Nhóm 04', studentCount: 55 },
+  { id: 'cls-ux01', name: 'Thiết kế giao diện UX01', shortName: 'UX01', studentCount: 42 },
+  { id: 'cls-rn02', name: 'Lập trình Di động React Native', shortName: 'RN02', studentCount: 38 },
+  { id: 'cls-db03', name: 'Hệ quản trị Cơ sở dữ liệu', shortName: 'DB03', studentCount: 45 },
 ];
 
 /**
@@ -41,8 +41,8 @@ export default function PublishLessonScreen() {
   const [notifyStudents, setNotifyStudents] = useState(true);
   const [publishedSuccess, setPublishedSuccess] = useState(false);
 
-  const lessonTitle = title || 'Định nghĩa đạo hàm';
-  const chapterTitle = chapter || 'Chương 2 · Đạo hàm và vi phân';
+  const lessonTitle = title || 'Thiết kế Component & Variants';
+  const chapterTitle = chapter || 'Chương 1 · Nền tảng Design System';
   const lessonType: MockLesson['type'] =
     type === 'reading' || type === 'pdf' ? type : 'video';
 
@@ -157,7 +157,7 @@ export default function PublishLessonScreen() {
             <View className="gap-1">
               <Text className="text-[17px] font-bold text-[#0f172a]">{lessonTitle}</Text>
               <Text className="text-[12px] text-[#475569]">
-                Chương 2 · ThS. Lý Quỳnh Trân
+                {chapterTitle} · ThS. Trần Quốc Bảo
               </Text>
             </View>
 
@@ -202,7 +202,7 @@ export default function PublishLessonScreen() {
                   title: lessonTitle,
                   chapter: chapterTitle,
                   type: lessonType,
-                  courseName: selectedGroups[0]?.name ?? 'Giải tích 1 – Nhóm 02',
+                  courseName: selectedGroups[0]?.name ?? 'Thiết kế giao diện UX01',
                 },
               })
             }
@@ -235,7 +235,7 @@ export default function PublishLessonScreen() {
 
         <View className="gap-3 px-5 pt-2 opacity-40">
           <Text className="text-[12px] text-[#475569]">
-            Giải tích 1 – Nhóm 02 · Chương 2 · ThS. Lý Quỳnh Trân
+            Thiết kế giao diện UX01 · Chương 1 · ThS. Trần Quốc Bảo
           </Text>
           <View className="flex-row items-center gap-3 rounded-[12px] bg-[#dbeafe] p-3">
             <Video size={22} color="#64748b" />

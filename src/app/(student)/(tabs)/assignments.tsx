@@ -25,6 +25,21 @@ export default function StudentAssignmentsScreen() {
   const classes = useMockDbStore((s) => s.classes);
   const scenario = useDevScenarioStore((s) => s.scenario);
 
+  const joinedClassIds = useMemo(
+    () =>
+      new Set(
+        classes
+          .filter((c) => c.status === 'active' && c.enrollmentStatus === 'joined')
+          .map((c) => c.id)
+      ),
+    [classes]
+  );
+
+  const studentAssignments = useMemo(
+    () => assignments.filter((a) => joinedClassIds.has(a.classId)),
+    [assignments, joinedClassIds]
+  );
+
   const filterOptions = useMemo(
     () => [
       { id: 'all', label: 'Tất cả lớp học' },
@@ -39,7 +54,7 @@ export default function StudentAssignmentsScreen() {
 
   const filtered = useMemo(() => {
     if (scenario === 'empty') return [];
-    return assignments.filter((a) => {
+    return studentAssignments.filter((a) => {
       const matchClass = activeFilter.id === 'all' || a.classId === activeFilter.id;
       const matchTab =
         tab === 'todo'
@@ -49,9 +64,9 @@ export default function StudentAssignmentsScreen() {
             : a.status === 'overdue';
       return matchClass && matchTab;
     });
-  }, [activeFilter.id, assignments, scenario, tab]);
+  }, [activeFilter.id, studentAssignments, scenario, tab]);
 
-  const todoCount = assignments.filter((a) => a.status === 'todo').length;
+  const todoCount = studentAssignments.filter((a) => a.status === 'todo').length;
 
   const openAssignment = (asg: MockAssignment) => {
     if (asg.type === 'quiz') {

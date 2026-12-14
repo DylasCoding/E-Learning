@@ -132,6 +132,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     useMockDbStore.getState().updateUser(updatedUser.id, {
       fullName: updatedUser.fullName,
+      role: updatedUser.role,
       school: updatedUser.school,
       studentCode: updatedUser.studentCode,
       department: updatedUser.department,

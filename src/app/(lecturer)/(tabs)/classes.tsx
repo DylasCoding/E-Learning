@@ -8,7 +8,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { useDevScenarioStore, useToastStore } from '@/store';
+import { useAuthStore, useDevScenarioStore, useToastStore } from '@/store';
 
 const COVER_1 = require('../../../../assets/figma/lecturer-class-cover.png');
 const COVER_2 = require('../../../../assets/figma/lecturer-class-cover-2.png');
@@ -17,9 +17,16 @@ const SUGGESTION_BOX_ICON = require('../../../../assets/figma/icon-suggestion-bo
 
 export default function LecturerClassesScreen() {
   const { view } = useLocalSearchParams<{ view?: string }>();
+  const user = useAuthStore((s) => s.user);
   const classes = useMockDbStore((s) => s.classes);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showPreset = useToastStore((s) => s.showPreset);
+
+  const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
+  const lecturerClasses = useMemo(
+    () => classes.filter((c) => c.lecturerId === lecturerId),
+    [classes, lecturerId]
+  );
 
   const [mode, setMode] = useState<'active' | 'archived'>(
     view === 'archived' ? 'archived' : 'active'
@@ -30,16 +37,16 @@ export default function LecturerClassesScreen() {
   const [filterSheet, setFilterSheet] = useState<'subject' | 'year' | 'mode' | null>(null);
 
   const subjects = useMemo(() => {
-    const uniq = Array.from(new Set(classes.map((c) => c.subject)));
+    const uniq = Array.from(new Set(lecturerClasses.map((c) => c.subject)));
     return ['Tất cả', ...uniq];
-  }, [classes]);
+  }, [lecturerClasses]);
 
   const years = ['Tất cả', '2026–2027', '2025–2026'];
 
   const filtered = useMemo(() => {
     if (scenario === 'empty') return [];
     const q = search.trim().toLowerCase();
-    return classes.filter((c) => {
+    return lecturerClasses.filter((c) => {
       if (c.status !== mode) return false;
       if (selectedSubject !== 'Tất cả' && c.subject !== selectedSubject) return false;
       if (selectedYear !== 'Tất cả' && !c.semester.includes(selectedYear)) return false;
@@ -50,7 +57,7 @@ export default function LecturerClassesScreen() {
         c.subject.toLowerCase().includes(q)
       );
     });
-  }, [classes, mode, search, selectedSubject, selectedYear, scenario]);
+  }, [lecturerClasses, mode, search, selectedSubject, selectedYear, scenario]);
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>

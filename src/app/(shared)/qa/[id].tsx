@@ -45,7 +45,7 @@ export default function QaQuestionDetailScreen() {
   const handleSendReply = () => {
     const trimmed = replyText.trim();
     if (!trimmed) return;
-    const authorName = user?.fullName ?? (isLecturer ? 'Cô Trân' : 'Nguyễn Minh Anh');
+    const authorName = user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
     const initials = authorName
       .split(/\s+/)
       .slice(-2)

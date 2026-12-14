@@ -20,11 +20,18 @@ export default function StudentHomeScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);
   const announcements = useMockDbStore((s) => s.announcements);
+  const assignments = useMockDbStore((s) => s.assignments);
 
   const joinedClasses = classes.filter(
     (c) => c.status === 'active' && c.enrollmentStatus === 'joined'
   );
-  const latestAnnouncement = announcements[0];
+  const joinedClassIds = new Set(joinedClasses.map((c) => c.id));
+  const latestAnnouncement = announcements.find((a) => joinedClassIds.has(a.classId));
+  const latestAnnouncementClass = joinedClasses.find((c) => c.id === latestAnnouncement?.classId);
+  const upcomingAssignment = assignments.find(
+    (a) => joinedClassIds.has(a.classId) && a.status === 'todo'
+  );
+  const primaryClass = joinedClasses[0];
 
   const firstName = (user?.fullName ?? 'Nguyễn Minh Anh').split(' ').slice(-2).join(' ');
   const learnedMinutes = 38;
@@ -139,17 +146,17 @@ export default function StudentHomeScreen() {
                     </View>
                     <View className="flex-1 gap-0.5">
                       <Text className="text-[15px] font-bold text-ink-primary">
-                        Tư duy thiết kế
+                        Tư duy thiết kế & Component Variants
                       </Text>
                       <Text className="text-[13px] text-ink-secondary">
-                        Thiết kế UI/UX căn bản · Trực tuyến
+                        {primaryClass?.name ?? 'Thiết kế giao diện UX01'} · Trực tuyến
                       </Text>
                     </View>
                     <ChevronRight size={16} color={NetHocColors.primary} />
                   </View>
 
                   <Text className="text-[12px] font-medium text-ink-secondary">
-                    GV Lý Quỳnh Trân · Xem chi tiết buổi học →
+                    {primaryClass?.lecturerName ?? 'ThS. Trần Quốc Bảo'} · Xem chi tiết buổi học →
                   </Text>
                 </Pressable>
               </View>
@@ -169,7 +176,7 @@ export default function StudentHomeScreen() {
                   onPress={() =>
                     router.push({
                       pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_DETAIL,
-                      params: { id: 'asg-1' },
+                      params: { id: upcomingAssignment?.id ?? 'asg-1' },
                     })
                   }
                   className="gap-3 rounded-[18px] bg-surface p-4 active:opacity-90">
@@ -182,15 +189,21 @@ export default function StudentHomeScreen() {
                       />
                     </View>
                     <View className="flex-1 gap-0.5">
-                      <Text className="text-[15px] font-bold text-ink-primary">
-                        Phác thảo chân dung người dùng
+                      <Text className="text-[15px] font-bold text-ink-primary" numberOfLines={2}>
+                        {upcomingAssignment?.title ??
+                          'Bài tập 03: Thiết kế luồng Onboarding & Đăng nhập'}
                       </Text>
-                      <Text className="text-[13px] text-ink-secondary">Thiết kế UI/UX căn bản</Text>
+                      <Text className="text-[13px] text-ink-secondary">
+                        {upcomingAssignment?.className ?? 'Thiết kế giao diện UX01'}
+                      </Text>
                     </View>
                     <ChevronRight size={16} color={NetHocColors.primary} />
                   </View>
 
-                  <Badge label="Còn 14 giờ · Hạn 14/10, 23:59" tone="warning" />
+                  <Badge
+                    label={`Hạn ${upcomingAssignment?.dueDateLabel ?? '23:59 · 14/10/2026'}`}
+                    tone="warning"
+                  />
                 </Pressable>
               </View>
 
@@ -233,13 +246,14 @@ export default function StudentHomeScreen() {
                     }
                     className="gap-2 rounded-[18px] bg-surface p-4 active:opacity-90">
                     <Text className="text-[15px] font-bold text-ink-primary">
-                      Chuẩn bị cho buổi học tối nay
+                      {latestAnnouncement.title}
                     </Text>
                     <Text className="text-[13px] text-ink-secondary">
-                      Cô Lý Quỳnh Trân · Thiết kế UI/UX căn bản
+                      {latestAnnouncement.authorName} ·{' '}
+                      {latestAnnouncementClass?.name ?? 'Thiết kế giao diện UX01'}
                     </Text>
                     <Text className="text-[12px] font-semibold text-primary">
-                      08:30 · {latestAnnouncement.comments.length} bình luận · Xem lớp →
+                      {latestAnnouncement.createdAt} · {latestAnnouncement.comments.length} bình luận · Xem lớp →
                     </Text>
                   </Pressable>
                 </View>

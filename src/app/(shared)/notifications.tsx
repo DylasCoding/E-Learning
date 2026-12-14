@@ -6,7 +6,7 @@ import { ScreenContainer } from '@/components/layout';
 import { AppHeader, Badge, Card, EmptyState } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
-import { useToastStore } from '@/store';
+import { useAuthStore, useToastStore } from '@/store';
 import { cn } from '@/utils';
 
 /**
@@ -14,12 +14,16 @@ import { cn } from '@/utils';
  */
 export default function NotificationsScreen() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const user = useAuthStore((s) => s.user);
   const notifications = useMockDbStore((s) => s.notifications);
   const markAllNotificationsRead = useMockDbStore((s) => s.markAllNotificationsRead);
   const showToast = useToastStore((s) => s.show);
 
+  const currentRole = user?.role ?? 'student';
+  const roleNotifications = notifications.filter((n) => n.targetRole === currentRole);
+
   const visible =
-    filter === 'unread' ? notifications.filter((n) => !n.read) : notifications;
+    filter === 'unread' ? roleNotifications.filter((n) => !n.read) : roleNotifications;
 
   return (
     <ScreenContainer className="bg-background">
@@ -28,7 +32,7 @@ export default function NotificationsScreen() {
         rightSlot={
           <Pressable
             onPress={() => {
-              markAllNotificationsRead();
+              markAllNotificationsRead(currentRole);
               showToast('Đã đánh dấu đọc tất cả thông báo', 'success');
             }}
             className="flex-row items-center gap-1 rounded-[10px] bg-primary-soft px-2.5 py-1.5">
@@ -41,8 +45,11 @@ export default function NotificationsScreen() {
       <View className="flex-row gap-2 px-5 pt-3">
         {(
           [
-            { key: 'all', label: `Tất cả (${notifications.length})` },
-            { key: 'unread', label: `Chưa đọc (${notifications.filter((n) => !n.read).length})` },
+            { key: 'all', label: `Tất cả (${roleNotifications.length})` },
+            {
+              key: 'unread',
+              label: `Chưa đọc (${roleNotifications.filter((n) => !n.read).length})`,
+            },
           ] as const
         ).map((tab) => (
           <Pressable

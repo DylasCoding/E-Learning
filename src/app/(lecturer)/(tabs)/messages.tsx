@@ -7,12 +7,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks/db';
-import { useDevScenarioStore } from '@/store';
+import { useAuthStore, useDevScenarioStore } from '@/store';
 
 /**
  * F087 — Tin nhắn — Danh sách (GV) & Trống (GV) khớp Figma 759:22075 & 759:22152
  */
 export default function LecturerMessagesTab() {
+  const user = useAuthStore((s) => s.user);
   const conversations = useMockDbStore((s) => s.conversations);
   const markConversationRead = useMockDbStore((s) => s.markConversationRead);
   const scenario = useDevScenarioStore((s) => s.scenario);
@@ -20,16 +21,23 @@ export default function LecturerMessagesTab() {
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [query, setQuery] = useState('');
 
+  const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
+
+  const myConversations = useMemo(
+    () => conversations.filter((c) => c.participantIds.includes(lecturerId)),
+    [conversations, lecturerId]
+  );
+
   const unreadCount = useMemo(
-    () => conversations.filter((c) => c.unreadCount > 0).length,
-    [conversations]
+    () => myConversations.filter((c) => c.unreadForLecturer > 0).length,
+    [myConversations]
   );
 
   const visible = useMemo(() => {
     if (scenario === 'empty') return [];
     const q = query.trim().toLowerCase();
-    return conversations.filter((c) => {
-      const matchTab = tab === 'all' || c.unreadCount > 0;
+    return myConversations.filter((c) => {
+      const matchTab = tab === 'all' || c.unreadForLecturer > 0;
       const lastText = c.messages[c.messages.length - 1]?.content ?? '';
       const matchQuery =
         !q ||
@@ -38,7 +46,7 @@ export default function LecturerMessagesTab() {
         lastText.toLowerCase().includes(q);
       return matchTab && matchQuery;
     });
-  }, [conversations, tab, query, scenario]);
+  }, [myConversations, tab, query, scenario]);
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -81,7 +89,7 @@ export default function LecturerMessagesTab() {
               className={`text-[14px] ${
                 tab === 'all' ? 'font-semibold text-[#2563eb]' : 'text-[#475569]'
               }`}>
-              Tất cả ({conversations.length})
+              Tất cả ({myConversations.length})
             </Text>
             {tab === 'all' ? (
               <View className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563eb]" />
@@ -132,7 +140,7 @@ export default function LecturerMessagesTab() {
                 <Pressable
                   key={conv.id}
                   onPress={() => {
-                    markConversationRead(conv.id);
+                    markConversationRead(conv.id, 'lecturer');
                     router.push({
                       pathname:
                         conv.type === 'group'
@@ -160,9 +168,11 @@ export default function LecturerMessagesTab() {
 
                   <View className="items-end gap-2">
                     <Text className="text-[12px] text-[#475569]">{lastMsg?.time ?? '09:35'}</Text>
-                    {conv.unreadCount > 0 ? (
+                    {conv.unreadForLecturer > 0 ? (
                       <View className="h-[24px] min-w-[24px] items-center justify-center rounded-full bg-[#2563eb] px-1.5">
-                        <Text className="text-[12px] font-bold text-white">{conv.unreadCount}</Text>
+                        <Text className="text-[12px] font-bold text-white">
+                          {conv.unreadForLecturer}
+                        </Text>
                       </View>
                     ) : null}
                   </View>

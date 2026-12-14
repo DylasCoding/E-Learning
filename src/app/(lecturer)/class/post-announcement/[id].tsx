@@ -25,7 +25,7 @@ export default function LecturerPostAnnouncementScreen() {
   );
 
   const [content, setContent] = useState(
-    'Các em ôn tập chương Hàm số và hoàn thành phiếu bài tập trước tiết học tới nhé. Cô sẽ giải đáp những câu hỏi khó trên lớp.'
+    'Các em ôn tập Chương 1–2 và hoàn thành bài thực hành trước tiết học tới nhé. Thầy sẽ giải đáp các thắc mắc trực tiếp trên lớp.'
   );
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
   const [recipientMode, setRecipientMode] = useState<'all' | 'individual'>('all');
@@ -48,7 +48,7 @@ export default function LecturerPostAnnouncementScreen() {
 
     createAnnouncement(
       cls.id,
-      user?.fullName ?? 'Cô Trân',
+      user?.fullName ?? 'ThS. Trần Quốc Bảo',
       firstSentence,
       content.trim(),
       scheduledLabel,
@@ -87,7 +87,7 @@ export default function LecturerPostAnnouncementScreen() {
       >
         <Text className="text-[24px] font-bold text-[#0f172a]">Gửi điều cần nhắn</Text>
         <Text className="text-[14px] text-[#475569]">
-          {cls.code} – {cls.name} · {user?.fullName ?? 'Cô Trân'}
+          {cls.code} – {cls.name} · {user?.fullName ?? 'ThS. Trần Quốc Bảo'}
         </Text>
 
         {/* Nội dung * */}
