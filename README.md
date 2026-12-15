@@ -1,56 +1,73 @@
-# Welcome to your Expo app 👋
+# Nét Học
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The Expo 58 app serves students and lecturers. The NestJS API in [backend](backend) uses PostgreSQL, Prisma migrations, Socket.IO and private file storage. Start with [progress and release status](docs/PROGRESS.md). This branch is for local evaluation. No hosted service is provisioned.
 
-## Get started
+## Local setup
 
-1. Install dependencies
+Use Node 22.23.1 and npm 10, PostgreSQL 18 or Docker Desktop, and Chrome for the browser test. Run commands from the repository root unless a block changes directory. Both npm lockfiles are required.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm ci
+npm --prefix backend ci
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+On a fresh machine, set POSTGRES_PASSWORD in your shell to a random, URL-safe local password. Start Compose and create the separate test database once.
 
-### Other setup steps
+```sh
+docker compose up -d --wait db
+docker compose exec db createdb -U nethoc nethoc_test
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Compose binds PostgreSQL to 127.0.0.1 port 5438. If using your own instance, create databases nethoc_dev and nethoc_test with a dedicated local owner and substitute its port. The two networks default to 10.243.91.16/28 for development and 10.243.91.0/28 for packaged QA. Set NETHOC_DEV_SUBNET or NETHOC_QA_SUBNET if they overlap existing networks.
 
-## Learn more
+Copy [backend/.env.example](backend/.env.example) into backend/.env and backend/.env.test only if those files do not exist. Set DATABASE_URL separately for nethoc_dev and nethoc_test. Use a distinct random JWT_SECRET and SEED_PASSWORD per environment. Generate each with `node -p "require('crypto').randomBytes(32).toString('hex')"`. Keep WEB_ORIGIN=http://localhost:8081 without a trailing slash. Do not export development database variables globally because the test process honors environment variables first.
 
-To learn more about developing your project with Expo, look at the following resources:
+```sh
+cd backend
+npx prisma generate
+npm run migrate
+npm run build
+npm run seed
+npm run setup:test
+npm start
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+In a second terminal run `npm run web` from the root. Open [localhost](http://localhost:8081) in two browser profiles. Use x@test.invalid or y@test.invalid as lecturers and a@test.invalid or b@test.invalid as students. Their passwords come from the initial local seed. Re-seeding leaves existing passwords unchanged. These identities are for disposable data only. Public registration creates students. Read the verification link from backend/.local/mail in local development with SMTP unset.
 
-## Join the community
+Development defaults to http://localhost:3049/v1. To change the API, set EXPO_PUBLIC_API_URL including /v1 before starting Expo or exporting the SPA. Release exports require this value. Only development with EXPO_PUBLIC_USE_MOCK_API=true selects fixture screens. No network error switches the app to demo mode.
 
-Join our community of developers creating universal apps.
+For a phone, use a reachable HTTPS API and an installed internal build, then use `npx expo start` for development with a compatible development client. A phone's localhost points to the phone. See [native build and release prerequisites](docs/RUNBOOK.md). Native signing and external integrations remain unverified.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Run checks
+
+Stop existing servers on ports 3049 and 8081 before the browser test. The commands below assume the test environment is configured as above.
+
+```sh
+node scripts/check-secrets.cjs
+npx tsc --noEmit
+npm run lint
+npm test
+npx expo-doctor
+npm audit --audit-level=high
+npm --prefix backend run setup:test
+npm --prefix backend run lint
+npm --prefix backend test
+npm --prefix backend audit --audit-level=high
+npm --prefix backend run openapi
+```
+
+Set EXPO_PUBLIC_API_URL to http://localhost:3049/v1 in the current shell. On PowerShell use `$env:EXPO_PUBLIC_API_URL='http://localhost:3049/v1'`.
+
+```sh
+npx expo export --platform web
+node scripts/web-smoke.cjs
+npx expo export --platform android --platform ios --output-dir dist-native --max-workers 3
+```
+
+The browser runner starts temporary loopback servers and writes synthetic records. The API suite uses real PostgreSQL with a local outbox, local files and a stub push provider. Avoid running both suites against the same database concurrently.
+
+## Project references
+
+- [Architecture](docs/ARCHITECTURE.md), [stack decision](docs/adr/001-stack.md) and [domain rules](docs/DOMAIN_MODEL.md)
+- [HTTP contract](docs/API_CONTRACT.md), [OpenAPI inventory](docs/openapi.json) and [interactive development docs](http://localhost:3049/docs)
+- [Phase index](docs/FULLSTACK_PLAN.md), [route coverage](docs/COVERAGE.md), [acceptance matrix](docs/TEST_PLAN.md) and [runbook](docs/RUNBOOK.md)

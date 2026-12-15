@@ -1,5 +1,5 @@
 # Current full-stack handoff
-Read [PROGRESS](PROGRESS.md) and [API_CONTRACT](API_CONTRACT.md) for current evidence, flags and outstanding work. All sections below describe the historical prototype at 3d61beb. Prototype credentials do not authenticate to the server. Enable EXPO_PUBLIC_USE_MOCK_API=true only in development to review the older interaction variants.
+Read [PROGRESS](PROGRESS.md) and [API_CONTRACT](API_CONTRACT.md) for current evidence, flags and outstanding work. Use [README](../README.md) for commands and [RUNBOOK](RUNBOOK.md) for release prerequisites. Sections 1–6 describe the historical prototype at 3d61beb. Prototype credentials do not authenticate to the server. Enable EXPO_PUBLIC_USE_MOCK_API=true only in development to review the older interaction variants.
 
 ---
 
@@ -134,7 +134,8 @@ Nguồn dữ liệu trung tâm nằm ở `src/mocks/db.ts` (`useMockDbStore`) v�
 
 ---
 
-## 7. Hướng phát triển tiếp theo (khi nối Backend thật)
-- Bật `APP_CONFIG.useMockApi = false` trong `src/constants/config.ts` và cấu hình `API_BASE_URL`.
-- Thay dần các thao tác gọi `useMockDbStore` bằng service gọi REST API qua `src/services/api/client.ts` và `src/services/api/endpoints.ts`.
-- Tech stack backend đã trao đổi gợi ý: **NestJS + TypeScript + PostgreSQL (Prisma) + Redis + S3/Cloudflare R2** (hoặc **Supabase** nếu muốn đi nhanh).
+## 7. Trạng thái tích hợp ngày 16/12/2026
+
+Ứng dụng mặc định dùng API NestJS, PostgreSQL và Prisma. Chỉ bật dữ liệu mẫu trong môi trường phát triển bằng EXPO_PUBLIC_USE_MOCK_API=true. Đọc README để cấu hình hai cơ sở dữ liệu riêng. Tài khoản giảng viên do người quản trị cấp. Người đăng ký mới có vai trò sinh viên.
+
+Xem PROGRESS.md để biết lệnh đã chạy, giới hạn kiểm thử và điểm tiếp tục. COVERAGE.md đối chiếu từng route với màn hình dùng dữ liệu thật. Chưa phát hành bản chính thức. Cần kiểm tra trên thiết bị, xác nhận dịch vụ bên ngoài, triển khai thử và có phê duyệt trước khi phát hành.
