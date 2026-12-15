@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { Server } from "socket.io";
 import { z } from "zod";
-import { Db, config, Actor, parse } from "./core";
+import { Db, config, Actor, parse, found } from "./core";
 import { Me, Access } from "./auth";
 import { Chat, room } from "./community";
 import { notifyClass } from "./content";
@@ -25,10 +25,15 @@ export class Devices {
       }),
       body,
     );
+    const { family } = found(
+      await this.db.session.findFirst({
+        where: { id: u.sessionId, userId: u.id, revoked: null },
+      }),
+    );
     await this.db.device.upsert({
       where: { token },
-      create: { token, userId: u.id },
-      update: { userId: u.id, createdAt: new Date() },
+      create: { token, userId: u.id, family },
+      update: { family, userId: u.id, createdAt: new Date() },
     });
     return { registered: true };
   }
@@ -198,9 +203,10 @@ export class Delivery implements OnModuleDestroy {
       where: {
         read: false,
         createdAt: { gte: new Date(Date.now() - 86400000) },
-        user: { push: true, devices: { some: {} } },
+        user: { push: true, devices: { some: { family: { not: null } } } },
         deliveries: { none: {} },
       },
+      orderBy: { createdAt: "desc" },
       include: { user: { include: { devices: true } } },
       take: 50,
     });
@@ -224,12 +230,22 @@ export class Delivery implements OnModuleDestroy {
       take: 25,
     })) {
       const where = { id: d.id };
+      const device = await db.device.findFirst({
+        where: {
+          token: d.token,
+          userId: d.notification.userId,
+          user: { push: true },
+          createdAt: { lte: d.notification.createdAt },
+        },
+      });
       if (
-        !(await db.device.count({
+        !device?.family ||
+        !(await db.session.count({
           where: {
-            token: d.token,
-            userId: d.notification.userId,
-            user: { push: true },
+            family: device.family,
+            userId: device.userId,
+            revoked: null,
+            expires: { gt: new Date() },
           },
         }))
       ) {

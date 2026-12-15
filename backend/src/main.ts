@@ -1,5 +1,5 @@
 import "dotenv/config";
-import {Exports} from "./exports";
+import { Exports } from "./exports";
 import { Devices, Delivery } from "./delivery";
 import { Files } from "./files";
 import { Community, Chat } from "./community";
@@ -82,7 +82,8 @@ class Errors implements ExceptionFilter {
 }
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 240 }])],
-  controllers: [Exports,
+  controllers: [
+    Exports,
     Health,
     Devices,
     Files,
@@ -118,6 +119,11 @@ export async function createApp() {
   const app = await NestFactory.create(AppModule, {
     logger: ["error", "warn"],
   });
+  if (process.env.TRUST_PROXY)
+    app
+      .getHttpAdapter()
+      .getInstance()
+      .set("trust proxy", process.env.TRUST_PROXY);
   app.use(helmet());
   app.use((req: Request, res: Response, next: NextFunction) => {
     const requestId = randomUUID(),

@@ -87,6 +87,7 @@ async function main(){
  const imageRequest=a.waitForResponse(r=>r.url().includes('/raw?ticket='))
  await a.getByText(/^image\/png · /).click()
  assert.equal((await imageRequest).status(),200)
+ await a.waitForFunction(()=>Array.from(document.images).some(img=>img.src.startsWith('blob:')&&img.naturalWidth>0))
  await click(a,'Đánh dấu đã học')
  await a.getByRole('button',{name:'Đã học',exact:true}).waitFor()
  console.log('content published and completed')
@@ -204,6 +205,6 @@ async function main(){
  await x.getByText(/Tin nhắn mới/).first().waitFor()
  console.log('G2 Q&A calendar chat and notifications')
  assert.deepEqual(errors,[])
- }finally{for(const c of browser?.contexts()||[])for(const p of c.pages())console.log(p.url(),(await p.locator('body').innerText()).slice(0,370));await browser?.close(); server.close();await app.close()}
+ }finally{await browser?.close(); server.close();await app.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

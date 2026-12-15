@@ -80,7 +80,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   hydrate: async () => {
     if (!APP_CONFIG.useMockApi) {
-      set({restoreError:false});
+      set({restoreError:false,offlineId:undefined});
       try {
         await refreshSession();
         set({ hydrated: true, hasSeenIntro: true });
@@ -244,7 +244,7 @@ async function refreshBody() {
 }
 
 export async function clearCredentials() {
-  useAuthStore.setState({user:null,accessToken:null,hasCompletedOnboarding:false,onboardingDraft:INITIAL_DRAFT});
+  useAuthStore.setState({offlineId:undefined,user:null,accessToken:null,hasCompletedOnboarding:false,onboardingDraft:INITIAL_DRAFT});
   if (!web) {
     await SecureStore.deleteItemAsync(key);
     await SecureStore.deleteItemAsync('lessonOwner');
@@ -279,4 +279,4 @@ function refreshSession() {
   pending ??= rotate().finally(() => {pending=undefined});
   return pending;
 }
-configureSessionTransport(() => useAuthStore.getState().accessToken, refreshSession);
+configureSessionTransport(() => useAuthStore.getState().accessToken, refreshSession,()=>useAuthStore.getState().user?.id);

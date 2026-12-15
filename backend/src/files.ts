@@ -37,7 +37,7 @@ import {
   name,
   id,
 } from "./core";
-import { Me, Public } from "./auth";
+import { Me } from "./auth";
 import { access } from "./classes";
 import { room } from "./community";
 import { loadLesson } from "./content";
@@ -54,7 +54,8 @@ const meta = {
   createdAt: true,
   ownerId: true,
 };
-const bucket = process.env.S3_BUCKET;
+const bucket =
+  process.env.NODE_ENV === "test" ? undefined : process.env.S3_BUCKET;
 const storage = bucket
   ? new S3Client({
       endpoint: process.env.S3_ENDPOINT,
@@ -243,33 +244,23 @@ export class Files {
     const ticket = jwt().sign({ sid: u.sessionId, id }, { expiresIn: "5m" });
     return { path: "/files/" + id + "/raw?ticket=" + ticket };
   }
-  @Public() @Get(":id/raw") async download(
+  @Get(":id/raw") async download(
+    @Me() u: Actor,
     @Param("id") id: string,
     @Query("ticket") ticket: string,
     @Headers("range") range: string | undefined,
     @Res() res: Response,
   ) {
-    let sid: string;
     try {
       const claims = jwt().verify(ticket);
-      if (claims.id !== id || !claims.sid) throw Error();
-      sid = claims.sid;
+      if (claims.id !== id || claims.sid !== u.sessionId) throw Error();
     } catch {
       throw new UnauthorizedException();
     }
-    const session = found(
-      await this.db.session.findFirst({
-        where: { id: sid, revoked: null, expires: { gt: new Date() } },
-        include: { user: true },
-      }),
-    );
     const a = found(
       await this.db.attachment.findFirst({ where: { id, status: "ready" } }),
     );
-    await this.allowed(
-      { id: session.userId, role: session.user.role, sessionId: sid },
-      a,
-    );
+    await this.allowed(u, a);
     const size = a.size!;
     let start = 0,
       end = size - 1;

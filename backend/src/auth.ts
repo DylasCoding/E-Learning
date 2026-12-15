@@ -280,11 +280,13 @@ export class AuthController {
         where: { id: item.userId },
         data: { verified: true, passwordHash },
       });
-      if (reset)
+      if (reset) {
+        await tx.device.deleteMany({ where: { userId: item.userId } });
         await tx.session.updateMany({
           where: { userId: item.userId },
           data: { revoked: new Date() },
         });
+      }
     });
     return { ok: true };
   }
@@ -343,7 +345,9 @@ export class AuthController {
           data: { revoked: new Date() },
         });
         if (logout || !changed.count) {
-          await tx.device.deleteMany({ where: { userId: s.userId } });
+          await tx.device.deleteMany({
+            where: { userId: s.userId, family: s.family },
+          });
           await tx.session.updateMany({
             where: { family: s.family, revoked: null },
             data: { revoked: new Date() },
@@ -396,6 +400,7 @@ export class AuthController {
         ).count,
       );
       await tx.challenge.deleteMany({ where: { userId: u.id } });
+      await tx.device.deleteMany({ where: { userId: u.id } });
       await tx.session.updateMany({
         where: { userId: u.id },
         data: { revoked: new Date() },

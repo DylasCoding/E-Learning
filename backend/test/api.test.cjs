@@ -90,11 +90,17 @@ test("identity, rotation, replay, logout and password reset", async () => {
   await api("auth/logout", { refreshToken: c.refreshToken });
   await api("auth/me", null, c.accessToken, 401);
   const d = await login();
+  const other = await login();
+  const token = "ExpoPushToken[" + randomUUID() + "]";
+  await api("devices", { token }, d.accessToken);
+  await api("auth/logout", { refreshToken: other.refreshToken });
+  assert.equal(await db.device.count({ where: { token } }), 1);
   assert.deepEqual(
     await api("auth/forgot-password", { email }),
     await api("auth/forgot-password", { email: "absent@test.invalid" }),
   );
   await api("auth/reset-password", { token: read(), password: randomUUID() });
+  assert.equal(await db.device.count({ where: { token } }), 0);
   await api("auth/me", null, d.accessToken, 401);
   await api("auth/login", input, null, 401);
 });
@@ -507,22 +513,38 @@ test("private object intent, sniff, retry, range, ticket and revocation", async 
   };
   await api(path + "/ticket", {}, a, 404);
   assert.equal(await upload("html"), 415);
+  assert.equal(await upload(Buffer.alloc(32 * 1024 * 1024 + 1)), 413);
   const bytes = fs.readFileSync("../assets/images/favicon.png");
   assert.equal(await upload(bytes), 201);
   assert.equal(await upload(bytes), 201);
   await api(path + "/ticket", {}, b, 404);
   const { path: link } = await api(path + "/ticket", {}, a);
   const file = url + "/v1" + link;
-  assert.equal((await fetch(file + "x")).status, 401);
-  const response = await fetch(file);
+  const headers = { authorization: "Bearer " + a };
+  assert.equal((await fetch(file)).status, 401);
+  assert.equal(
+    (await fetch(file, { headers: { authorization: "Bearer " + b } })).status,
+    401,
+  );
+  assert.equal((await fetch(file + "x", { headers })).status, 401);
+  const { JwtService } = require("@nestjs/jwt");
+  const jwt = new JwtService({ secret: process.env.JWT_SECRET + ":download" });
+  const { id, sid } = jwt.verify(new URL(file).searchParams.get("ticket"));
+  const expired = jwt.sign({ id, sid }, { expiresIn: -1 });
+  assert.equal(
+    (await fetch(file.split("?")[0] + "?ticket=" + expired, { headers }))
+      .status,
+    401,
+  );
+  const response = await fetch(file, { headers });
   assert.equal(response.status, 200);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
   assert.equal(
-    (await fetch(file, { headers: { range: "bytes=0-4" } })).status,
+    (await fetch(file, { headers: { ...headers, range: "bytes=0-4" } })).status,
     206,
   );
   await api(root + "/leave", {}, a);
-  assert.equal((await fetch(file)).status, 404);
+  assert.equal((await fetch(file, { headers })).status, 404);
   await api(path, null, x, 200, "DELETE");
 });
 
@@ -597,25 +619,55 @@ test("authenticated realtime, persisted ack and scheduled delivery once", async 
   }
 });
 
-test('private report exports contain real rows, spreadsheet strings are inert',async()=>{
- const {x,y,a,root}=await joined()
- await api(root,{name:'=1+2'},x,200,'PATCH')
- await api(root+'/export/pdf',null,a,403)
- await api(root+'/export/xlsx',null,y,404)
- await api(root+'/export/csv',null,x,400)
- for(const type of ['pdf','xlsx']){
- const response=await fetch(url+'/v1/'+root+'/export/'+type,{headers:{authorization:'Bearer '+x}})
- assert.equal(response.status,200)
- const bytes=Buffer.from(await response.arrayBuffer())
- if(type==='pdf')assert.equal(bytes.subarray(0,5).toString(),'%PDF-')
- else{
- const zip=await require('jszip').loadAsync(bytes)
- const xml=await zip.file('xl/worksheets/sheet1.xml').async('string')
- assert.match(xml,/Demo A/)
- assert.match(xml,/inlineStr.*=1\+2/)
- assert.ok(!xml.includes('<f>'))
- }
- fs.mkdirSync('.local',{recursive:true})
- fs.writeFileSync('.local/report.'+type,bytes)
- }
-})
+test("private report exports contain real rows, spreadsheet strings are inert", async () => {
+  const { x, y, a, root } = await joined();
+  await api(root, { name: "=1+2" }, x, 200, "PATCH");
+  await api(root + "/export/pdf", null, a, 403);
+  await api(root + "/export/xlsx", null, y, 404);
+  await api(root + "/export/csv", null, x, 400);
+  for (const type of ["pdf", "xlsx"]) {
+    const response = await fetch(url + "/v1/" + root + "/export/" + type, {
+      headers: { authorization: "Bearer " + x },
+    });
+    assert.equal(response.status, 200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (type === "pdf") assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+    else {
+      const zip = await require("jszip").loadAsync(bytes);
+      const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+      assert.match(xml, /Demo A/);
+      assert.match(xml, /inlineStr.*=1\+2/);
+      assert.ok(!xml.includes("<f>"));
+    }
+    fs.mkdirSync(".local", { recursive: true });
+    fs.writeFileSync(".local/report." + type, bytes);
+  }
+});
+
+test("invalid origins, rate limiting and timezone boundaries", async () => {
+  await api("auth/refresh", {}, null, 403, "POST", {
+    origin: "https://other.invalid",
+  });
+  const isolated=await createApp();
+  try{
+    await isolated.listen(0,"127.0.0.1");
+    for(let i=0;i<7;i++){
+      const res=await fetch(await isolated.getUrl()+"/v1/auth/resend",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:randomUUID()+"@test.invalid"})});
+      assert.equal(res.status,i<6?201:429)
+    }
+  }finally{await isolated.close()}
+  const { period } = require("../dist/learning");
+  const t = {
+    title: "Jan",
+    startsAt: "2026-01-01T00:00:00+07:00",
+    endsAt: "2025-12-31T17:01:00Z",
+  };
+  assert.equal(
+    period.parse(t).startsAt.toISOString(),
+    "2025-12-31T17:00:00.000Z",
+  );
+  assert.equal(
+    period.safeParse({ ...t, endsAt: "2025-12-31T17:00:00Z" }).success,
+    false,
+  );
+});

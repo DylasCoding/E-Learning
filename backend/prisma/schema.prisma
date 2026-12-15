@@ -467,6 +467,7 @@ model Attachment {
 }
 
 model Device {
+  family    String?
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   token     String   @id

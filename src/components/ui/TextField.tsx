@@ -54,7 +54,8 @@ export function TextField({
 
       <View
         className={cn(
-          'h-[48px] w-full flex-row items-center gap-2 rounded-[12px] border bg-surface px-3',
+          props.multiline?'min-h-[112px]':'h-[48px]',
+          'w-full flex-row items-center gap-2 rounded-[12px] border bg-surface px-3',
           hasError
             ? 'border-danger bg-danger-soft/30'
             : focused
@@ -66,6 +67,7 @@ export function TextField({
         {leftIcon ? <View className="shrink-0">{leftIcon}</View> : null}
 
         <TextInput
+          accessibilityLabel={label??props.placeholder}
           editable={editable}
           secureTextEntry={isPassword ? hidden : props.secureTextEntry}
           placeholderTextColor={NetHocColors.textMuted}
@@ -84,6 +86,7 @@ export function TextField({
         {isPassword ? (
           <Pressable
             onPress={() => setHidden((prev) => !prev)}
+            accessibilityRole="button"
             hitSlop={8}
             accessibilityLabel={hidden ? 'Hiện mật khẩu' : 'Ẩn mật khẩu'}>
             {hidden ? (

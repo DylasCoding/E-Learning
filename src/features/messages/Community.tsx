@@ -1,7 +1,7 @@
 import {io} from 'socket.io-client'
 import {queryClient} from '@/services/api/query'
 import {APP_CONFIG} from '@/constants/config'
-import { Attachments } from '@/components/ui/Attachments';
+import { Attachments,type Meta } from '@/components/ui/Attachments';
 import {router,useLocalSearchParams,type Href} from 'expo-router'
 import {useEffect,useState} from 'react'
 import {Text,View} from 'react-native'
@@ -15,7 +15,7 @@ import {useClasses,useClass,useRoster} from '@/features/classes'
 type Person={id:string;fullName:string}
 type Message={id:string;seq:number;sender:Person;senderId:string;content:string;pinned:boolean;deleted:boolean}
 type Chat={id:string;title:string;group:boolean;unread:boolean;latest?:Message}
-type History={messages:Message[];group:boolean;disabled:boolean;classId:string}
+type History={attachments:(Meta&{resourceId:string})[];messages:Message[];group:boolean;disabled:boolean;classId:string}
 const useUser=()=>useAuthStore(s=>s.user)
 const open=(c:Chat)=>go(c.group?R.SHARED.CHAT_GROUP:R.SHARED.CHAT_DIRECT,c.id)
 export function Inbox(){
@@ -35,12 +35,12 @@ function NewChat({id}:{id:string}){
  return <Card className="gap-2"><Action label="Chat nhóm lớp" task={task}/>
  <Result query={roster}>{rows=>[...(cls.data?[cls.data.lecturer]:[]),...rows.map(r=>r.student)].filter(s=>s.id!==user?.id).map(s=><Action key={s.id} soft label={s.fullName} body={{peerId:s.id}} task={task}/>)}</Result></Card>
 }
-function MessageCard({item,moderator}:{item:Message;moderator:boolean}){
+function MessageCard({item,moderator,files}:{files:Meta[];item:Message;moderator:boolean}){
  const mine=useUser()?.id===item.senderId
  const del=useWrite('/messages/'+item.id,undefined,'delete')
  const pin=useWrite('/messages/'+item.id+'/pin')
  return <Card className={mine?'ml-8 gap-2 bg-primary-soft':'mr-8 gap-2'}><Hint>{item.pinned?'Đã ghim · ':''}{item.sender.fullName}</Hint><Text selectable>{item.deleted?'Đã xóa':item.content}</Text>
- {!item.deleted&&<><Attachments kind="message" id={item.id} editable={mine}/>{mine&&<Action label="Xóa" task={del} soft/>}{moderator&&<Action label={item.pinned?'Bỏ ghim':'Ghim'} task={pin} soft/>}</>}</Card>
+ {!item.deleted&&<><Attachments files={files} kind="message" id={item.id} editable={mine}/>{mine&&<Action label="Xóa" task={del} soft/>}{moderator&&<Action label={item.pinned?'Bỏ ghim':'Ghim'} task={pin} soft/>}</>}</Card>
 }
 export function ChatPage(){
  const {id}=useLocalSearchParams<{id:string}>()
@@ -68,7 +68,7 @@ export function ChatPage(){
  {h.messages.length===50&&<Button label="Tin cũ hơn" onPress={()=>page(h.messages[0].seq)}/>}
  {before&&<Button label="Tin mới nhất" onPress={()=>page(undefined)}/>}
  {!h.messages.length&&<Hint>Chưa có tin nhắn</Hint>}
- {h.messages.map(m=><MessageCard key={m.id} item={m} moderator={h.group&&teacher}/>)}
+ {h.messages.map(m=><MessageCard files={h.attachments.filter(f=>f.resourceId===m.id)} key={m.id} item={m} moderator={h.group&&teacher}/>)}
  {h.disabled?<Hint>Giảng viên đã tắt chat nhóm.</Hint>:<>
  <TextField placeholder="Nhập tin nhắn" value={content} onChangeText={set} editable={!send.isPending}/>
  <Action label="Gửi" task={send} body={{clientMessageId:key,content}} disabled={!content.trim()}/></>}

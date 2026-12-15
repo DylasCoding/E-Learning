@@ -170,6 +170,22 @@ export class Community {
     });
     return {
       messages: messages.reverse(),
+      attachments: await this.db.attachment.findMany({
+        where: {
+          kind: "message",
+          status: "ready",
+          resourceId: {
+            in: messages.filter((m) => !m.deleted).map((m) => m.id),
+          },
+        },
+        select: {
+          resourceId: true,
+          id: true,
+          mime: true,
+          size: true,
+          ownerId: true,
+        },
+      }),
       group: conversation.group,
       classId: cls.id,
       disabled: cls.chatDisabled && conversation.group,

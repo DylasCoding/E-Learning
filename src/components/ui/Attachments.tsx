@@ -17,16 +17,17 @@ import type {ApiResponse} from '@/types'
 import {queryClient,errorMessage} from '@/services/api/query'
 import {Action,Hint,Result} from '@/components/layout/Resource'
 
-type Meta={id:string;mime:string;size:number;ownerId:string}
-type Props={kind:'lesson'|'message'|'leave'|'submission';id:string;editable:boolean;title?:string;seconds?:number}
+export type Meta={id:string;mime:string;size:number;ownerId:string}
+type Props={kind:'lesson'|'message'|'leave'|'submission';id:string;editable:boolean;title?:string;seconds?:number;files?:Meta[]}
 const web=Platform.OS==='web'
+function mediaHeaders(){return {Authorization:'Bearer '+useAuthStore.getState().accessToken}}
 export async function ticket(id:string){
  const result=await apiClient.post<ApiResponse<{path:string}>>('/files/'+id+'/ticket',{})
  return APP_CONFIG.apiBaseUrl+result.data.path
 }
 function Player({uri,lesson,seconds=0,retry}:{uri:string;lesson?:string;seconds?:number;retry?:()=>void}){
  const [error,set]=useState(false)
- const player=useVideoPlayer(uri)
+ const player=useVideoPlayer(!web&&uri.startsWith('http')?{uri,headers:mediaHeaders()}:uri)
  const student=useAuthStore(s=>s.user?.role==='student')
  useEffect(()=>{
  const sub=player.addListener('statusChange',event=>{
@@ -48,11 +49,16 @@ function Attachment({item,parent}:{item:Meta;parent:Props}){
  const [progress,set]=useState(0)
  const abort=useRef<AbortController|null>(null)
  const [uri,open]=useState('')
+ useEffect(()=>()=>{if(web&&uri)URL.revokeObjectURL(uri)},[uri])
  const remove=useWrite('/files/'+item.id,undefined,'delete')
  const show=useMutation({mutationFn:async()=>{
  const path=await ticket(item.id)
- if(!web&&item.mime==='application/pdf'){
- const f=await File.downloadFileAsync(path,new File(Paths.cache,item.id+'.pdf'),{idempotent:true})
+ if(web){
+ const response=await fetch(path,{headers:mediaHeaders()})
+ if(!response.ok||useAuthStore.getState().user?.id!==uid)throw Error()
+ open(URL.createObjectURL(await response.blob()))
+ }else if(item.mime==='application/pdf'){
+ const f=await File.downloadFileAsync(path,new File(Paths.cache,item.id+'.pdf'),{idempotent:true,headers:mediaHeaders()})
  try{await Sharing.shareAsync(f.uri,{mimeType:item.mime})}finally{if(f.exists)f.delete()}
  }else open(path)
  }})
@@ -63,7 +69,7 @@ function Attachment({item,parent}:{item:Meta;parent:Props}){
  const file=new File(dir,item.id+'.'+item.mime.split('/')[1])
  abort.current=new AbortController()
  try{
- await File.downloadFileAsync(await ticket(item.id),file,{idempotent:true,signal:abort.current.signal,onProgress:e=>set(Math.round(100*e.bytesWritten/item.size))})
+ await File.downloadFileAsync(await ticket(item.id),file,{idempotent:true,headers:mediaHeaders(),signal:abort.current.signal,onProgress:e=>set(Math.round(100*e.bytesWritten/item.size))})
  if(file.size!==item.size||uid!==useAuthStore.getState().user?.id)throw Error()
  new File(dir,item.id+'.json').write(JSON.stringify({title:parent.title,lessonId:parent.id,mime:item.mime,uri:file.uri,expires:Date.now()+7*86400000}))
  }catch(e){if(file.exists)file.delete();throw e}
@@ -71,14 +77,14 @@ function Attachment({item,parent}:{item:Meta;parent:Props}){
  return <View className="gap-2">
  <Button label={item.mime+' · '+Math.ceil(item.size/1024)+' KB'} variant="soft" loading={show.isPending} onPress={()=>show.mutate()}/>
  {show.isError&&<Hint>{errorMessage(show.error)}</Hint>}
- {uri&&(item.mime==='video/mp4'?<Player key={uri} uri={uri} lesson={parent.id} seconds={parent.seconds} retry={()=>show.mutate()}/>:item.mime==='application/pdf'?<iframe title="PDF" src={uri} style={{width:'100%',height:460}}/>:<Image source={{uri}} style={{width:'100%',height:220}} contentFit="contain" cachePolicy="none"/>)}
+ {uri&&(item.mime==='video/mp4'?<Player key={uri} uri={uri} lesson={parent.id} seconds={parent.seconds} retry={()=>show.mutate()}/>:item.mime==='application/pdf'?<iframe title="PDF" src={uri} style={{width:'100%',height:460}}/>:<Image source={{uri,headers:web?undefined:mediaHeaders()}} style={{width:'100%',height:220}} contentFit="contain" cachePolicy="none"/>)}
  {!web&&parent.kind==='lesson'&&!parent.editable&&<><Button variant="ghost" label={save.isPending?'Hủy · '+progress+'%':save.isSuccess?'Đã tải xuống':'Tải ngoại tuyến'} onPress={()=>save.isPending?abort.current?.abort():save.mutate()}/>{save.isError&&<Hint>Không thể tải. Kiểm tra kết nối và dung lượng.</Hint>}</>}
  {uid===item.ownerId&&parent.editable&&<Action task={remove} label="Xóa tệp" soft/>}
  </View>
 }
 export function Attachments(props:Props){
  const {kind,id,editable}=props
- const query=useResource<Meta[]>('/files/'+kind+'/'+id+'/list')
+ const query=useResource<Meta[]>('/files/'+kind+'/'+id+'/list',!props.files)
  const [progress,set]=useState(0)
  const [canRetry,retry]=useState(false)
  const active=useRef<XMLHttpRequest|null>(null)
@@ -121,7 +127,7 @@ export function Attachments(props:Props){
  await queryClient.invalidateQueries({queryKey:[]})
  }})
  return <View className="gap-2">
- <Result query={query} empty="">{files=>files.map(f=><Attachment key={f.id} item={f} parent={props}/>)}</Result>
+ <Result query={props.files?{...query,data:props.files,error:null}:query} empty="">{files=>files.map(f=><Attachment key={f.id} item={f} parent={props}/>)}</Result>
  {editable&&<>{upload.isPending?<Button label={'Hủy tải lên · '+progress+'%'} onPress={()=>active.current?.abort()}/>:<>
  <Button label="Đính kèm tệp" variant="soft" onPress={()=>upload.mutate(false)}/>
  {!web&&<Button label="Chụp ảnh" variant="ghost" onPress={()=>upload.mutate(true)}/>}</>}
