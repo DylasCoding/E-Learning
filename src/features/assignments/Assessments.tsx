@@ -15,6 +15,7 @@ type Question = {
   options: string[];
   key?: string[];
   explanation?: string;
+  hint?: string;
 };
 type Person = { fullName: string };
 export type Attempt = {
@@ -147,6 +148,7 @@ function Bank({ add }: { add: (q: Question) => void }) {
     [type, t] = useState('single'),
     [options, o] = useState(''),
     [key, k] = useState(''),
+    [hint, setHint] = useState(''),
     [explanation, e] = useState('');
   const save = useWrite<{ data: Question }>('/question-bank', (r) => {
     add(r.data);
@@ -154,6 +156,7 @@ function Bank({ add }: { add: (q: Question) => void }) {
     o('');
     k('');
     e('');
+    setHint('');
   });
   return (
     <Card className="gap-3">
@@ -185,6 +188,7 @@ function Bank({ add }: { add: (q: Question) => void }) {
         value={key}
         onChangeText={k}
       />
+      <TextField label="Gợi ý hiển thị khi làm bài" value={hint} maxLength={500} onChangeText={setHint} />
       <TextField label="Giải thích" value={explanation} onChangeText={e} />
       <Action
         label="Lưu và thêm câu"
@@ -194,6 +198,7 @@ function Bank({ add }: { add: (q: Question) => void }) {
           type,
           options: type === 'short' ? [] : split(options),
           key: split(key),
+          hint: hint.trim() || undefined,
           explanation,
         }}
       />

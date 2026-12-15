@@ -20,12 +20,14 @@ export type Tx = Prisma.TransactionClient;
 export type Actor = { id: string; role: Role; sessionId: string };
 export async function withFiles<T extends { id: string }>(
   db: Tx,
-  kind: "submission" | "leave" | "meeting",
+  kind: "submission" | "leave" | "meeting" | "essayDraft",
   rows: T[],
 ) {
   const files = await db.attachment.findMany({
     where: { kind, status: "ready", resourceId: { in: rows.map((r) => r.id) } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
+      filename: true,
       resourceId: true,
       id: true,
       mime: true,

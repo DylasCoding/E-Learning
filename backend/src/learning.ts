@@ -82,7 +82,7 @@ export async function report(
       released: true,
       targets: { select: { studentId: true } },
       submissions: {
-        where: { studentId: gradeIds },
+        where: { withdrawnAt: null, studentId: gradeIds },
         orderBy: { createdAt: "desc" },
         select: {
           studentId: true,
@@ -255,7 +255,7 @@ export class Learning {
           ...eligible(u),
           class: owned,
           dueAt: { gte: now },
-          submissions: { none: { studentId: u.id } },
+          submissions: { none: { withdrawnAt: null, studentId: u.id } },
           attempts: { none: { studentId: u.id, finishedAt: { not: null } } },
         },
         orderBy: [{ dueAt: "asc" }, { id: "asc" }],
@@ -316,7 +316,7 @@ export class Learning {
             kind: true,
             released: true,
             submissions: {
-              where: { studentId: u.id },
+              where: { withdrawnAt: null, studentId: u.id },
               orderBy: { createdAt: "desc" },
               take: 1,
               select: {

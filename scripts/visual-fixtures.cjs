@@ -26,6 +26,7 @@ const questions = Array.from({ length: 20 }, (_, i) => ({
 questions[0] = {
   type: 'single',
   prompt: 'Bước đầu tiên trong quy trình tư duy thiết kế là gì?',
+  hint: 'Con người      → Vấn đề      → Giải pháp',
   options: ['Thấu cảm với người dùng', 'Xây dựng nguyên mẫu', 'Kiểm thử giải pháp'],
   key: ['Thấu cảm với người dùng'],
 };
@@ -43,6 +44,7 @@ questions[1] = {
 questions[2] = {
   type: 'short',
   prompt: 'Hoàn thành khái niệm sau.',
+  hint: '“Đặt mình vào vị trí của người dùng để hiểu cảm xúc và nhu cầu của họ là bước _____ trong tư duy thiết kế.”',
   options: [],
   key: ['Thấu cảm'],
 };
@@ -220,19 +222,19 @@ async function fixtures(db) {
     if (note) await db.note.update({ where: { id: note.id }, data });
     else await db.note.create({ data });
   }
-  async function task(label, closed = false) {
+  async function task(label, closed = false, essay = false) {
     const prior = await db.assignment.findFirst({ where: { classId, title: label } });
     const data = {
       classId,
       title: label,
-      kind: 'quiz',
+      kind: essay ? 'essay' : 'quiz',
       instructions: '• Gồm câu một đáp án, nhiều đáp án và điền từ.',
-      questions,
+      questions: essay ? [] : questions,
       opensAt: new Date('2026-10-15T08:00:00+07:00'),
       dueAt: closed ? new Date('2026-10-15T22:00:00+07:00') : new Date(Date.now() + 86400000),
-      late: false,
-      resubmit: false,
-      published: true,
+      late: essay,
+      resubmit: essay,
+      published: !essay,
       duration: 25,
       attemptsAllowed: 1,
       released: false,
@@ -242,6 +244,8 @@ async function fixtures(db) {
       ? db.assignment.update({ where: { id: prior.id }, data })
       : db.assignment.create({ data });
   }
+  const essay = await task('Phác thảo chân dung người dùng', true, true);
+  const today = await task('Phác thảo chân dung người dùng · Bản 1', false, true);
   const active = await task(title);
   await task('Nghiên cứu người dùng');
   const closed = await task('Kiểm tra · ' + title, true);
@@ -265,6 +269,8 @@ async function fixtures(db) {
     empty,
     rejected,
     closed,
+    essay,
+    today,
     attempt,
     sessions,
     lessons,
@@ -661,18 +667,140 @@ async function main() {
     await capture('F015-joined', 'Bạn đã tham gia lớp này');
     await button('Vào lớp học ngay');
     await exact('Chuẩn bị cho buổi học tối nay').waitFor();
+    const db = app.get(Db);
+    const localDay = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+    await db.assignment.update({
+      where: { id: fixture.today.id },
+      data: {
+        published: true,
+        dueAt: new Date(localDay + 'T23:59:59.999+07:00'),
+        createdAt: new Date(),
+      },
+    });
+    await page.goto(base + '/assignments');
+    await capture('F031', '1 bài đến hạn hôm nay');
+    await exact('Cần làm · 3 bài').waitFor();
+    await exact('Tất cả lớp học').click();
+    await button(name);
+    await exact('Cần làm · 3 bài').waitFor();
+    await exact('Quá hạn').first().click();
+    await exact('Kiểm tra · ' + title).waitFor();
+    await page.goto(base + '/assignments/essay/' + fixture.today.id);
+    await capture('F032', 'Soạn bài làm');
+    await button('Soạn bài làm');
+    await page.getByLabel('Nội dung bài làm').fill('Bản nháp cần kiểm tra trước khi nộp.');
+    await button('Kiểm tra trước khi nộp');
+    await capture('F035', 'Xác nhận nộp bài?');
+    await button('Nộp bài ngay');
+    await exact('Bài làm đã được gửi!').waitFor();
+    await button('Hủy nộp bài');
+    await exact('Soạn bài làm').waitFor();
+    await exact('Bản nháp cần kiểm tra trước khi nộp.').waitFor();
+    assert.equal(await db.submission.count({
+      where: { assignmentId: fixture.today.id, withdrawnAt: null },
+    }), 0);
+    await db.assignment.update({ where: { id: fixture.essay.id }, data: { published: true } });
+    await page.goto(base + '/assignments/compose/' + fixture.essay.id);
+    await page
+      .getByLabel('Nội dung bài làm')
+      .fill(
+        'Em chọn ứng dụng Nét Học. Người dùng là sinh viên muốn theo dõi bài tập và chủ động sắp xếp thời gian học…',
+      );
+    await button('Lưu bản nháp');
+    await exact('Đã lưu bản nháp').waitFor();
+    await page.reload();
+    await capture('F033-draft', 'Bản nháp');
+    const large = page.waitForEvent('filechooser');
+    await exact('Thêm tệp bài làm').click();
+    await (await large).setFiles({
+      name: 'large.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(20 * 1024 * 1024 + 1),
+    });
+    await capture('F033-large', 'Tệp large.pdf vượt quá giới hạn 20 MB cho phép.');
+    const chooseFile = page.waitForEvent('filechooser');
+    await exact('Thêm tệp bài làm').click();
+    const PDF = backend('pdfkit');
+    const doc = new PDF(),
+      chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    const ended = new Promise((resolve) => doc.on('end', resolve));
+    doc.text('Persona').addPage().text('Interview').addPage().text('Findings');
+    doc.end();
+    await ended;
+    const picker = await chooseFile;
+    await duringLoad('**/v1/files/*/bytes', () => picker.setFiles({
+      name: 'Bai_lam_Minh_Anh.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.concat(chunks),
+    }).then(() => page.getByText(/^Đang tải tệp lên… \d+%$/).waitFor()), 'F033-uploading');
+    await exact('Bai_lam_Minh_Anh.pdf').waitFor();
+    await button('Kiểm tra trước khi nộp');
+    await capture('F035-late', 'Xác nhận nộp muộn?');
+    await button('Tiếp tục nộp bài');
+    await capture('F036-late', 'Bài làm đã được gửi!');
+    const essayResult = await app.get(Db).submission.findFirstOrThrow({
+      where: { assignmentId: fixture.essay.id, studentId: fixture.student.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    assert.equal(essayResult.late, true);
+    for (const [state, tag, label] of [
+      ['published', 'F032-graded', 'Đã chấm điểm'],
+      ['returned', 'F032-returned', 'Giảng viên trả lại để làm lại'],
+    ]) {
+      await db.grade.create({ data: {
+        authorId: fixture.lecturer.id, submissionId: essayResult.id, state,
+        score: 9, feedback: 'Hãy bổ sung dẫn chứng từ khảo sát người dùng.',
+      }});
+      await page.goto(base + '/assignments/essay/' + fixture.essay.id);
+      await capture(tag, label);
+    }
+    await db.assignment.update({
+      where: { id: fixture.closed.id },
+      data: { opensAt: new Date(Date.now()+3600000), dueAt: new Date(Date.now()+7200000) },
+    });
     await page.goto(base + '/assignments/quiz/' + fixture.closed.id);
+    await capture('F037-upcoming', 'Chưa tới giờ mở bài');
+    await db.assignment.update({
+      where: { id: fixture.closed.id },
+      data: { opensAt: fixture.closed.opensAt, dueAt: fixture.closed.dueAt },
+    });
+    await page.reload();
     await capture('F037-closed', 'Bài kiểm tra đã đóng');
     await page.goto(base + '/assignments/quiz/take/' + fixture.attempt.id);
     await exact(questions[0].prompt).waitFor();
+    await capture('F038-selected', 'Gợi nhớ kiến thức');
+    const attemptPath = '**/v1/attempts/' + fixture.attempt.id;
+    await page.route(attemptPath, (route) =>
+      route.request().method() === 'PATCH' ? route.abort('failed') : route.continue(),
+    );
+    await button(questions[0].options[1]);
+    await capture('F038-disconnected', 'Kết nối lại');
+    await page.unroute(attemptPath);
+    const retried = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'PATCH' && r.url().endsWith('/attempts/' + fixture.attempt.id),
+    );
+    await button('Kết nối lại');
+    assert.equal((await retried).status(), 200);
+    const restored = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'PATCH' && r.url().endsWith('/attempts/' + fixture.attempt.id),
+    );
+    await button(questions[0].key[0]);
+    assert.equal((await restored).status(), 200);
     await button('Câu tiếp theo →');
+    await capture('F039-selected', questions[1].prompt);
     await button(questions[1].key[0]);
     await button(questions[1].key[1]);
     await capture('F039', questions[1].prompt);
     await button(questions[1].key[0]);
     await button(questions[1].key[1]);
     await button('Câu tiếp theo →');
-    await capture('F040', questions[2].prompt);
+    await capture('F040', '8 / 200 ký tự · Đã lưu tự động');
+    const short = page.getByLabel('Câu trả lời của bạn', { exact:true });
+    await short.fill('');
+    await capture('F040-blank', '0 / 200 ký tự · Đã lưu tự động');
+    await short.fill(questions[2].key[0]);
+    await exact('8 / 200 ký tự · Đã lưu tự động').waitFor();
     await button('Câu tiếp theo →');
     await button('Đánh dấu xem lại');
     await button('Danh sách câu hỏi');
@@ -684,6 +812,39 @@ async function main() {
       .first()
       .waitFor({ state: 'hidden' });
     await capture('F041', '18 / 20 câu');
+    await button('Nộp bài kiểm tra');
+    await capture('F042', 'Nộp bài kiểm tra?');
+    await button('Tiếp tục làm bài');
+    const expireIn = (ms) =>
+      app.get(Db).attempt.update({
+        where: { id: fixture.attempt.id },
+        data: { expiresAt: new Date(Date.now() + ms) },
+      });
+    await expireIn(59000);
+    await page.reload();
+    await capture('F038-urgent', 'Còn 1 phút. Hãy kiểm tra và nộp bài.');
+    await button('Câu tiếp theo →');
+    await capture('F039-urgent', questions[1].prompt);
+    await expireIn(6000);
+    const submitted = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'POST' &&
+        r.url().endsWith('/attempts/' + fixture.attempt.id + '/submit'),
+    );
+    await duringLoad(
+      attemptPath + '/submit',
+      () => page.reload(),
+      'F042-expired',
+      'Hết giờ · Đang nộp bài',
+    );
+    assert.equal((await submitted).status(), 201);
+    await capture('F043', 'Chờ GV công bố điểm');
+    const result = await app
+      .get(Db)
+      .attempt.findUniqueOrThrow({ where: { id: fixture.attempt.id } });
+    assert.ok(result.finishedAt);
+    assert.deepEqual(result.answers[0], questions[0].key);
+    assert.equal(result.score, 9);
     await page.goto(base + '/class/' + fixture.course.id);
     await exact('Chuẩn bị cho buổi học tối nay').waitFor();
     await button('Tùy chọn lớp học');
@@ -746,6 +907,12 @@ async function main() {
     await exact('Vào lớp, bắt đầu học.').waitFor();
     await page.goto(base + '/classes');
     await capture('F014-empty', 'Chưa có lớp học');
+    await page.goto(base + '/assignments');
+    await capture('F031-empty', 'Tuyệt vời! Bạn đã làm hết bài tập');
+    await exact('Đã nộp').click();
+    await capture('F031-submitted-empty', 'Chưa có bài nào đã nộp');
+    await exact('Quá hạn').click();
+    await capture('F031-overdue-empty', 'Không có bài quá hạn');
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

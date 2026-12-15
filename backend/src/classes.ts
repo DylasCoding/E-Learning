@@ -148,7 +148,11 @@ export class Classes {
                         { late: true, kind: "essay" },
                       ],
                     },
-                    { submissions: { none: { studentId: u.id } } },
+                    {
+                      submissions: {
+                        none: { withdrawnAt: null, studentId: u.id },
+                      },
+                    },
                     {
                       attempts: {
                         none: { studentId: u.id, finishedAt: { not: null } },

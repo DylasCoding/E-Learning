@@ -1,16 +1,5 @@
-import { useAssignmentFlowStore } from '@/features/assignments/store/useAssignmentFlowStore';
-import * as Picker from 'expo-image-picker';
-import * as Documents from 'expo-document-picker';
-import * as Crypto from 'expo-crypto';
-import { useMutation } from '@tanstack/react-query';
-import { apiClient } from '@/services/api/client';
-import { errorMessage, queryClient } from '@/services/api/query';
-import { useResource } from '@/services/api/resources';
-import { uploadAttachment } from '@/services/storage/upload';
-import { Result } from '@/components/layout/Resource';
-import { useAuthStore } from '@/store/useAuthStore';
-import type { ApiResponse } from '@/types';
 import { APP_CONFIG } from '@/constants/config';
+import { EssayComposer } from '@/features/assignments/EssayComposer';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -22,7 +11,7 @@ import {
   Save,
   Trash2,
 } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -37,6 +26,7 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button, Card, ConfirmModal, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { useAssignmentFlowStore } from '@/features/assignments';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 
@@ -44,17 +34,12 @@ import { useToastStore } from '@/store';
  * F033 (Soạn bài làm · Đang tải lên · Lỗi tệp quá lớn) + F033-D (Bản nháp) + F035 (Modal xác nhận nộp)
  */
 export default function ComposeEssayScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  return <ComposeEssay key={id} assignmentId={id ?? (APP_CONFIG.useMockApi ? 'asg-1' : '')} />;
+  const { id } = useLocalSearchParams<{id:string}>();
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <EssayComposer key={id} id={id} />;
 }
-function ComposeEssay({ assignmentId }: { assignmentId: string }) {
-  const demo = APP_CONFIG.useMockApi;
-  const work = useResource<{ dueAt: string }>('/assignments/' + assignmentId, !demo && !!assignmentId);
-  const [selected, select] = useState<{ name: string; form: FormData; requestId: string }[]>([]);
-  const requestId = useRef('');
-  const [accepted, setAccepted] = useState<string | null>(null);
-  const userId = useAuthStore((s) => s.user?.id);
-  const [attemptTime, setAttemptTime] = useState(Date.now);
+function DemoScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const assignmentId = id ?? 'asg-1';
 
   const drafts = useAssignmentFlowStore((s) => s.essayDrafts);
   const saveEssayDraft = useAssignmentFlowStore((s) => s.saveEssayDraft);
@@ -68,10 +53,10 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
 
   const [text, setText] = useState(
     existing?.text ??
-      (demo ? 'Persona: Nguyễn Minh Anh (21 tuổi, sinh viên CNTT). Khó khăn chính là hay quên hạn nộp khi học nhiều lớp song song. Quyết định thiết kế 1: Đưa khối Bài tập sắp đến hạn lên ngay Trang chủ...' : '')
+      'Persona: Nguyễn Minh Anh (21 tuổi, sinh viên CNTT). Khó khăn chính là hay quên hạn nộp khi học nhiều lớp song song. Quyết định thiết kế 1: Đưa khối Bài tập sắp đến hạn lên ngay Trang chủ...'
   );
   const [attachments, setAttachments] = useState<string[]>(
-    existing?.attachments ?? (demo ? ['Persona_MinhAnh.pdf (1,8 MB)'] : [])
+    existing?.attachments ?? ['Persona_MinhAnh.pdf (1,8 MB)']
   );
   const [linkInput, setLinkInput] = useState(existing?.link ?? '');
   const [uploading, setUploading] = useState(false);
@@ -79,78 +64,11 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isLateDemo, setIsLateDemo] = useState(false);
 
-  const allAttachments = demo ? [...attachments, ...capturedPages] : selected.map((file) => file.name);
-  const late = demo ? isLateDemo : !!work.data && Date.parse(work.data.dueAt) < attemptTime;
-  const submit = useMutation({
-    mutationFn: async () => {
-      if (!userId || useAuthStore.getState().user?.id !== userId) throw new Error();
-      requestId.current ||= Crypto.randomUUID();
-      let submissionId = accepted;
-      if (!submissionId) {
-        const result = await apiClient.post<ApiResponse<{ id: string }>>('/assignments/' + assignmentId + '/submissions', {
-          requestId: requestId.current,
-          content: text,
-          link: linkInput.trim() || undefined,
-        });
-        submissionId = result.data.id;
-        setAccepted(submissionId);
-      }
-      for (const file of selected)
-        await uploadAttachment({ kind: 'submission', resourceId: submissionId, requestId: file.requestId }, file.form, useAuthStore.getState);
-      return submissionId;
-    },
-    onSuccess: (id) => {
-      if (useAuthStore.getState().user?.id !== userId) return;
-      saveEssayDraft(assignmentId, { text: '', attachments: [], link: '' });
-      void queryClient.invalidateQueries();
-      router.replace({ pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_SUCCESS, params: {
-        id: assignmentId, submissionId: id,
-      }});
-    },
-  });
-  const locked = submit.isPending || !!accepted;
-  const chooseFile = async (camera: boolean) => {
-    if (selected.length >= 10) {
-      setFileError('Có thể nộp tối đa 10 tệp mỗi lần.');
-      return;
-    }
-    setFileError(null);
-    try {
-      const form = new FormData();
-      let name: string;
-      if (camera) {
-        if (!(await Picker.requestCameraPermissionsAsync()).granted) throw Error('permission');
-        const photo = await Picker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.86 });
-        if (photo.canceled) return;
-        const file = photo.assets[0];
-        name = file.fileName ?? 'Ảnh bài làm.jpg';
-        form.append('file', { uri: file.uri, name, type: file.mimeType ?? 'image/jpeg' } as unknown as Blob);
-      } else {
-        const doc = await Documents.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
-        if (doc.canceled) return;
-        const file = doc.assets[0];
-        if ((file.size ?? 0) > 32 * 1024 * 1024) throw Error('size');
-        name = file.name;
-        form.append('file', file.file ?? ({ uri: file.uri, name, type: file.mimeType ?? 'application/pdf' } as unknown as Blob));
-      }
-      if (useAuthStore.getState().user?.id !== userId) return;
-      select((prev) => [...prev, { name, form, requestId: Crypto.randomUUID() }]);
-    } catch (e) {
-      setFileError(e instanceof Error && e.message === 'size' ? 'Tệp vượt quá 32 MB.' : 'Không thể mở tệp hoặc máy ảnh.');
-    }
-  };
+  const allAttachments = [...attachments, ...capturedPages];
 
   const handleAddLink = () => {
     if (!linkInput.trim()) {
       showPreset('required', 'Vui lòng nhập đường dẫn Figma / Drive');
-      return;
-    }
-    if (!demo) {
-      if (!/^https:\/\//i.test(linkInput.trim())) {
-        setFileError('Vui lòng dùng liên kết HTTPS.');
-        return;
-      }
-      showPreset('link');
       return;
     }
     setAttachments((prev) => [...prev, `Link: ${linkInput.trim()}`]);
@@ -159,13 +77,12 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
   };
 
   const handleSaveDraft = () => {
-    saveEssayDraft(assignmentId, { text, attachments: demo ? allAttachments : [], link: linkInput });
-    showToast(demo ? 'Đã lưu bản nháp lúc 09:40' : 'Đã lưu bản nháp trong phiên này', 'success');
+    saveEssayDraft(assignmentId, { text, attachments: allAttachments, link: linkInput });
+    showToast('Đã lưu bản nháp lúc 09:40', 'success');
   };
 
   const handleConfirmSubmit = () => {
     setConfirmOpen(false);
-    if (!demo) return submit.mutate();
     submitAssignment(assignmentId, text);
     clearCapturedPages();
     router.replace({
@@ -215,8 +132,6 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
             <TextInput
               multiline
               textAlignVertical="top"
-              accessibilityLabel="Nội dung bài làm"
-              editable={!locked}
               value={text}
               onChangeText={setText}
               placeholder="Nhập câu trả lời hoặc giải thích quyết định thiết kế của bạn..."
@@ -235,8 +150,7 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
                   variant="outline"
                   size="md"
                   leftIcon={<Camera size={17} color={NetHocColors.primary} />}
-                  disabled={!demo && (Platform.OS === 'web' || locked)}
-                  onPress={() => demo ? router.push(ROUTES.STUDENT_ASSIGNMENTS.ESSAY_CAMERA) : void chooseFile(true)}
+                  onPress={() => router.push(ROUTES.STUDENT_ASSIGNMENTS.ESSAY_CAMERA)}
                 />
               </View>
               <View className="flex-1">
@@ -245,9 +159,7 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
                   variant="secondary"
                   size="md"
                   leftIcon={<FileUp size={17} color={NetHocColors.primary} />}
-                  disabled={!demo && locked}
                   onPress={() => {
-                    if (!demo) return void chooseFile(false);
                     setFileError(null);
                     setUploading(true);
                     setTimeout(() => {
@@ -308,7 +220,6 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
             <View className="flex-1">
               <TextField
                 label="Liên kết bài làm (Figma / Drive)"
-                editable={!locked}
                 value={linkInput}
                 onChangeText={setLinkInput}
                 placeholder="https://figma.com/file/..."
@@ -332,9 +243,11 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
                   <Text className="flex-1 text-[13px] font-medium text-ink-primary" numberOfLines={1}>
                     {file}
                   </Text>
-                  {!submit.isPending && (demo ? idx < attachments.length : idx < selected.length) ? (
+                  {idx < attachments.length ? (
                     <Pressable
-                      onPress={() => demo ? setAttachments((prev) => prev.filter((_, i) => i !== idx)) : select((prev) => prev.filter((_, i) => i !== idx))}
+                      onPress={() =>
+                        setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                      }
                       hitSlop={8}>
                       <Trash2 size={16} color={NetHocColors.error} />
                     </Pressable>
@@ -346,22 +259,13 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
         </ScrollView>
 
         <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-          {submit.error && <Text accessibilityRole="alert" className="pb-2 text-danger">
-            {accepted ? 'Đã lưu bài làm. Thử tải lại hoặc bỏ tệp bị lỗi.' : errorMessage(submit.error)}
-          </Text>}
-          {!demo && work.error && <Result query={work}>{() => null}</Result>}
           <Button
-            label={accepted && submit.error ? 'Thử tải lại' : 'Nộp bài làm'}
-            loading={submit.isPending}
-            disabled={!demo && !work.data}
-
+            label="Nộp bài làm"
             onPress={() => {
-              if (!text.trim() && (!demo || allAttachments.length === 0)) {
-                showPreset('required', demo ? 'Vui lòng nhập nội dung hoặc đính kèm ít nhất 1 tệp' : 'Vui lòng nhập nội dung bài làm.');
+              if (!text.trim() && allAttachments.length === 0) {
+                showPreset('required', 'Vui lòng nhập nội dung hoặc đính kèm ít nhất 1 tệp');
                 return;
               }
-              if (accepted) return submit.mutate();
-              setAttemptTime(Date.now());
               setConfirmOpen(true);
             }}
           />
@@ -371,15 +275,15 @@ function ComposeEssay({ assignmentId }: { assignmentId: string }) {
       {/* F035 — Xác nhận nộp bài (Đúng hạn / Nộp muộn) */}
       <ConfirmModal
         visible={confirmOpen}
-        title={late ? 'Xác nhận nộp bài muộn?' : 'Xác nhận nộp bài?'}
+        title={isLateDemo ? 'Xác nhận nộp bài muộn?' : 'Xác nhận nộp bài?'}
         description={
-          !demo ? `Xác nhận gửi bài làm với ${selected.length} tệp đính kèm.` : isLateDemo
+          isLateDemo
             ? 'Thời điểm nộp: 00:35 ngày 15/10 (muộn 36 phút so với hạn). Bài làm sẽ được đánh dấu nộp muộn.'
             : `Thời điểm nộp: 20:35 ngày 14/10 (đúng hạn) với ${allAttachments.length} tệp đính kèm.`
         }
         confirmLabel="Nộp bài ngay"
         cancelLabel="Kiểm tra lại"
-        confirmVariant={late ? 'danger' : 'primary'}
+        confirmVariant={isLateDemo ? 'danger' : 'primary'}
         onConfirm={handleConfirmSubmit}
         onCancel={() => setConfirmOpen(false)}
       />

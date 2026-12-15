@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ScreenContainer } from '@/components/layout';
 import { Result, go } from '@/components/layout/Resource';
-import { Badge, Button, ConfirmModal } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { ROUTES as R } from '@/constants/routes';
 import { NetHocColors as colors } from '@/constants/theme';
 import { errorMessage } from '@/services/api/query';
@@ -153,6 +153,85 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
   const questionList = () => setGrid(true);
   const resume = () => setGrid(false);
   const last = index === total - 1;
+  const disconnected = save.isError || save.isPaused;
+  if (confirm || expired)
+    return (
+      <ScreenContainer bottomSafeArea>
+        <Header title="Nộp bài kiểm tra" back={expired ? list : () => setConfirm(false)} />
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            gap: 20,
+            paddingBottom: 32,
+          }}
+        >
+          <Text className="text-[26px] leading-[31px] font-bold text-ink-primary">
+            {expired ? 'Đã hết thời gian làm bài' : 'Nộp bài kiểm tra?'}
+          </Text>
+          <View className="gap-3 rounded-[20px] bg-surface p-4">
+            <Text className="text-[12px] leading-[17px] text-ink-secondary">{a.title}</Text>
+            <Text className="text-[12px] leading-[17px] font-semibold text-ink-primary">
+              Đã trả lời {count} / {total} câu
+            </Text>
+          </View>
+          {expired && (
+            <View className="gap-1 rounded-xl bg-warning-soft p-3.5">
+              <Text className="font-semibold text-ink-primary">
+                {submit.isError || submit.isPaused ? 'Chờ đồng bộ' : 'Hết giờ · Đang nộp bài'}
+              </Text>
+              <Text className="text-[12px] text-ink-secondary">
+                Chỉ ghi nhận các câu trả lời đã lưu đúng hạn.
+              </Text>
+            </View>
+          )}
+          <View className="gap-3 rounded-[20px] bg-surface p-4">
+            <Text className="text-[18px] leading-6 font-semibold text-ink-primary">
+              {expired
+                ? 'Đã hết thời gian làm bài'
+                : count === total
+                  ? 'Bạn đã trả lời tất cả các câu hỏi'
+                  : 'Bạn còn ' + (total - count) + ' câu chưa trả lời'}
+            </Text>
+            <Text className="text-[14px] leading-5 text-ink-primary">
+              {expired
+                ? 'Hệ thống tự động gửi những câu trả lời đã lưu. Khi mất mạng, bài ở trạng thái chờ đồng bộ. Chỉ hiện đã nộp khi nhận được xác nhận.'
+                : count === total
+                  ? 'Sau khi nộp, bạn không thể sửa bài.'
+                  : 'Bạn có thể tiếp tục làm các câu còn thiếu hoặc xác nhận nộp những câu đã hoàn thành.'}
+            </Text>
+            {!!error && (
+              <Text accessibilityRole="alert" className="text-danger">
+                {errorMessage(error)}
+              </Text>
+            )}
+            {expired ? (
+              <>
+                {submit.isError && <Button label="Thử lại" onPress={retry} />}
+                <Button label="Về danh sách bài tập" onPress={list} />
+              </>
+            ) : (
+              <>
+                <Button
+                  size="md"
+                  variant="outline"
+                  disabled={submit.isPending}
+                  label="Tiếp tục làm bài"
+                  onPress={() => setConfirm(false)}
+                />
+                <Button
+                  size="md"
+                  label="Xác nhận nộp bài"
+                  loading={submit.isPending || save.isPending}
+                  disabled={busy}
+                  onPress={() => finish({ answers })}
+                />
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </ScreenContainer>
+    );
   const nav = (
     <View className="mt-1 gap-2.5">
       <Button
@@ -173,7 +252,7 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
   return (
     <ScreenContainer bottomSafeArea>
       <Header title={grid ? 'Danh sách câu hỏi' : a.title} back={grid ? resume : questionList} />
-      {(error || save.isPaused || submit.isPaused || expired) && (
+      {(error || save.isPaused || submit.isPaused) && (
         <View className="mx-5 flex-row items-center gap-2 rounded-xl bg-warning-soft p-3">
           <WifiOff size={18} color={colors.warning} />
           <Text className="flex-1 text-[12px] text-ink-primary">
@@ -314,6 +393,28 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
             <Text className="text-[18px] font-bold leading-[26px] text-ink-primary">
               {q.prompt}
             </Text>
+            {!!q.hint && (
+              <View
+                className={
+                  q.type === 'short'
+                    ? 'rounded-[20px] bg-surface p-4'
+                    : 'gap-3 rounded-[20px] bg-primary-soft p-4'
+                }
+              >
+                {q.type !== 'short' && (
+                  <Text className="text-[12px] text-ink-secondary">Gợi nhớ kiến thức</Text>
+                )}
+                <Text
+                  className={
+                    q.type === 'short'
+                      ? 'text-[18px] leading-[26px] text-ink-primary'
+                      : 'text-[14px] font-semibold text-ink-primary'
+                  }
+                >
+                  {q.hint}
+                </Text>
+              </View>
+            )}
             {q.type === 'multiple' && (
               <View className="gap-2 rounded-xl bg-primary-soft p-3.5">
                 <Text className="text-[13px] font-semibold text-ink-primary">
@@ -330,7 +431,7 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
                   <Text className="text-[13px] text-ink-primary">Câu trả lời của bạn</Text>
                   <TextInput
                     multiline
-                    maxLength={160}
+                    maxLength={200}
                     accessibilityLabel="Câu trả lời của bạn"
                     editable={!busy}
                     value={selected[0] ?? ''}
@@ -340,9 +441,14 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
                   />
                 </View>
                 <Text className="text-[12px] text-ink-secondary">
-                  {selected[0]?.length ?? 0} / 160 ký tự ·{' '}
+                  {selected[0]?.length ?? 0} / 200 ký tự ·{' '}
                   {pending ? 'Chưa đồng bộ' : 'Đã lưu tự động'}
                 </Text>
+                <View className="rounded-xl bg-primary-soft p-4">
+                  <Text className="text-[13px] font-semibold text-ink-primary">
+                    Trả lời ngắn gọn
+                  </Text>
+                </View>
               </>
             ) : (
               q.options.map((option, i) => {
@@ -398,40 +504,32 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
             )}
           </ScrollView>
           <View className="gap-3 px-5 pb-11 pt-4">
-            <View className="flex-row justify-between">
-              <Pressable disabled={index === 0} onPress={() => setIndex(index - 1)}>
-                <Text className="text-[13px] text-primary">‹ Câu trước</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={questionList}>
-                <Text className="text-[13px] text-primary">Danh sách câu hỏi</Text>
-              </Pressable>
-            </View>
-            <Button
-              textClassName="font-normal"
-              label={last ? 'Nộp bài kiểm tra' : 'Câu tiếp theo →'}
-              disabled={busy || (last && save.isPending)}
-              onPress={() => (last ? setConfirm(true) : setIndex(index + 1))}
-            />
+            {!disconnected && (
+              <View className="flex-row justify-between">
+                <Pressable disabled={index === 0} onPress={() => setIndex(index - 1)}>
+                  <Text className="text-[13px] text-primary">‹ Câu trước</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={questionList}>
+                  <Text className="text-[13px] text-primary">Danh sách câu hỏi</Text>
+                </Pressable>
+              </View>
+            )}
+            {disconnected ? (
+              <>
+                <Button label="Kết nối lại" disabled={save.isPending} onPress={retry} />
+                <Button label="Danh sách câu hỏi" variant="outline" onPress={questionList} />
+              </>
+            ) : (
+              <Button
+                textClassName="font-normal"
+                label={last ? 'Nộp bài kiểm tra' : 'Câu tiếp theo →'}
+                disabled={busy || (last && save.isPending)}
+                onPress={() => (last ? setConfirm(true) : setIndex(index + 1))}
+              />
+            )}
           </View>
         </>
       )}
-      <ConfirmModal
-        visible={confirm && !expired}
-        title="Nộp bài kiểm tra?"
-        description={
-          count === total
-            ? 'Bạn đã trả lời tất cả các câu hỏi. Sau khi nộp, bạn không thể sửa bài.'
-            : 'Bạn còn ' + (total - count) + ' câu chưa làm. Sau khi nộp, bạn không thể sửa bài.'
-        }
-        confirmLabel="Nộp bài ngay"
-        cancelLabel="Xem lại"
-        loading={save.isPending || submit.isPending}
-        onCancel={() => setConfirm(false)}
-        onConfirm={() => {
-          setConfirm(false);
-          finish({ answers });
-        }}
-      />
     </ScreenContainer>
   );
 }

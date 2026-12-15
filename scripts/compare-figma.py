@@ -81,9 +81,35 @@ PAIRS = {
     "F028-edit": "759:18074",
     "F029-empty": "759:18150",
     "F031": "759:23577",
+    "F031-empty": "759:23638",
+    "F031-submitted-empty": "759:23664",
+    "F031-overdue-empty": "759:23690",
+    "F032": "759:23716",
+    "F032-returned": "759:23782",
+    "F032-graded": "759:23821",
+    "F039-urgent": "759:24454",
+    "F040-blank": "759:24537",
+    "F033-uploading": "759:23860",
+    "F033-large": "759:23904",
+    "F034-preview": "759:23980",
+    "F035": "759:24047",
+    "F037": "759:24128",
+    "F037-upcoming": "759:24159",
+    "F038": "759:24221",
+    "F038-selected": "759:24268",
+    "F038-disconnected": "759:24821",
+    "F039-selected": "759:24409",
+    "F042": "759:24647",
+    "F042-expired": "759:24674",
+    "F043-released": "759:24699",
+    "F044": "759:24753",
     "F032-sent": "759:23746",
+    "F033-draft": "759:24793",
+    "F034": "759:23951",
+    "F035-late": "759:24070",
     "F036": "759:24093",
     "F037-closed": "759:24190",
+    "F038-urgent": "759:24315",
     "F039": "759:24364",
     "F040": "759:24501",
     "F041": "759:24573",
@@ -137,6 +163,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     rows, cards = [], []
     total = 0
+    renders = 0
     for frame in sorted(frames, key=lambda f: (f["mod"], f["name"])):
         node = frame["id"]
         stem = node.replace(":", "-")
@@ -153,22 +180,31 @@ def main():
             total += 1
             status = "Source only"
             media = f'<img loading="lazy" alt="Figma {node}" src="../figma/{stem}.png">'
-            if label:
-                shot = ROOT / "fixture" / f"{label}-current.png"
-                if not shot.is_file():
-                    shot = ROOT / "live" / shot.name
-                if shot.is_file():
+        if label:
+            shot = ROOT / "fixture" / f"{label}-current.png"
+            if not shot.is_file():
+                shot = ROOT / "live" / shot.name
+            if shot.is_file():
+                with Image.open(shot) as actual:
+                    if frame["mod"] != 12:
+                        assert actual.size == (int(frame["width"]), int(frame["height"])), label
+                    actual.verify()
+                renders += 1
+                if source.is_file():
                     diff = compare(label, source, shot)
                     rows.append([label, node, shot.parent.name, diff])
                     status = f"{label} · {diff}% different · {shot.parent.name}"
                     media = f'<a href="{label}.png"><img loading="lazy" alt="{label} pair" src="{label}.png"></a>'
+                else:
+                    status = f"{label} · {shot.parent.name} only · missing Figma render"
+                    media = f'<img loading="lazy" alt="{label} app" src="../{shot.parent.name}/{shot.name}">'
         cards.append(f'<details><summary><b>M{frame["mod"]} · {title}</b> <span>{status}</span></summary>'
                      f'<p><a href="{SOURCE}{stem}">Figma {node}</a></p>{media}</details>')
     with (OUT / "metrics.csv").open("w", encoding="utf8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(["frame", "figma", "browser_run", "percent_changed"])
         writer.writerows(rows)
-    heading = f"{len(rows)} comparisons · {total} references · {len(frames)} variants"
+    heading = f"{len(rows)} comparisons · {renders} app captures · {total} references · {len(frames)} variants"
     intro = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
     <title>Nét Học · Visual audit</title><style>
     body{max-width:1000px;margin:auto;padding:24px;font:16px/1.55 system-ui;color:#0f172a;background:#f8fafc}

@@ -1,4 +1,5 @@
-import { WorkList , useAssignmentFlowStore } from '@/features/assignments';
+import { EssayCamera } from '@/features/assignments/EssayCamera';
+import { useAssignmentFlowStore } from '@/features/assignments';
 import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { Camera, Check, Crop, RotateCw, Trash2 } from 'lucide-react-native';
@@ -14,7 +15,7 @@ import { useToastStore } from '@/store';
  * F034 — Chụp ảnh bài làm (Camera chụp nhiều trang · Xem trước các trang · Cắt và xoay)
  */
 export default function AssignmentCameraScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <EssayCamera />;
 }
 function DemoScreen() {
   const [mode, setMode] = useState<'camera' | 'preview'>('camera');

@@ -334,6 +334,114 @@ function essay(overrides = {}) {
     ...overrides,
   };
 }
+test("essay drafts are private, versioned and submitted with exactly the reviewed files", async () => {
+  const { root, x, a, b, join } = await joined();
+  await join(b);
+  const task = await api(root + "/assignments", essay(), x);
+  const path = "assignments/" + task.id;
+  const save = path + "/draft";
+  const send = save + "/submit";
+  const blank = await api(save, { content: "" }, a);
+  await api(
+    send,
+    { draftId: blank.id, version: blank.version, files: [] },
+    a,
+    409,
+  );
+  await api(save, { content: "stale" }, a, 409);
+  await api(save, { content: "teacher" }, x, 403);
+  await api(
+    save,
+    { content: "bad", version: blank.version, link: "http://example.org" },
+    a,
+    400,
+  );
+  const draft = await api(
+    save,
+    { content: "revised", version: blank.version },
+    a,
+  );
+  assert.equal((await api(path, null, a)).draft.content, "revised");
+  assert.equal((await api(path, null, b)).draft, null);
+  assert.equal((await api(path, null, x)).draft, undefined);
+  const file = {
+    kind: "essayDraft",
+    resourceId: draft.id,
+    requestId: randomUUID(),
+  };
+  await api("files", file, b, 404);
+  await api("files", file, x, 404);
+  const item = await api("files", file, a);
+  const files = "files/essayDraft/" + draft.id + "/list";
+  await api(files, null, b, 404);
+  const form = new FormData();
+  form.append(
+    "file",
+    new Blob([fs.readFileSync("../assets/images/favicon.png")], {
+      type: "image/png",
+    }),
+    "page.png",
+  );
+  const upload = await fetch(url + "/v1/files/" + item.id + "/bytes", {
+    method: "POST",
+    body: form,
+    headers: { authorization: "Bearer " + a },
+  });
+  assert.equal(upload.status, 201);
+  await api("files/" + item.id + "/ticket", {}, x, 404);
+  const body = { draftId: draft.id, version: draft.version, files: [item.id] };
+  await api(send, body, b, 404);
+  await api(send, { ...body, version: blank.version }, a, 409);
+  await api(send, { ...body, files: [] }, a, 409);
+  await api(send, { ...body, files: [randomUUID()] }, a, 409);
+  assert.equal((await api(path, null, x)).submittedCount, 0);
+  assert.equal((await api(path, null, a)).draft.files[0].filename, "page.png");
+  const [one, two] = await Promise.all([
+    api(send, body, a),
+    api(send, body, a),
+  ]);
+  assert.equal(one.id, two.id);
+  assert.equal((await api(path, null, a)).draft, null);
+  const work = await api(path, null, x);
+  assert.equal(work.submissions.length, 1);
+  assert.equal(work.submissions[0].files[0].id, item.id);
+  await api(files, null, a, 404);
+  await api("files/" + item.id + "/ticket", {}, x);
+  await api("files/" + item.id + "/ticket", {}, b, 404);
+  await api("files/" + item.id, null, a, 409, "DELETE");
+  await api(
+    "files",
+    { kind: "submission", resourceId: one.id, requestId: randomUUID() },
+    a,
+    409,
+  );
+  await api(save, { content: "again" }, a, 409);
+  const cancel = "submissions/" + one.id + "/withdraw";
+  await api(cancel, {}, b, 404);
+  await api(cancel, {}, x, 403);
+  const restored = await api(cancel, {}, a);
+  await api(cancel, {}, a, 409);
+  await api(send, body, a, 409);
+  await api("files/" + item.id + "/ticket", {}, x, 404);
+  assert.equal((await api(path, null, x)).submittedCount, 0);
+  const queue = () => api("grading-queue?classId=" + task.classId, null, x);
+  assert.equal((await queue()).total, 0);
+  const saved = (await api(path, null, a)).draft;
+  assert.equal(saved.id, restored.draftId);
+  assert.equal(saved.content, draft.content);
+  assert.equal(saved.files[0].id, item.id);
+  const again = await api(
+    send,
+    { draftId: saved.id, version: saved.version, files: [item.id] },
+    a,
+  );
+  assert.notEqual(again.id, one.id);
+  assert.equal((await queue()).total, 1);
+  const graded = "submissions/" + again.id;
+  await api(graded + "/grade", { score: 7, feedback: "Good" }, x);
+  await api(graded + "/withdraw", {}, a, 409);
+});
+
 test("targeted essay, retry and graded revision", async () => {
   const { root, x, a, b, y, join, studentId } = await joined();
   await join(b);
@@ -369,9 +477,27 @@ test("targeted essay, retry and graded revision", async () => {
   const workList = () => api(root + "/assignments", null, a);
   const beforeRelease = (await workList()).find((row) => row.id === task.id);
   assert.equal(beforeRelease.status, "submitted");
+  const catalog = await api(
+    root + "/assignments?tab=submitted&take=1",
+    null,
+    a,
+  );
+  assert.equal(catalog.total, 1);
+  assert.equal(catalog.rows[0].score, null);
+  assert.equal(catalog.rows[0].id, task.id);
+  assert.equal((await api(root + "/assignments?tab=todo", null, a)).total, 0);
+  assert.equal(
+    (await api(root + "/assignments?tab=submitted", null, b)).total,
+    0,
+  );
+  await api(root + "/assignments?tab=todo", null, x, 403);
   assert.equal(beforeRelease.score, null);
   assert.ok(!beforeRelease.submissions && !beforeRelease.attempts);
-  assert.ok(!(await api(root + "/assignments", null, b)).some((row) => row.id === task.id));
+  assert.ok(
+    !(await api(root + "/assignments", null, b)).some(
+      (row) => row.id === task.id,
+    ),
+  );
   await api(target + "/release", {}, x);
   assert.equal((await api(path, null, a)).submissions[0].grades[0].score, 8);
   const afterRelease = (await workList()).find((row) => row.id === task.id);
@@ -416,6 +542,7 @@ test("quiz attempts never trust client scores, deadlines or forged keys", async 
     prompt: "Q1",
     options: ["y", "n"],
     key: ["y"],
+    hint: "consider the question",
     explanation: "why",
   };
   const input = essay({
@@ -439,6 +566,9 @@ test("quiz attempts never trust client scores, deadlines or forged keys", async 
   assert.equal(at.attemptsAllowed, 2);
   assert.ok(Date.parse(at.startedAt) <= Date.parse(at.serverTime));
   assert.ok(!at.questions[0].key && !at.questions[0].explanation);
+  assert.equal(at.questions[0].hint, q.hint);
+  await api(url, { answers: [[], [], ["a".repeat(201)]] }, a, 400, "PATCH");
+  await api(url, { answers: [[], [], ["a".repeat(200)]] }, a, 200, "PATCH");
   await api(url, null, b, 404);
   await api(url, { score: 10, answers: [] }, a, 400, "PATCH");
   await api(url, { answers: [["z"], [], []] }, a, 400, "PATCH");

@@ -146,11 +146,11 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
                 Thử sức với kiến thức của bạn.
               </Text>
             </View>
-            <View className="flex-row items-center gap-10">
-              <Text className="text-[26px] font-bold text-ink-primary">
+            <View className="flex-row items-center">
+              <Text className="flex-1 text-[24px] font-bold text-ink-primary">
                 {work?.count ?? quizQuestions(quizId).length} câu
               </Text>
-              <Text className="text-[26px] font-bold text-ink-primary">
+              <Text className="flex-1 text-[24px] font-bold text-ink-primary">
                 {work?.duration ?? 25} phút
               </Text>
             </View>
@@ -161,7 +161,7 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
             {(work
               ? [
                   { k: 'Điểm tối đa', v: '10 điểm' },
-                  { k: 'Số lần làm', v: work.attempts.length + ' / ' + work.attemptsAllowed },
+                  { k: 'Số lần làm', v: work.attemptsAllowed + ' lần · ' + (work.attempts.length ? 'Đã dùng ' + work.attempts.length : 'Chưa sử dụng') },
                   { k: 'Mở bài', v: time(work.opensAt) },
                   { k: 'Đóng bài', v: time(work.dueAt) },
                 ]

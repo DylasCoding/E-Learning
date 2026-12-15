@@ -7,7 +7,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Paperclip } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
@@ -35,15 +35,20 @@ function EssayDetail({ id }: { id?: string }) {
   const showPreset = useToastStore((s) => s.showPreset);
   const demoWork = assignments.find((a) => a.id === id) ?? assignments[0];
   const details = useResource<{
+    draft?: {content:string;updatedAt:string;files:Meta[]} | null;
     id: string; title: string; instructions: string; dueAt: string; resubmit: boolean;
     class: { name: string; lecturer: { fullName: string } };
-    submissions: { id: string; content: string; link?: string; createdAt: string; late: boolean;
+    submissions: { sourceDraftId?: string; id: string; content: string; link?: string; createdAt: string; late: boolean;
       files: Meta[]; grades: { state: string; score: number; feedback: string }[];
     }[];
   }>('/assignments/' + id, !demo && !!id, 15000);
   const latest = details.data?.submissions[0];
   const grade = latest?.grades[0];
-  const stamp = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const stamp = (value: string) => {
+    const when = new Date(value);
+    const timeZone = 'Asia/Ho_Chi_Minh';
+    return when.toLocaleTimeString('en-GB',{timeZone,hour:'2-digit',minute:'2-digit'}) + ' · ' + when.toLocaleDateString('en-GB',{timeZone});
+  };
   const initialStatus: EssayPreviewStatus =
     demoWork?.status === 'graded' ? 'graded' : demoWork?.status === 'submitted' ? 'submitted'
       : demoWork?.status === 'returned' ? 'returned' : 'todo';
@@ -60,39 +65,43 @@ function EssayDetail({ id }: { id?: string }) {
     score: grade?.score,
     feedback: grade?.feedback,
   };
-  const savedDraft = assignment ? drafts[assignment.id] : undefined;
+  const privateDraft = details.data?.draft;
+  const savedDraft = demo && assignment ? drafts[assignment.id] : privateDraft ? {
+    text: privateDraft.content, attachments:privateDraft.files,
+    savedAt: stamp(privateDraft.updatedAt),
+  } : undefined;
   const canCompose = demo || !latest || details.data?.resubmit || viewStatus === 'returned';
 
   return (
     <ScreenContainer className="bg-background">
       {/* Borderless top header matching Figma F032 */}
-      <View className="h-12 flex-row items-center gap-2 px-5">
+      <View className="h-[56px] flex-row items-center gap-3 px-5">
         <Pressable
           onPress={() => router.back()}
           hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
+          className="h-9 w-6 items-start justify-center">
           <Image
             source={require('@/assets/figma/icon-back.svg')}
             style={{ width: 22, height: 22 }}
             contentFit="contain"
           />
         </Pressable>
-        <Text className="text-[16px] font-bold text-ink-primary">Chi tiết bài tập</Text>
+        <Text className="text-[14px] font-semibold text-ink-primary">Chi tiết bài tập</Text>
       </View>
 
       {!assignment ? id ? <Result query={details}>{() => null}</Result> : <Text>Không tìm thấy bài tập.</Text> :
       <View className="flex-1 justify-between">
         <ScrollView
           className="flex-1 px-5"
-          contentContainerStyle={{ paddingBottom: 28, gap: 16 }}
+          contentContainerStyle={{ paddingTop: 16, paddingBottom: 28, gap: 20 }}
           showsVerticalScrollIndicator={false}>
-          <View className="gap-2.5 pt-1">
+          <View className="gap-5">
             <Badge label={demo ? 'Tự luận · Bài tập 03' : 'Tự luận'} tone="primary" />
             <Text className="text-[26px] font-bold leading-[32px] tracking-[-0.5px] text-ink-primary">
               {assignment.title}
             </Text>
             <Text className="text-[13px] text-ink-secondary">
-              {assignment.className} · {demo ? 'GV Lý Quỳnh Trân' : details.data?.class.lecturer.fullName}
+              {assignment.className} · {demo ? 'GV Lý Quỳnh Trân' : 'GV '+details.data?.class.lecturer.fullName}
             </Text>
           </View>
 
@@ -125,21 +134,21 @@ function EssayDetail({ id }: { id?: string }) {
           </View>}
 
           {/* Meta White Card */}
-          <View className="gap-2.5 rounded-[18px] bg-surface p-4">
+          <View className="gap-3 rounded-[20px] bg-surface p-4">
             <View className="flex-row gap-4">
-              <Text className="w-24 text-[13px] text-ink-secondary">Hạn nộp</Text>
+              <Text className="w-[68px] text-[13px] text-ink-secondary">Hạn nộp</Text>
               <Text className="flex-1 text-[13px] font-semibold text-ink-primary">
                 {assignment.dueDateLabel}
               </Text>
             </View>
             <View className="flex-row gap-4">
-              <Text className="w-24 text-[13px] text-ink-secondary">Điểm tối đa</Text>
+              <Text className="w-[68px] text-[13px] text-ink-secondary">Điểm tối đa</Text>
               <Text className="flex-1 text-[13px] font-semibold text-ink-primary">
                 {assignment.maxScore} điểm
               </Text>
             </View>
             <View className="flex-row gap-4">
-              <Text className="w-24 text-[13px] text-ink-secondary">Hình thức</Text>
+              <Text className="w-[68px] text-[13px] text-ink-secondary">Hình thức</Text>
               <Text className="flex-1 text-[13px] font-semibold text-ink-primary">
                 Văn bản, ảnh hoặc PDF
               </Text>
@@ -225,7 +234,7 @@ function EssayDetail({ id }: { id?: string }) {
             <View className="gap-2 rounded-[16px] bg-surface p-4">
               <Text selectable>{latest.content}</Text>
               {latest.link && <Text selectable>{latest.link}</Text>}
-              <Attachments kind="submission" id={latest.id} files={latest.files} editable={!grade} />
+              <Attachments kind="submission" id={latest.id} files={latest.files} editable={!grade && !latest.sourceDraftId} />
             </View>
             {submissionOpen && details.data?.submissions.slice(1).map((submission) => (
               <View key={submission.id} className="gap-2 rounded-[16px] bg-surface p-4">
@@ -238,13 +247,13 @@ function EssayDetail({ id }: { id?: string }) {
           </>}
         </ScrollView>
 
-        <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
-          <Button
+        <View className="bg-background px-5 pt-4" style={{paddingBottom:Platform.OS==='web'?44:16}}>
+          <Button size="lg"
             label={
               viewStatus === 'returned'
                 ? 'Chỉnh sửa & nộp lại'
                 : viewStatus === 'submitted'
-                  ? 'Xem / chỉnh sửa bài nộp'
+                  ? canCompose ? 'Chỉnh sửa bài làm' : 'Xem bài nộp'
                   : viewStatus === 'graded'
                     ? 'Xem bài đã chấm'
                     : 'Soạn bài làm'

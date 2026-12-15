@@ -156,7 +156,7 @@ async function main() {
   if (evidence) require('node:fs').mkdirSync(evidence, { recursive: true });
   const errors = [];
   try {
-    browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
+    browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true, args:['--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+resolve('test/essay-page.y4m')] });
     async function open(account) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       page.setDefaultTimeout(20000);
@@ -487,17 +487,61 @@ async function main() {
     await click(a, 'Soạn bài làm');
     await a.getByLabel('Nội dung bài làm').fill('Student essay');
     await screenshot(a, 'F033-current');
+    await click(a,'Lưu bản nháp');
+    await a.getByText('Đã lưu bản nháp',{exact:true}).waitFor();
+    await a.reload();
+    await a.getByText('Bản nháp',{exact:true}).waitFor();
+    assert.equal(await a.getByLabel('Nội dung bài làm').inputValue(),'Student essay');
+    await screenshot(a,'F033-draft-current');
     const essayFile = a.waitForEvent('filechooser');
-    await click(a, 'Tải tệp PDF');
+    await click(a, 'Thêm tệp bài làm');
     await (await essayFile).setFiles({ name: 'essay.pdf', mimeType: 'application/pdf', buffer: Buffer.concat(chunks) });
     await a.getByText('essay.pdf', { exact: true }).waitFor();
-    await click(a, 'Nộp bài làm');
+    await a.reload();
+    await a.getByText('essay.pdf', { exact: true }).waitFor();
+    await a.context().grantPermissions(['camera'],{origin:base});
+    await click(a,'Chụp ảnh bài làm');
+    const allowCamera = a.getByRole('button',{name:'Cho phép máy ảnh',exact:true});
+    await allowCamera.or(a.getByRole('button',{name:'Chụp trang',exact:true})).first().waitFor();
+    if(await allowCamera.isVisible())await allowCamera.click();
+    await a.bringToFront();
+    await a.waitForFunction(()=>{
+      const video=document.querySelector('video[srcobject]') || [...document.querySelectorAll('video')].find(v=>v.srcObject);
+      if(!video || video.videoWidth<320 || video.videoHeight<200 || video.currentTime<0.3)return false;
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
+      const ctx=canvas.getContext('2d');
+      ctx.drawImage(video,0,0,32,32);
+      return ctx.getImageData(0,0,32,32).data.some((v,i)=>i%4!==3&&v>50);
+    });
+    for(let i=1;i<=3;i++){
+      await button(a,'Chụp trang');
+      await a.getByText('Xem '+i+' trang đã chụp →',{exact:true}).waitFor();
+    }
+    await screenshot(a,'F034-current');
+    await button(a,'Xem 3 trang đã chụp →');
+    await button(a,'Xóa trang 3');
+    await a.getByRole('button',{name:'Xoay 90°'}).first().click();
+    await a.getByRole('button',{name:'Cắt lề 5%'}).first().click();
+    await a.waitForFunction(()=>{
+      const photos=[...document.images];
+      return photos.some(i=>i.src.startsWith('blob:')&&i.naturalWidth===576&&i.naturalHeight===432) &&
+        photos.some(i=>i.src.startsWith('data:image/jpeg')&&i.naturalWidth===480&&i.naturalHeight===640);
+    });
+    await screenshot(a,'F034-preview-current');
+    await button(a,'Dùng 2 trang đã chụp');
+    await a.getByText('Trang_2.jpg',{exact:true}).waitFor();
+    await a.reload();
+    await a.getByText('Trang_1.jpg',{exact:true}).waitFor();
+    await a.context().clearPermissions();
+    await click(a, 'Kiểm tra trước khi nộp');
     await a.getByText('Xác nhận nộp bài?', { exact: true }).waitFor();
     await screenshot(a, 'F035-current');
     await click(a, 'Nộp bài ngay');
-    await a.getByText('Nộp bài thành công!', { exact: true }).waitFor();
+    await a.getByText('Bài làm đã được gửi!', { exact: true }).waitFor();
     await screenshot(a, 'F036-current');
+    await a.getByRole('button',{name:'Hủy nộp bài',exact:true}).waitFor();
     await click(a, 'Về danh sách bài tập');
+    await click(a, 'Đã nộp');
     await click(a, title + ' essay');
     await a.getByText('Student essay', { exact: true }).and(a.locator(':not([inert] *)')).first().waitFor();
     await screenshot(a, 'F032-sent-current');
@@ -516,6 +560,13 @@ async function main() {
     await pending.waitFor();
     await screenshot(x, 'F077-current');
     await pending.locator('../..').getByRole('button', { name: /Demo A/ }).click();
+    const pagePhoto=x.getByRole('button',{name:/^image\/jpeg · /});
+    await pagePhoto.first().waitFor();
+    assert.equal(await pagePhoto.count(),2);
+    const photoBytes=x.waitForResponse(r=>r.url().includes('/raw?ticket='));
+    await pagePhoto.first().click();
+    assert.equal((await (await photoBytes).body()).subarray(0,3).toString('hex'),'ffd8ff');
+    console.log('private draft, multipage camera, image edits and lecturer download verified');
     await fill(x, 'Điểm', '8');
     await fill(x, 'Nhận xét', 'Feedback');
     await click(x, 'Lưu điểm');
@@ -581,9 +632,9 @@ async function main() {
     await button(a, 'Nộp bài kiểm tra');
     await a.getByText('Nộp bài kiểm tra?', { exact: true }).waitFor();
     await screenshot(a, 'F042-current');
-    await button(a, 'Xem lại');
+    await button(a, 'Tiếp tục làm bài');
     await button(a, 'Nộp bài kiểm tra');
-    await button(a, 'Nộp bài ngay');
+    await button(a, 'Xác nhận nộp bài');
     await a.getByText('Chờ GV công bố điểm', { exact: true }).waitFor();
     assert.equal(await a.getByText('10/10', { exact: true }).count(), 0);
     assert.equal(await a.getByText('Xem lại bài & nhận xét', { exact: true }).count(), 0);

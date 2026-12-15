@@ -13,6 +13,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   UnsupportedMediaTypeException,
+  PayloadTooLargeException,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { JwtService } from "@nestjs/jwt";
@@ -46,6 +47,7 @@ const target = z.strictObject({
   kind: z.enum([
     "lesson",
     "submission",
+    "essayDraft",
     "message",
     "leave",
     "avatar",
@@ -154,12 +156,25 @@ export class Files {
         );
       return cls;
     }
+    if (kind === "essayDraft") {
+      const draft = found(
+        await this.db.essayDraft.findFirst({
+          where: { id, studentId: u.id, assignment: eligible(u) },
+          include: { assignment: true },
+        }),
+      );
+      const { assignment: a } = draft;
+      if (write)
+        check(a.opensAt <= new Date() && (a.late || a.dueAt >= new Date()));
+      return access(this.db, u, a.classId, write);
+    }
     if (kind === "submission") {
       const s = found(
         await this.db.submission.findFirst({
           where: {
             id,
             assignment: eligible(u),
+            withdrawnAt: null,
             studentId: u.role === "student" ? u.id : undefined,
           },
           include: { assignment: true, grades: true },
@@ -168,6 +183,7 @@ export class Files {
       if (write)
         check(
           s.studentId === u.id &&
+            !s.sourceDraftId &&
             !s.grades.length &&
             (s.assignment.late || s.assignment.dueAt >= new Date()),
         );
@@ -212,6 +228,8 @@ export class Files {
     await this.allowed(u, a, true);
     if (a.status === "ready") return { id };
     if (!file?.buffer) throw new BadRequestException();
+    if (a.kind === "essayDraft" && file.size > 20 * 1024 * 1024)
+      throw new PayloadTooLargeException();
     const mime = detect(file.buffer);
     if (
       a.kind === "avatar" &&
@@ -244,19 +262,53 @@ export class Files {
         await writeFile(dir + a.objectKey, file.buffer);
       }
       await this.allowed(u, a, true);
-      return await this.db.attachment.update({
-        where: { id, status: "writing" },
-        data: {
-          status: "ready",
-          mime,
-          size: file.size,
-          filename: ["announcement", "meeting", "lesson"].includes(a.kind)
-            ? file.originalname
-                .replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, "_")
-                .slice(-140)
-            : null,
-        },
-        select: meta,
+      return await this.db.$transaction(async (tx) => {
+        if (a.kind === "essayDraft") {
+          const draft = found(
+            await tx.essayDraft.findFirst({
+              where: {
+                id: a.resourceId,
+                studentId: u.id,
+                assignment: eligible(u),
+              },
+              include: { assignment: true },
+            }),
+          );
+          await access(tx, u, draft.assignment.classId, true);
+          found(
+            await tx.essayDraft.findUnique({ where: { id: a.resourceId } }),
+          );
+          check(draft.assignment.late || draft.assignment.dueAt >= new Date());
+          check(
+            (await tx.attachment.count({
+              where: {
+                kind: a.kind,
+                resourceId: a.resourceId,
+                status: "ready",
+              },
+            })) < 10,
+            "Tối đa 10 tệp.",
+          );
+        }
+        return tx.attachment.update({
+          where: { id, status: "writing" },
+          data: {
+            status: "ready",
+            mime,
+            size: file.size,
+            filename: [
+              "announcement",
+              "meeting",
+              "lesson",
+              "essayDraft",
+            ].includes(a.kind)
+              ? file.originalname
+                  .replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, "_")
+                  .slice(-140)
+              : null,
+          },
+          select: meta,
+        });
       });
     } catch (e) {
       await erase(a.objectKey);
@@ -352,7 +404,12 @@ export class Files {
     check(
       (
         await this.db.attachment.updateMany({
-          where: { id, status: { in: ["ready", "pending"] } },
+          where: {
+            id,
+            kind: a.kind,
+            resourceId: a.resourceId,
+            status: { in: ["ready", "pending"] },
+          },
           data: { status: "deleting" },
         })
       ).count,

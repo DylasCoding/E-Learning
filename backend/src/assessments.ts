@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   Controller,
   Body,
@@ -50,7 +51,8 @@ const question = z
     prompt: name,
     type: z.enum(["single", "multiple", "short"]),
     options: z.array(name).max(10),
-    key: z.array(name).min(1).max(10),
+    key: z.array(z.string().trim().min(1).max(200)).min(1).max(10),
+    hint: z.string().trim().max(500).optional(),
     explanation: z.string().max(500).default(""),
   })
   .refine((q) =>
@@ -90,7 +92,7 @@ const answers = z
       .array(
         z
           .string()
-          .max(160)
+          .max(200)
           .refine((v) => !!v.trim()),
       )
       .max(10),
@@ -138,7 +140,26 @@ async function assignment(tx: Tx, u: Actor, id: string, kind?: string) {
     await tx.assignment.findFirst({ where: { id, kind, ...eligible(u) } }),
   );
 }
-function view(a: Assignment) {
+async function submissionTime(tx: Tx, a: Assignment, u: Actor) {
+  const where = { assignmentId: a.id, studentId: u.id };
+  const now = new Date();
+  check(
+    a.opensAt <= now && (a.late || a.dueAt >= now),
+    "Ngoài thời gian nộp bài",
+  );
+  const last = await tx.submission.findFirst({
+    where: { ...where, withdrawnAt: null },
+    orderBy: { createdAt: "desc" },
+    include: { grades: { orderBy: { createdAt: "desc" }, take: 1 } },
+  });
+  check(
+    !last || a.resubmit || last.grades[0]?.state === "returned",
+    "Đã nộp bài",
+  );
+  return now;
+}
+
+function view<T extends { questions: unknown }>(a: T) {
   const { questions, ...safe } = a;
   return { ...safe, count: Array.isArray(questions) ? questions.length : 0 };
 }
@@ -164,7 +185,7 @@ function showAttempt(at: Attempt, a: Assignment, teacher = false) {
         a.showKeys &&
         (a.dueAt <= new Date() || at.number >= a.attemptsAllowed))
         ? q
-        : { prompt: q.prompt, options: q.options, type: q.type },
+        : { prompt: q.prompt, options: q.options, type: q.type, hint: q.hint },
     ),
   };
 }
@@ -213,61 +234,110 @@ export class Assessments {
   ) {
     if (classId) await access(this.db, u, classId);
     const student = u.role === "student";
-    const rows = await this.db.assignment.findMany({
-      where: { ...eligible(u), classId },
-      include: {
-        class: { select: { name: true } },
-        submissions: {
-          where: { studentId: u.id },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            grades: {
-              where: { state: { not: "draft" } },
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { state: true, score: true },
-            },
+    const { tab, ...paging } = parse(
+      z.strictObject({
+        ...page,
+        tab: z.enum(["todo", "submitted", "overdue"]).optional(),
+      }),
+      query,
+    );
+    if (tab) requireRole(u, "student");
+    const where = { ...eligible(u), classId };
+    const include = {
+      class: { select: { name: true } },
+      submissions: {
+        where: { studentId: u.id, withdrawnAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          grades: {
+            where: { state: { not: "draft" } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { state: true, score: true },
           },
         },
-        attempts: {
-          where: { studentId: u.id, finishedAt: { not: null } },
-          orderBy: { number: "desc" },
-          take: 1,
-          select: { score: true },
-        },
       },
-      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      ...parse(z.strictObject(page), query),
-    });
+      attempts: {
+        where: { studentId: u.id, finishedAt: { not: null } },
+        orderBy: { number: "desc" },
+        take: 1,
+        select: { score: true },
+      },
+    } as const;
+    const orderBy: Prisma.AssignmentOrderByWithRelationInput[] = [
+      { createdAt: "desc" },
+      { id: "asc" },
+    ];
+    // Classify from the latest private grade before slicing. Omit instructions and question JSON.
+    const rows = tab
+      ? await this.db.assignment.findMany({
+          where,
+          orderBy,
+          select: {
+            ...include,
+            id: true,
+            title: true,
+            classId: true,
+            kind: true,
+            dueAt: true,
+            released: true,
+          },
+        })
+      : await this.db.assignment.findMany({
+          where,
+          include,
+          orderBy,
+          ...paging,
+        });
     const now = new Date();
-    return rows.map(({ class: cls, submissions, attempts, ...work }) => {
-      const publishedScore =
-        student && work.kind === "essay"
-          ? submissions[0]?.grades[0]?.state === "published"
-            ? submissions[0].grades[0].score
-            : null
-          : student && work.released
-            ? (attempts[0]?.score ?? null)
-            : null;
-      let status;
-      if (student) {
-        if (publishedScore !== null) status = "graded";
-        else if (
-          work.kind === "essay" &&
-          submissions[0]?.grades[0]?.state === "returned"
-        )
-          status = "returned";
-        else if (submissions.length || attempts.length) status = "submitted";
-        else status = work.dueAt < now ? "overdue" : "todo";
-      }
-      return {
-        ...view(work),
-        className: cls.name,
-        status,
-        score: student ? publishedScore : undefined,
-      };
-    });
+    const mapped = rows.map(
+      ({ class: cls, submissions, attempts, ...work }) => {
+        const publishedScore =
+          student && work.kind === "essay"
+            ? submissions[0]?.grades[0]?.state === "published"
+              ? submissions[0].grades[0].score
+              : null
+            : student && work.released
+              ? (attempts[0]?.score ?? null)
+              : null;
+        let status;
+        if (student) {
+          if (publishedScore !== null) status = "graded";
+          else if (
+            work.kind === "essay" &&
+            submissions[0]?.grades[0]?.state === "returned"
+          )
+            status = "returned";
+          else if (submissions.length || attempts.length) status = "submitted";
+          else status = work.dueAt < now ? "overdue" : "todo";
+        }
+        return {
+          ...("questions" in work ? view(work) : work),
+          className: cls.name,
+          status,
+          score: student ? publishedScore : undefined,
+        };
+      },
+    );
+    if (!tab) return mapped;
+    const matches = mapped.filter(
+      (row) =>
+        (row.status === "graded"
+          ? "submitted"
+          : row.status === "returned"
+            ? "todo"
+            : row.status) === tab,
+    );
+    const day = (date: Date) =>
+      date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+    const today = day(now);
+    return {
+      total: matches.length,
+      today: matches.filter((row) => day(row.dueAt) === today).length,
+      serverTime: now,
+      rows: matches.slice(paging.skip, paging.skip + paging.take),
+    };
   }
   @Get("grading-queue") async queue(@Me() u: Actor, @Query() query: unknown) {
     requireRole(u, "lecturer");
@@ -293,6 +363,7 @@ export class Assessments {
         dueAt: true,
         class: { select: { id: true, name: true } },
         submissions: {
+          where: { withdrawnAt: null },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           select: {
             id: true,
@@ -346,7 +417,7 @@ export class Assessments {
     const teacher = u.role === "lecturer";
     const where = { assignmentId: id, studentId: teacher ? undefined : u.id };
     const submissions = await this.db.submission.findMany({
-      where,
+      where: { ...where, withdrawnAt: null },
       orderBy: { createdAt: "desc" },
       include: {
         student: { select: person },
@@ -378,6 +449,18 @@ export class Assessments {
               };
             })
           : undefined,
+      draft:
+        !teacher && a.kind === "essay"
+          ? ((
+              await withFiles(
+                this.db,
+                "essayDraft",
+                await this.db.essayDraft.findMany({
+                  where: { assignmentId: id, studentId: u.id },
+                }),
+              )
+            )[0] ?? null)
+          : undefined,
       submissions: await withFiles(this.db, "submission", submissions),
       submittedCount: new Set(submissions.map((s) => s.studentId)).size,
       attempts: attempts.map((t) => ({
@@ -400,6 +483,162 @@ export class Assessments {
           data: { published: true },
         }),
       );
+    });
+  }
+  @Post("assignments/:id/draft") saveDraft(
+    @Me() u: Actor,
+    @Param("id") assignmentId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "student");
+    const input = parse(
+      z.strictObject({
+        version: id.optional(),
+        content: z.string().max(10000),
+        link: z
+          .url({ protocol: /^https$/ })
+          .max(2048)
+          .optional(),
+      }),
+      body,
+    );
+    return this.db.$transaction(async (tx) => {
+      const a = await assignment(tx, u, assignmentId, "essay");
+      await submissionTime(tx, a, u);
+      const where = { assignmentId, studentId: u.id };
+      const old = await tx.essayDraft.findUnique({
+        where: { assignmentId_studentId: where },
+      });
+      check(
+        input.version === old?.version,
+        "Bản nháp đã thay đổi. Hãy tải lại trước khi lưu.",
+      );
+      const data = {
+        content: input.content,
+        link: input.link ?? null,
+        version: randomUUID(),
+      };
+      const draft = old
+        ? await tx.essayDraft.update({ where: { id: old.id }, data })
+        : await tx.essayDraft.create({ data: { ...where, ...data } });
+      return (await withFiles(tx, "essayDraft", [draft]))[0];
+    });
+  }
+  @Post("assignments/:id/draft/submit") sendDraft(
+    @Me() u: Actor,
+    @Param("id") assignmentId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "student");
+    const input = parse(
+      z.strictObject({
+        draftId: id,
+        version: id,
+        files: z
+          .array(id)
+          .max(10)
+          .refine((files) => new Set(files).size === files.length),
+      }),
+      body,
+    );
+    return this.db.$transaction(async (tx) => {
+      const a = await assignment(tx, u, assignmentId, "essay");
+      const where = { assignmentId, studentId: u.id };
+      const sent = await tx.submission.findFirst({
+        where: { ...where, sourceDraftId: input.draftId },
+      });
+      if (sent) {
+        check(!sent.withdrawnAt, "Bài nộp này đã được hủy.");
+        return sent;
+      }
+      const draft = found(
+        await tx.essayDraft.findFirst({
+          where: { ...where, id: input.draftId },
+        }),
+      );
+      check(
+        draft.version === input.version,
+        "Bản nháp đã thay đổi. Hãy kiểm tra lại.",
+      );
+      const now = await submissionTime(tx, a, u);
+      const source = {
+        kind: "essayDraft",
+        resourceId: draft.id,
+        ownerId: u.id,
+        status: "ready",
+      };
+      const count = await tx.attachment.count({ where: source });
+      check(
+        count === input.files.length,
+        "Danh sách tệp đã thay đổi. Hãy kiểm tra lại.",
+      );
+      check(
+        draft.content.trim() || draft.link || count,
+        "Bài làm chưa có nội dung.",
+      );
+      const result = await tx.submission.create({
+        data: {
+          ...where,
+          sourceDraftId: draft.id,
+          requestId: randomUUID(),
+          content: draft.content.trim(),
+          link: draft.link,
+          late: now > a.dueAt,
+        },
+      });
+      const moved = await tx.attachment.updateMany({
+        where: { ...source, id: { in: input.files } },
+        data: { kind: "submission", resourceId: result.id },
+      });
+      check(moved.count === count, "Tệp đính kèm không còn hợp lệ.");
+      await tx.essayDraft.delete({ where: { id: draft.id } });
+      return result;
+    });
+  }
+  @Post("submissions/:id/withdraw") withdraw(
+    @Me() u: Actor,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "student");
+    parse(z.strictObject({}), body);
+    return this.db.$transaction(async (tx) => {
+      const original = found(
+        await tx.submission.findFirst({
+          where: { id, studentId: u.id, sourceDraftId: { not: null } },
+        }),
+      );
+      const a = await assignment(tx, u, original.assignmentId, "essay");
+      const where = { assignmentId: a.id, studentId: u.id };
+      const latest = await tx.submission.findFirst({
+        where: { ...where, withdrawnAt: null },
+        orderBy: { createdAt: "desc" },
+        include: { _count: { select: { grades: true } } },
+      });
+      check(
+        latest?.id === id && !latest._count.grades,
+        "Không thể hủy bài đã chấm hoặc đã nộp lại.",
+      );
+      const now = new Date();
+      check(now <= a.dueAt, "Đã hết hạn hủy nộp bài.");
+      check(
+        !(await tx.essayDraft.findFirst({ where })),
+        "Bạn đang có bản nháp khác.",
+      );
+      const draft = await tx.essayDraft.create({
+        data: { ...where, content: original.content, link: original.link },
+      });
+      await tx.attachment.updateMany({
+        where: {
+          kind: "submission",
+          resourceId: id,
+          ownerId: u.id,
+          status: "ready",
+        },
+        data: { kind: "essayDraft", resourceId: draft.id },
+      });
+      await tx.submission.update({ where: { id }, data: { withdrawnAt: now } });
+      return { assignmentId: a.id, draftId: draft.id };
     });
   }
   @Post("assignments/:id/submissions") submit(
@@ -431,20 +670,7 @@ export class Assessments {
         );
         return same;
       }
-      const now = new Date();
-      check(
-        a.opensAt <= now && (a.late || a.dueAt >= now),
-        "Ngoài thời gian nộp bài",
-      );
-      const last = await tx.submission.findFirst({
-        where,
-        orderBy: { createdAt: "desc" },
-        include: { grades: { orderBy: { createdAt: "desc" }, take: 1 } },
-      });
-      check(
-        !last || a.resubmit || last.grades[0]?.state === "returned",
-        "Đã nộp bài",
-      );
+      const now = await submissionTime(tx, a, u);
       return tx.submission.create({
         data: { ...where, ...input, late: now > a.dueAt },
       });
@@ -504,7 +730,11 @@ export class Assessments {
       );
       const a = await assignment(tx, u, s.assignmentId, "essay");
       const latest = await tx.submission.findFirst({
-        where: { assignmentId: a.id, studentId: s.studentId },
+        where: {
+          assignmentId: a.id,
+          studentId: s.studentId,
+          withdrawnAt: null,
+        },
         orderBy: { createdAt: "desc" },
       });
       check(latest?.id === submissionId);

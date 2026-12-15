@@ -34,6 +34,7 @@ model School {
 }
 
 model User {
+  essayDrafts   EssayDraft[]
   devices       Device[]
   attachments   Attachment[]
   leaves        Leave[]
@@ -238,6 +239,7 @@ model Notification {
 }
 
 model Assignment {
+  essayDrafts     EssayDraft[]
   attempts        Attempt[]
   submissions     Submission[]
   targets         Target[]
@@ -271,18 +273,34 @@ model Target {
   @@id([assignmentId, studentId])
 }
 
-model Submission {
-  grades       Grade[]
-  studentId    String
-  student      User       @relation(fields: [studentId], references: [id])
+model EssayDraft {
+  id           String     @id @default(uuid())
   assignmentId String
   assignment   Assignment @relation(fields: [assignmentId], references: [id])
-  id           String     @id @default(uuid())
-  requestId    String
+  studentId    String
+  student      User       @relation(fields: [studentId], references: [id])
+  version      String     @default(uuid())
   content      String
   link         String?
-  late         Boolean
-  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([assignmentId, studentId])
+}
+
+model Submission {
+  withdrawnAt   DateTime?
+  sourceDraftId String?    @unique
+  grades        Grade[]
+  studentId     String
+  student       User       @relation(fields: [studentId], references: [id])
+  assignmentId  String
+  assignment    Assignment @relation(fields: [assignmentId], references: [id])
+  id            String     @id @default(uuid())
+  requestId     String
+  content       String
+  link          String?
+  late          Boolean
+  createdAt     DateTime   @default(now())
 
   @@unique([assignmentId, studentId, requestId])
   @@index([assignmentId, studentId, createdAt])
