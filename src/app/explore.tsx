@@ -1,3 +1,5 @@
+import { APP_CONFIG } from '@/constants/config';
+import { Redirect } from 'expo-router';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
@@ -11,7 +13,10 @@ import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export default function TabTwoScreen() {
+export default function TabTwoScreen(){
+ return APP_CONFIG.useMockApi ? <DemoExplore/> : <Redirect href="/"/>;
+}
+function DemoExplore(){
   const safeAreaInsets = useSafeAreaInsets();
   const insets = {
     ...safeAreaInsets,

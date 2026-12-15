@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
@@ -46,6 +48,9 @@ function getCellStyle(status: AttendanceDayStatus) {
  * F048 — Điểm danh của tôi (Tháng 10/2026) khớp Figma node 759:25091
  */
 export default function MyAttendanceScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+}
+function DemoScreen() {
   const [classIdx, setClassIdx] = useState(0);
   const { attendance, studentId } = useMockDbStore();
   const selectedClass = MOCK_CLASS_GRADES[classIdx % MOCK_CLASS_GRADES.length];

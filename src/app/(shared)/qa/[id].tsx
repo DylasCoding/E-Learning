@@ -1,3 +1,5 @@
+import { Discussion } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Heart, Send } from 'lucide-react-native';
@@ -24,6 +26,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F091 — Chi tiết câu hỏi (Mặc định GV & HS + TOAST correct / comment)
  */
 export default function QaQuestionDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Discussion />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const user = useAuthStore((s) => s.user);
   const qaQuestions = useMockDbStore((s) => s.qaQuestions);

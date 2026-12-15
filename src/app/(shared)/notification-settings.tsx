@@ -1,3 +1,5 @@
+import { SettingsView } from '@/features/profile';
+import { APP_CONFIG } from '@/constants/config';
 import { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 
@@ -8,6 +10,9 @@ import { AppHeader, Card } from '@/components/ui';
  * F098 — Cài đặt thông báo
  */
 export default function NotificationSettingsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SettingsView mode="notifications" />;
+}
+function DemoScreen() {
   const [prefs, setPrefs] = useState({
     deadlines: true,
     classPosts: true,

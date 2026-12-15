@@ -1,3 +1,5 @@
+import { CalendarView } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react-native';
@@ -56,6 +58,9 @@ const DOT_DAYS = new Set([5, 8, 11, 14, 16, 21, 23, 28]);
  * F092 — Lịch tháng (Có sự kiện GV / Ngày trống GV / Có sự kiện HS)
  */
 export default function MonthCalendarScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <CalendarView />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const classes = useMockDbStore((s) => s.classes);
   const calendarEvents = useMockDbStore((s) => s.calendarEvents);

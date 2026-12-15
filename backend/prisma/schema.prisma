@@ -32,6 +32,8 @@ model School {
 }
 
 model User {
+  leaves        Leave[]
+  attendance    Attendance[]
   events        Event[]
   votes         Vote[]
   answers       Answer[]
@@ -93,6 +95,7 @@ model Challenge {
 }
 
 model Class {
+  meetings      Meeting[]
   conversations Conversation[]
   assignments   Assignment[]
   chapters      Chapter[]
@@ -404,4 +407,41 @@ model Event {
 
   @@index([ownerId, startsAt])
   @@index([classId, startsAt])
+}
+
+model Meeting {
+  leaves     Leave[]
+  attendance Attendance[]
+  classId    String
+  class      Class        @relation(fields: [classId], references: [id])
+  id         String       @id @default(uuid())
+  title      String
+  startsAt   DateTime
+  endsAt     DateTime
+
+  @@unique([classId, startsAt])
+}
+
+model Attendance {
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  meetingId String
+  meeting   Meeting  @relation(fields: [meetingId], references: [id])
+  status    String
+  updatedAt DateTime @updatedAt
+
+  @@id([meetingId, studentId])
+}
+
+model Leave {
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  meetingId String
+  meeting   Meeting  @relation(fields: [meetingId], references: [id])
+  id        String   @id @default(uuid())
+  reason    String
+  status    String   @default("pending")
+  updatedAt DateTime @updatedAt
+
+  @@unique([meetingId, studentId])
 }

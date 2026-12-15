@@ -1,3 +1,5 @@
+import { SettingsView } from '@/features/profile';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
@@ -11,6 +13,9 @@ import { useToastStore } from '@/store';
  * F105 — Form liên hệ hỗ trợ
  */
 export default function SupportFormScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SettingsView mode="support" />;
+}
+function DemoScreen() {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
 

@@ -6,3 +6,5 @@ export {
   type AttendanceDayStatus,
   type ClassGradeSummary,
 } from './data/gradesData';
+
+export * from './Learning';

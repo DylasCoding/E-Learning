@@ -22,6 +22,7 @@ export function ClassList({home=false}:{home?:boolean}){
  <TextField placeholder="Tìm lớp học" value={search} onChangeText={v=>{setSearch(v);setSkip(0)}}/>}
  <Button label={teacher?'Tạo lớp học':'Tham gia lớp'} onPress={()=>router.push(teacher?R.LECTURER_CLASS.CREATE:R.STUDENT_CLASS.JOIN)}/>
  {!teacher&&!home&&<Result query={requests} empty="Không có lời mời hoặc yêu cầu">{rows=>rows.map(r=><Card key={r.classId}><Heading>{r.class.name}</Heading>{r.status==='invited'?<Action task={join} label="Nhận lời mời" body={{code:r.class.code}}/>:<Hint>{r.status==='pending'?'Chờ duyệt':'Đã bị từ chối'}</Hint>}</Card>)}</Result>}
+  {home&&<View className="flex-row gap-3"><View className="flex-1"><Button variant="soft" label="Lịch học" onPress={()=>router.push(R.SHARED.CALENDAR)}/></View><View className="flex-1"><Button variant="soft" label="Thông báo" onPress={()=>router.push(R.SHARED.NOTIFICATIONS)}/></View></View>}
  {home&&query.data?.[0]&&<Board compact id={query.data[0].id}/>}
  <Heading>{teacher?'Lớp của tôi':'Lớp đã tham gia'}</Heading>
  <Result query={query} empty="Chưa có lớp phù hợp">{rows=>rows.map(c=><Card key={c.id} className="gap-2" onPress={()=>go(teacher?R.LECTURER_CLASS.DETAIL:R.STUDENT_CLASS.DETAIL,c.id)}>
@@ -68,6 +69,8 @@ export function ClassSpace(){
  {!c.archived&&<Button label="Cài đặt lớp" variant="soft" onPress={()=>go(R.LECTURER_CLASS.SETTINGS,id)}/>}</>:<Roster id={id}/>}
  <Button label="Bài học" variant="soft" onPress={()=>go(teacher?R.LECTURER_LESSONS.MANAGE:R.STUDENT_LESSONS.LIST,undefined,{classId:id})}/>
  {teacher&&<Button label="Bài tập của lớp" variant="soft" onPress={()=>go(R.LECTURER_ASSIGNMENTS.LIST,undefined,{classId:id})}/>}
+ <Button variant="soft" label="Điểm danh" onPress={()=>go(teacher?R.LECTURER_CLASS.ATTENDANCE:R.STUDENT_GRADES.ATTENDANCE,id,{classId:id})}/>
+ <Button variant="soft" label={teacher?'Báo cáo lớp':'Kết quả học tập'} onPress={()=>go(teacher?R.LECTURER_REPORTS.OVERVIEW:R.STUDENT_GRADES.CLASS_DETAIL,id)}/>
  <Board id={id}/>
  {!c.archived&&<Button variant="ghost" label={teacher?'Lưu trữ lớp':'Rời lớp'} onPress={()=>set(true)}/>}
  {leave.error&&<Hint>Không thể cập nhật. Hãy thử lại.</Hint>}

@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
@@ -25,6 +27,9 @@ const FOLLOW_UP_ITEMS = [
  * F084 — Báo cáo sinh viên (Mặc định matching Figma 759:23257)
  */
 export default function StudentDetailReportScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const { id, classId } = useLocalSearchParams<{ id?: string; classId?: string }>();
   const [periodIdx, setPeriodIdx] = useState(0);
 

@@ -1,3 +1,5 @@
+import { Discussion } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { HelpCircle } from 'lucide-react-native';
@@ -16,6 +18,9 @@ const BACK_ICON = require('@/assets/figma/icon-back.svg');
  * F090 — Hỏi đáp bài học (Danh sách GV / Trống GV / Danh sách HS)
  */
 export default function LessonQaListScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Discussion />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const qaQuestions = useMockDbStore((s) => s.qaQuestions);

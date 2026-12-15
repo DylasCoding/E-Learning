@@ -1,3 +1,5 @@
+import { SettingsView } from '@/features/profile';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
@@ -10,6 +12,9 @@ import { useToastStore } from '@/store';
  * F102 — Đổi mật khẩu
  */
 export default function ChangePasswordScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SettingsView mode="password" />;
+}
+function DemoScreen() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

@@ -81,6 +81,7 @@ export function Reading(){
  const finish=useWrite(path+'/progress')
  return <Page title={teacher?'Xem trước':'Bài học'}><Result query={query}>{l=><>
  <Hint>{l.chapter.title} · Bài {l.order}</Hint><Heading>{l.title}</Heading><Text className="text-[16px] leading-7 text-ink-primary">{l.content}</Text>
+ <Button label="Hỏi đáp" variant="soft" onPress={()=>go(R.SHARED.QA_LIST,undefined,{lessonId:id})}/>
  {teacher?<Button label="Chỉnh sửa" onPress={()=>go(R.LECTURER_LESSONS.CREATE,id)}/>:<>
  <Action label={l.progress[0]?.completed?'Đã học':'Đánh dấu đã học'} task={finish} body={{completed:true}} disabled={l.progress[0]?.completed}/>
  <Heading>Ghi chú cá nhân</Heading>

@@ -1,3 +1,5 @@
+import { LearningView , MOCK_CLASS_GRADES } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Award, CalendarCheck, ChevronDown, ChevronRight, TrendingUp } from 'lucide-react-native';
@@ -8,7 +10,6 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Card, EmptyState } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_GRADES } from '@/features/grades';
 import { useDevScenarioStore } from '@/store';
 
 const SEMESTERS = ['Học kỳ I · 2026–2027', 'Học kỳ II · 2025–2026'] as const;
@@ -17,6 +18,9 @@ const SEMESTERS = ['Học kỳ I · 2026–2027', 'Học kỳ II · 2025–2026'
  * F045 — Bảng điểm tổng (Đã có điểm · Chưa có điểm) khớp Figma node 759:24898
  */
 export default function GradesOverviewScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const [semIdx, setSemIdx] = useState(0);
   const scenario = useDevScenarioStore((s) => s.scenario);
 

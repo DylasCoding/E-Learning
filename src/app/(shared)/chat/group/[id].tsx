@@ -1,3 +1,5 @@
+import { ChatPage } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bell, Lock, Paperclip, Send } from 'lucide-react-native';
@@ -24,6 +26,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F089 — Chat nhóm (Mặc định GV, Chat tắt GV, Mặc định HS)
  */
 export default function GroupChatScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ChatPage />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const user = useAuthStore((s) => s.user);
   const conversations = useMockDbStore((s) => s.conversations);

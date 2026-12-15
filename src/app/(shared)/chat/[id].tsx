@@ -1,3 +1,5 @@
+import { ChatPage } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -34,6 +36,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F088 (Chat 1-1: Mặc định GV/HS, Đang nhập, Lỗi gửi) + F088-D (Xóa tin nhắn) + F088-N (Nhận tin mới)
  */
 export default function DirectChatScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ChatPage />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const user = useAuthStore((s) => s.user);
   const conversations = useMockDbStore((s) => s.conversations);

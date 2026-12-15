@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, Calendar } from 'lucide-react-native';
@@ -83,6 +85,9 @@ const RANGE_PRESETS: Record<
  * F083 — Tổng quan lớp học (Mặc định + BottomSheet Chọn khoảng thời gian)
  */
 export default function ClassReportOverviewScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const showToast = useToastStore((s) => s.show);
 

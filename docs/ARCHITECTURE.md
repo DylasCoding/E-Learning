@@ -48,3 +48,9 @@ src/
 2. Thêm endpoint vào `src/services/api/endpoints.ts`.
 3. Export các component/hook/service/type cần dùng ra ngoài qua `src/features/quizzes/index.ts`.
 4. Tạo screen route tương ứng trong `src/app/` (ví dụ `src/app/quizzes/[id].tsx`) chỉ để kết nối navigation với feature.
+
+## Full-stack implementation
+
+The initial feature diagram describes the prototype. Keep routes under src/app. Account-aware React Query reads and writes use src/services/api/resources.ts. Invalidate the current identity after successful mutations, clear queries and drafts across identity changes. Components use the feature index, existing UI primitives and layouts. Development-only fixture branches are selected explicitly. Production never switches adapter on failure. Class-scoped lessons and board share the class feature. Reports and attendance live in grades. Messaging, events and Q&A share the community UI. Native storage and device code stay outside routes.
+
+The API has one Nest application with domain controllers, a shared Prisma service and a global auth guard. Short-lived access JWTs point to revocable rotating sessions. Each mutation parses a strict schema before writing, with class access checked in the transaction. The class row serializes enrollment, archive and coursework writes. Quiz answers additionally serialize per attempt. See DOMAIN_MODEL, API_CONTRACT, TEST_PLAN and PROGRESS. Existing courses service belongs to the old prototype. Class is the single persisted course offering.

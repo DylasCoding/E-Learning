@@ -1,3 +1,5 @@
+import { SettingsView } from '@/features/profile';
+import { APP_CONFIG } from '@/constants/config';
 import { Database, Globe, RotateCcw, Trash2, Wifi } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
@@ -21,6 +23,9 @@ const SCENARIOS: { key: DevScenario; label: string }[] = [
  * F097 — Cài đặt (gồm xóa cache TOAST — cache & Dev Scenario Switcher cho Mock API)
  */
 export default function SettingsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SettingsView mode="settings" />;
+}
+function DemoScreen() {
   const [wifiOnly, setWifiOnly] = useState(true);
   const [autoPlay, setAutoPlay] = useState(true);
 

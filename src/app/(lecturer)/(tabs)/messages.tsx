@@ -1,3 +1,5 @@
+import { Inbox } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { MessageSquare, Search } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
@@ -13,6 +15,9 @@ import { useAuthStore, useDevScenarioStore } from '@/store';
  * F087 — Tin nhắn — Danh sách (GV) & Trống (GV) khớp Figma 759:22075 & 759:22152
  */
 export default function LecturerMessagesTab() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Inbox />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const conversations = useMockDbStore((s) => s.conversations);
   const markConversationRead = useMockDbStore((s) => s.markConversationRead);

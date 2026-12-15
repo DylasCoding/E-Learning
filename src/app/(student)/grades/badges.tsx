@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Award, CheckCircle2, Flame, GraduationCap, Sparkles, Star, ThumbsUp, Zap } from 'lucide-react-native';
@@ -33,6 +35,9 @@ function BadgeIcon({ name, earned }: { name: AchievementBadge['iconName']; earne
  * F050 — Huy hiệu & thành tích (Bộ sưu tập · Modal nhận huy hiệu mới) khớp Figma node 759:25380
  */
 export default function BadgesScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const [filter, setFilter] = useState<'all' | 'earned' | 'locked'>('all');
   const [celebrateOpen, setCelebrateOpen] = useState(false);
 

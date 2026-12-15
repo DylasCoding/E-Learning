@@ -1,3 +1,5 @@
+import { SettingsView } from '@/features/profile';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { ChevronDown, ChevronUp, Headphones } from 'lucide-react-native';
 import { useState } from 'react';
@@ -27,6 +29,9 @@ const FAQS = [
  * F100 — Trợ giúp và hỗ trợ
  */
 export default function HelpScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SettingsView mode="support" />;
+}
+function DemoScreen() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (

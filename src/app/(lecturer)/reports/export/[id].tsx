@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Check, CheckCircle2, ChevronDown } from 'lucide-react-native';
@@ -17,6 +19,9 @@ type ExportState = 'idle' | 'exporting' | 'done' | 'error';
  * F086 (Xuất báo cáo: Mặc định / Đang xuất / Hoàn tất) + F086-E (Thất bại)
  */
 export default function ExportReportScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const showPreset = useToastStore((s) => s.showPreset);
 
   const [includeGrades, setIncludeGrades] = useState(true);

@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { CheckCheck, Paperclip } from 'lucide-react-native';
@@ -19,6 +21,9 @@ const ATTACHMENT_NAME_MAP: Record<number, string> = {
 };
 
 export default function LecturerLeaveApprovalsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const classes = useMockDbStore((s) => s.classes);
   const leaveRequests = useMockDbStore((s) => s.leaveRequests);

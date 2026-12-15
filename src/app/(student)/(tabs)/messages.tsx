@@ -1,3 +1,5 @@
+import { Inbox } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Search } from 'lucide-react-native';
@@ -16,6 +18,9 @@ import { cn } from '@/utils';
  * F087 — Tin nhắn — Danh sách (HS) khớp Figma node 759:22181
  */
 export default function StudentMessagesTab() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Inbox />;
+}
+function DemoScreen() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [query, setQuery] = useState('');

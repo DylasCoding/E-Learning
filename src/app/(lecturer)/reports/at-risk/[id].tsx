@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, CheckCircle2 } from 'lucide-react-native';
@@ -16,6 +18,9 @@ type AtRiskFilter = 'all' | 'score_drop' | 'absence' | 'missing' | 'empty';
  * F085 — Sinh viên cần chú ý (Mặc định & Trống matching Figma 759:23321 & 759:23405)
  */
 export default function AtRiskStudentsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report risk />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
 
   const [filter, setFilter] = useState<AtRiskFilter>('all');

@@ -1,5 +1,6 @@
+import { APP_CONFIG } from '@/constants/config';
+import { Redirect , router } from 'expo-router';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { Camera, ChevronDown, Image as ImageIcon, ShieldAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -16,7 +17,10 @@ const YEARS = ['Năm 1', 'Năm 2', 'Năm 3', 'Năm 4'] as const;
 /**
  * F011 (Hồ sơ sinh viên) & F012 (Hồ sơ giảng viên) — Thiết lập · 3 / 5 khớp Figma node 759:26216
  */
-export default function ProfileSetupScreen() {
+export default function ProfileSetupScreen(){
+  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
+}
+function DemoSetup() {
   const draft = useAuthStore((s) => s.onboardingDraft);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);

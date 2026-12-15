@@ -1,3 +1,8 @@
+# Current full-stack handoff
+Read [PROGRESS](PROGRESS.md) and [API_CONTRACT](API_CONTRACT.md) for current evidence, flags and outstanding work. All sections below describe the historical prototype at 3d61beb. Prototype credentials do not authenticate to the server. Enable EXPO_PUBLIC_USE_MOCK_API=true only in development to review the older interaction variants.
+
+---
+
 # Nét Học (E-Learning) — Project Context Summary
 
 > Tài liệu tổng kết ngữ cảnh dự án để bàn giao hoặc tiếp tục làm việc trên phiên AI mới mà không cần đọc log dài.

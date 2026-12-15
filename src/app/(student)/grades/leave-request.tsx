@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Calendar, ChevronDown, Clock, Paperclip } from 'lucide-react-native';
@@ -16,6 +18,9 @@ import { cn } from '@/utils';
  * Khớp Figma node 759:25233
  */
 export default function LeaveRequestScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+}
+function DemoScreen() {
   const [tab, setTab] = useState<'compose' | 'history'>('compose');
   const [classIdx, setClassIdx] = useState(0);
   const [dateLabel, setDateLabel] = useState('19/10/2026 · Thứ Hai');

@@ -1,3 +1,5 @@
+import { Notifications } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Bell, CheckCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,6 +15,9 @@ import { cn } from '@/utils';
  * F093 — Hộp thông báo hệ thống
  */
 export default function NotificationsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Notifications />;
+}
+function DemoScreen() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const user = useAuthStore((s) => s.user);
   const notifications = useMockDbStore((s) => s.notifications);

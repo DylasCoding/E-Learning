@@ -1,3 +1,5 @@
+import { CalendarView } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Calendar as CalendarIcon, ChevronRight, Play } from 'lucide-react-native';
@@ -88,6 +90,9 @@ const WEEK_DATA: WeekDayColumn[] = [
  * F092-W — Lịch tuần — Có buổi học & Ngày trống (matching Figma 759:22964 & 759:23043)
  */
 export default function WeeklyTimetableScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <CalendarView week />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const isLecturer = user?.role === 'lecturer';
   const [selectedDay, setSelectedDay] = useState(14);

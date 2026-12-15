@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Calendar, ChevronRight, MoreVertical, Paperclip, User } from 'lucide-react-native';
@@ -22,6 +24,9 @@ const AGENDA_ITEMS = [
  * F020 — Chi tiết buổi học khớp từng chi tiết Figma (nodes 759:18992, 759:19057, 759:19123)
  */
 export default function SessionDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+}
+function DemoScreen() {
   const [status, setStatus] = useState<ClassSessionDetail['status']>('upcoming');
   const [menuOpen, setMenuOpen] = useState(false);
 

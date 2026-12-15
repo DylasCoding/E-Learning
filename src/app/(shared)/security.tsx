@@ -1,3 +1,5 @@
+import { SettingsView } from '@/features/profile';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { ChevronRight, KeyRound, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -13,6 +15,9 @@ import { useAuthStore, useToastStore } from '@/store';
  * F099 (Bảo mật tài khoản) + F104 (Xác nhận xóa tài khoản)
  */
 export default function SecurityScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SettingsView mode="settings" />;
+}
+function DemoScreen() {
   const [twoFactor, setTwoFactor] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 

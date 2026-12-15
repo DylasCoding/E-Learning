@@ -1,5 +1,6 @@
+import { APP_CONFIG } from '@/constants/config';
+import { Redirect , router } from 'expo-router';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -49,7 +50,10 @@ const LECTURER_STEPS = [
 /**
  * F009 (Hướng dẫn sinh viên) & F010 (Hướng dẫn giảng viên) khớp Figma node 759:26051
  */
-export default function QuickGuideScreen() {
+export default function QuickGuideScreen(){
+  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
+}
+function DemoSetup() {
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
 

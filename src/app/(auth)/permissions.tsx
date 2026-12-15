@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { APP_CONFIG } from '@/constants/config';
+import { Redirect , router } from 'expo-router';
 import { Bell, PlaySquare } from 'lucide-react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -13,7 +14,10 @@ import { useAuthStore, useToastStore } from '@/store';
 /**
  * F007 (Nhắc bạn đúng lúc · 4/5) & F008 (Ảnh, QR & tệp · 5/5) khớp Figma nodes 759:25918 & 759:25558
  */
-export default function PermissionsScreen() {
+export default function PermissionsScreen(){
+  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
+}
+function DemoSetup() {
   const [subStep, setSubStep] = useState<'notification' | 'media'>('notification');
   const [promptVisible, setPromptVisible] = useState(false);
 

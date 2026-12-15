@@ -1,3 +1,5 @@
+import { Discussion } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft, MoreVertical } from 'lucide-react-native';
@@ -12,6 +14,9 @@ import { useAuthStore, useToastStore } from '@/store';
  * F090-N — Đặt câu hỏi mới khớp Figma 759:22855
  */
 export default function AskQuestionScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Discussion />;
+}
+function DemoScreen() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const addQaQuestion = useMockDbStore((s) => s.addQaQuestion);

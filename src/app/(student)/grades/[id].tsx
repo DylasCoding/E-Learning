@@ -1,15 +1,19 @@
+import { LearningView , MOCK_CLASS_GRADES } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge } from '@/components/ui';
-import { MOCK_CLASS_GRADES } from '@/features/grades';
 
 /**
  * F046 — Chi tiết điểm một lớp
  */
 export default function ClassGradeDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const cls = MOCK_CLASS_GRADES.find((c) => c.id === id) ?? MOCK_CLASS_GRADES[0];
 

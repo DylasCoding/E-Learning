@@ -1,5 +1,6 @@
+import { APP_CONFIG } from '@/constants/config';
+import { Redirect , router } from 'expo-router';
 import { Image, type ImageProps } from 'expo-image';
-import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
@@ -32,7 +33,10 @@ const ROLE_CARDS: {
 /**
  * F005 — Chọn vai trò (Thiết lập · 1 / 5) khớp Figma node 759:25726
  */
-export default function SelectRoleScreen() {
+export default function SelectRoleScreen(){
+  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
+}
+function DemoSetup() {
   const selectedRole = useAuthStore((s) => s.onboardingDraft.role);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);

@@ -1,3 +1,5 @@
+import { CalendarView } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo } from 'react';
@@ -14,6 +16,9 @@ const BACK_ICON = require('@/assets/figma/icon-back.svg');
  * F092-D — Chi tiết sự kiện lịch khớp Figma 759:22926
  */
 export default function CalendarEventDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <CalendarView />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const user = useAuthStore((s) => s.user);
   const calendarEvents = useMockDbStore((s) => s.calendarEvents);

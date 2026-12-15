@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -73,6 +75,9 @@ function renderStatusIcon(key: AttendanceStatus, color: string) {
 }
 
 export default function LecturerAttendanceScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);

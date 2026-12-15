@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ChevronDown, Clock, Download } from 'lucide-react-native';
@@ -35,6 +37,9 @@ function computeWeightedAvg(row: GradebookRow): number | null {
  * F082 — Sổ điểm lớp (Bảng ma trận cuộn ngang có cột Sinh viên cố định + Chạm ô điểm để sửa + TOAST excel)
  */
 export default function ClassGradebookScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
 

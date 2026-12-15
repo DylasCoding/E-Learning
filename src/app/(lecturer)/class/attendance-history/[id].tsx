@@ -1,3 +1,5 @@
+import { LearningView } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
@@ -18,6 +20,9 @@ const MONTHS: { key: '10' | '9' | '8'; label: string }[] = [
 ];
 
 export default function LecturerAttendanceHistoryScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const [month, setMonth] = useState<'10' | '9' | '8'>('10');

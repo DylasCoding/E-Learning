@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { APP_CONFIG } from '@/constants/config';
+import { Redirect , router } from 'expo-router';
 import { Check, ChevronDown, ChevronRight, Home, Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -25,7 +26,10 @@ const LEVELS = ['Đại học', 'Cao đẳng', 'THPT'] as const;
 /**
  * F006 — Chọn trường (Thiết lập · 2 / 5) khớp Figma node 759:25806
  */
-export default function SelectSchoolScreen() {
+export default function SelectSchoolScreen(){
+  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
+}
+function DemoSetup() {
   const selectedSchool = useAuthStore((s) => s.onboardingDraft.school);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);

@@ -1,3 +1,5 @@
+import { CalendarView } from '@/features/messages';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, ChevronDown, Clock } from 'lucide-react-native';
@@ -15,6 +17,9 @@ const BACK_ICON = require('@/assets/figma/icon-back.svg');
  * F092-N — Tạo sự kiện lịch khớp Figma 759:22897
  */
 export default function CreateCalendarEventScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <CalendarView />;
+}
+function DemoScreen() {
   const { day, editId } = useLocalSearchParams<{ day?: string; editId?: string }>();
   const user = useAuthStore((s) => s.user);
   const calendarEvents = useMockDbStore((s) => s.calendarEvents);

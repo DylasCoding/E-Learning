@@ -1,3 +1,5 @@
+import { LearningView , MOCK_CLASS_GRADES } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
@@ -8,12 +10,14 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_GRADES } from '@/features/grades';
 
 /**
  * F047 — Tiến độ học tập (Donut chart 75% + tiến độ từng lớp) khớp Figma node 759:25024
  */
 export default function LearningProgressScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
+}
+function DemoScreen() {
   const pct = 75;
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
