@@ -154,14 +154,20 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
   const resume = () => setGrid(false);
   const last = index === total - 1;
   const nav = (
-    <View className="gap-2">
+    <View className="mt-1 gap-2.5">
       <Button
+        textClassName="font-normal"
         label="Nộp bài kiểm tra"
         loading={submit.isPending}
         disabled={busy || save.isPending}
         onPress={() => setConfirm(true)}
       />
-      <Button label="Tiếp tục làm bài" variant="outline" onPress={resume} />
+      <Button
+        label="Tiếp tục làm bài"
+        textClassName="font-normal"
+        variant="outline"
+        onPress={resume}
+      />
     </View>
   );
   return (
@@ -237,7 +243,15 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
             ))}
           </View>
           <Text className="text-[12px] leading-[17px] text-ink-secondary">
-            Nền xanh: đã làm · Viền xám: chưa làm · Viền vàng ⚑: đánh dấu xem lại
+            Nền xanh: đã làm · Viền xám: chưa làm Viền vàng ⚑: đánh dấu xem lại
+            {flags.length
+              ? ' (câu ' +
+                flags
+                  .map((f) => f + 1)
+                  .sort((a, b) => a - b)
+                  .join(', ') +
+                ')'
+              : ''}
           </Text>
           {nav}
         </ScrollView>
@@ -393,6 +407,7 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
               </Pressable>
             </View>
             <Button
+              textClassName="font-normal"
               label={last ? 'Nộp bài kiểm tra' : 'Câu tiếp theo →'}
               disabled={busy || (last && save.isPending)}
               onPress={() => (last ? setConfirm(true) : setIndex(index + 1))}

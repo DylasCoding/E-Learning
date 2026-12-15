@@ -18,6 +18,8 @@ export interface OnboardingDraft {
   role: UserRole | null;
   school: string;
   schoolId?: string;
+  schoolCity?: string;
+  schoolLevel?: string;
   notificationsAllowed: boolean;
   cameraAllowed: boolean;
   libraryAllowed: boolean;

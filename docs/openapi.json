@@ -2884,6 +2884,28 @@
         ]
       }
     },
+    "/v1/schools/filters": {
+      "get": {
+        "operationId": "get_v1_schools_filters",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/users/me": {
       "patch": {
         "operationId": "patch_v1_users_me",

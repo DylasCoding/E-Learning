@@ -48,11 +48,12 @@ questions[2] = {
 };
 async function fixtures(db) {
   const passwordHash = await hash(process.env.SEED_PASSWORD);
-  const school = await db.school.upsert({
-    where: { name: 'Đại học Việt – Hàn · Đà Nẵng' },
-    create: { name: 'Đại học Việt – Hàn · Đà Nẵng' },
-    update: {},
-  });
+  const [school] = await Promise.all(
+    ['Đại học Việt – Hàn (VKU)', 'ĐH Bách khoa Đà Nẵng', 'Đại học Duy Tân'].map((name) => {
+      const info = { city: 'Đà Nẵng', level: 'Đại học' };
+      return db.school.upsert({ where: { name }, create: { name, ...info }, update: info });
+    }),
+  );
   async function person(tag, fullName, role = 'student') {
     const email = 'phase14-' + tag + '@test.invalid';
     const data = {
@@ -188,7 +189,8 @@ async function main() {
     page.setDefaultTimeout(15000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    const exact = (t) => page.getByText(t, { exact: true }).and(page.locator(':not([inert] *)')).last();
+    const exact = (t) =>
+      page.getByText(t, { exact: true }).and(page.locator(':not([inert] *)')).last();
     const button = (name) => page.getByRole('button', { name, exact: true }).last().click();
     async function capture(id, heading) {
       if (heading) await exact(heading).waitFor();
@@ -264,10 +266,20 @@ async function main() {
     await exact('Tôi là Giảng viên').click();
     await capture('F005-lecturer', 'Tôi là Giảng viên');
     await exact('Tiếp tục').click();
-    await exact('Đại học Việt – Hàn · Đà Nẵng').click();
+    await button('Tỉnh / Thành phố');
+    await button('Đà Nẵng');
+    await button('Bậc đào tạo');
+    await button('Đại học');
+    await page.getByLabel('Tìm trường', { exact: true }).fill('Đại học');
+    await exact('Đại học Việt – Hàn (VKU)').click();
     await capture('F006-lecturer', 'Trường của bạn');
     await button('Tiếp tục');
     await capture('F012', 'Hồ sơ giảng viên');
+    const teacherName = page.getByLabel('Họ và tên', { exact: true });
+    await teacherName.fill('');
+    await button('Lưu');
+    await capture('F012-error', 'Vui lòng nhập họ và tên.');
+    await teacherName.fill(fixture.lecturer.fullName);
     await button('Lưu');
     await capture('F007-lecturer', 'Nhắc bạn đúng lúc');
     await button('Để sau');

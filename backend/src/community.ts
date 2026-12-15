@@ -371,7 +371,7 @@ export class Community {
         startsAt: { lt: to },
         endsAt: { gt: from },
       },
-      orderBy: { startsAt: "asc" },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
     });
   }
   @Post("events") create(@Me() u: Actor, @Body() body: unknown) {

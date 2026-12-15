@@ -257,7 +257,12 @@ export function CalendarView({ week = false }: { week?: boolean }) {
     new Date(Date.UTC(y, m + (weekly ? 0 : n), weekly ? d + 7 * n : 1, -7)).toISOString();
   const from = start(offset),
     to = start(offset + 1);
-  const query = useResource<EventItem[]>('/events?from=' + from + '&to=' + to);
+  const [skip, page] = useState(0);
+  const query = useResource<EventItem[]>('/events?from=' + from + '&to=' + to + '&skip=' + skip);
+  const changePeriod = (next: number) => {
+    page(0);
+    move(next);
+  };
   const [title, t] = useState(''),
     [begin, b] = useState(''),
     [end, e] = useState(''),
@@ -279,13 +284,13 @@ export function CalendarView({ week = false }: { week?: boolean }) {
         variant="soft"
         onPress={() => {
           set(!weekly);
-          move(0);
+          changePeriod(0);
         }}
       />
       <View className="flex-row items-center justify-between">
-        <Button size="sm" label="Trước" onPress={() => move(offset - 1)} />
+        <Button size="sm" label="Trước" onPress={() => changePeriod(offset - 1)} />
         <Heading>{local(from).slice(0, 10)}</Heading>
-        <Button size="sm" label="Sau" onPress={() => move(offset + 1)} />
+        <Button size="sm" label="Sau" onPress={() => changePeriod(offset + 1)} />
       </View>
       <Result query={query} empty="Không có sự kiện">
         {(rows) =>
@@ -311,6 +316,10 @@ export function CalendarView({ week = false }: { week?: boolean }) {
           ))
         }
       </Result>
+      {skip > 0 && <Button variant="ghost" label="Sự kiện trước" onPress={() => page(skip - 50)} />}
+      {query.data?.length === 50 && (
+        <Button variant="ghost" label="Sự kiện tiếp theo" onPress={() => page(skip + 50)} />
+      )}
       <Heading>{edit ? 'Chỉnh sửa' : 'Tạo sự kiện'}</Heading>
       <TextField placeholder="Sự kiện" value={title} onChangeText={t} />
       <TextField

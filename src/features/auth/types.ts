@@ -9,6 +9,8 @@ export interface AuthUser {
   school?: string;
   schoolId?: string;
   schoolRequest?: string;
+  schoolCity?: string | null;
+  schoolLevel?: string | null;
   push?: boolean;
   birthDate?: string | null;
   academicYear?: number | null;

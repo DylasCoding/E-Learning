@@ -145,6 +145,29 @@ async function course(x, autoJoin = false) {
     x,
   );
 }
+test("school directory filters and manual request details stay distinct", async () => {
+  const {a}=await actors();
+  const token=randomUUID();
+  const school=await db.school.create({data:{name:token,city:"QA city",level:"QA level"}});
+  const path="schools?search="+token;
+  const filters=await api("schools/filters",null,a);
+  assert.ok(filters.cities.includes(school.city)&&filters.levels.includes(school.level));
+  assert.deepEqual(await api(path+"&city=Unknown",null,a),[]);
+  assert.equal((await api(path+"&level="+encodeURIComponent(school.level),null,a))[0].id,school.id);
+  await api("users/me",{schoolId:school.id,schoolCity:"Example"},a,400,"PATCH");
+  const previous=await api("auth/me",null,a);
+  try{
+    const result=await api("users/me",{schoolRequest:token,schoolCity:"Hà Nội",schoolLevel:"Đại học"},a,200,"PATCH");
+    assert.equal(result.schoolId,null);
+    assert.equal(result.schoolCity,"Hà Nội");
+    assert.equal(result.schoolLevel,"Đại học");
+  }finally{
+    const restored=await api("users/me",{schoolId:previous.schoolId},a,200,"PATCH");
+    assert.equal(restored.schoolCity,null);
+    assert.equal(restored.schoolLevel,null);
+  }
+});
+
 test("student setup validates private fields and joins atomically", async () => {
   const {x, a, b} = await actors();
   const cls = await course(x);

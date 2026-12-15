@@ -1,5 +1,6 @@
 import {
   Controller,
+  Query,
   Post,
   Get,
   Patch,
@@ -30,6 +31,7 @@ import {
   Actor,
   config,
   parse,
+  page,
   name,
   id,
   secret,
@@ -52,6 +54,8 @@ const profile = z.strictObject({
   fullName: name.optional(),
   schoolId: id.optional(),
   schoolRequest: name.optional(),
+  schoolCity: name.optional(),
+  schoolLevel: name.optional(),
   classCode: classCode.optional(),
   birthDate: z.iso
     .date()
@@ -92,6 +96,8 @@ function safe(u: User & { school?: { name: string } | null }) {
     push,
     schoolId,
     schoolRequest,
+    schoolCity,
+    schoolLevel,
   } = u;
   return {
     id,
@@ -107,6 +113,8 @@ function safe(u: User & { school?: { name: string } | null }) {
     push,
     schoolId,
     schoolRequest,
+    schoolCity,
+    schoolLevel,
     school: u.school?.name,
   };
 }
@@ -386,14 +394,64 @@ export class AuthController {
       }),
     );
   }
-  @Get("schools") schools() {
-    return this.db.school.findMany({ orderBy: { name: "asc" }, take: 100 });
+  @Get("schools") schools(@Query() query: unknown) {
+    const { search, city, level, skip, take } = parse(
+      z.strictObject({
+        ...page,
+        take: page.take.default(100),
+        search: name.optional(),
+        city: name.optional(),
+        level: name.optional(),
+      }),
+      query,
+    );
+    const terms = search ? [search] : [];
+    if (search && /^đại học( |$)/i.test(search))
+      terms.push(search.replace(/^đại học/i, "ĐH"));
+    return this.db.school.findMany({
+      where: {
+        city,
+        level,
+        OR: terms.length
+          ? terms.map((contains) => ({
+              name: { contains, mode: "insensitive" as const },
+            }))
+          : undefined,
+      },
+      orderBy: { name: "asc" },
+      skip,
+      take,
+    });
+  }
+  @Get("schools/filters") async filters() {
+    const [cities, levels] = await Promise.all([
+      this.db.school.findMany({
+        distinct: ["city"],
+        select: { city: true },
+        where: { city: { not: null } },
+        orderBy: { city: "asc" },
+      }),
+      this.db.school.findMany({
+        distinct: ["level"],
+        select: { level: true },
+        where: { level: { not: null } },
+        orderBy: { level: "asc" },
+      }),
+    ]);
+    return {
+      cities: cities.map((c) => c.city),
+      levels: levels.map((l) => l.level),
+    };
   }
   @Throttle({ default: { ttl: 60000, limit: 20 } })
   @Patch("users/me")
   async update(@Me() u: Actor, @Body() body: unknown) {
     const input = parse(
-      profile.refine((p) => !(p.schoolId && p.schoolRequest)),
+      profile.refine(
+        (p) =>
+          !(p.schoolId && p.schoolRequest) &&
+          (!(p.schoolCity || p.schoolLevel) || !!p.schoolRequest),
+      ),
       body,
     );
     const { classCode: code, birthDate, ...fields } = input;
@@ -406,9 +464,13 @@ export class AuthController {
       ...fields,
       birthDate: birthDate ? new Date(birthDate) : birthDate,
       ...(input.schoolId
-        ? { schoolRequest: null }
+        ? { schoolRequest: null, schoolCity: null, schoolLevel: null }
         : input.schoolRequest
-          ? { schoolId: null }
+          ? {
+              schoolId: null,
+              schoolCity: input.schoolCity ?? null,
+              schoolLevel: input.schoolLevel ?? null,
+            }
           : {}),
     };
     return this.db.$transaction(async (tx) => {

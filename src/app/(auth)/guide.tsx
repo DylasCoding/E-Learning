@@ -132,7 +132,7 @@ export default function QuickGuideScreen() {
           )}
           <View
             style={{
-              marginTop: !isLecturer && step === 1 ? 16 : 48,
+              marginTop: 48,
               maxWidth: isLecturer ? 350 : 320,
             }}
           >

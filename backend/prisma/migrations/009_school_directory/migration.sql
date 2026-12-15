@@ -1,0 +1,2 @@
+ALTER TABLE "School" ADD COLUMN "city" TEXT, ADD COLUMN "level" TEXT;
+ALTER TABLE "User" ADD COLUMN "schoolCity" TEXT, ADD COLUMN "schoolLevel" TEXT;

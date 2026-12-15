@@ -110,6 +110,7 @@ export default function ProfileSetupScreen() {
       return;
     }
 
+    if (useToastStore.getState().toast?.tone === 'warning') useToastStore.getState().hide();
     if (!demo) {
       profile.mutate({
         fullName: fullName.trim(),
@@ -123,6 +124,8 @@ export default function ProfileSetupScreen() {
           : {}),
         schoolId: draft.schoolId,
         schoolRequest: draft.schoolId ? undefined : draft.school.trim(),
+        schoolCity: draft.schoolId ? undefined : draft.schoolCity || undefined,
+        schoolLevel: draft.schoolId ? undefined : draft.schoolLevel || undefined,
       });
       return;
     }
@@ -157,11 +160,7 @@ export default function ProfileSetupScreen() {
                   onPress={() => setAvatarSheetOpen(true)}
                   className="w-24 items-center gap-2 rounded-[16px] border border-border bg-surface px-4 py-[15px] active:bg-slate-50"
                 >
-                  <Avatar
-                    uri={photo.data ?? undefined}
-                    name={fullName || 'NH'}
-                    size="profile"
-                  />
+                  <Avatar uri={photo.data ?? undefined} name={fullName || 'NH'} size="profile" />
                   <Text className="text-[12px] font-semibold text-ink-primary">
                     {upload.isPending ? 'Đang tải' : 'Đổi ảnh'}
                   </Text>
@@ -209,7 +208,10 @@ export default function ProfileSetupScreen() {
                     value={dob}
                     placeholder="DD / MM / YYYY"
                     maxLength={14}
-                    onChangeText={setDob}
+                    onChangeText={(v) => {
+                      setDob(v);
+                      setErrors((e) => ({ ...e, date: '' }));
+                    }}
                     errorText={errors.date}
                     leftIcon={userIcon}
                   />
@@ -269,7 +271,10 @@ export default function ProfileSetupScreen() {
                       label="Mã lớp (không bắt buộc)"
                       errorText={errors.code}
                       value={optionalCode}
-                      onChangeText={(v) => setOptionalCode(v.toUpperCase())}
+                      onChangeText={(v) => {
+                        setOptionalCode(v.toUpperCase());
+                        setErrors((e) => ({ ...e, code: '' }));
+                      }}
                       autoCapitalize="characters"
                       maxLength={demo ? 6 : 12}
                       leftIcon={userIcon}
@@ -297,7 +302,11 @@ export default function ProfileSetupScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <BottomSheet visible={avatarSheetOpen} showHandle={false} onClose={() => setAvatarSheetOpen(false)}>
+      <BottomSheet
+        visible={avatarSheetOpen}
+        showHandle={false}
+        onClose={() => setAvatarSheetOpen(false)}
+      >
         <View className="gap-5">
           <Text className="text-[20px] font-bold text-ink-primary">Thêm ảnh đại diện</Text>
           <View className="w-24 items-center gap-2 self-center rounded-[16px] border border-border py-3.5">

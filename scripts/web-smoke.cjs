@@ -661,8 +661,22 @@ async function main() {
     await fill(a, 'Sự kiện', title);
     await a.getByPlaceholder('YYYY-MM-DDTHH:mm').first().fill(stamp(7));
     await a.getByPlaceholder('YYYY-MM-DDTHH:mm').last().fill(stamp(8));
+    const createdEvent = a.waitForResponse(r => r.url().endsWith('/v1/events') && r.request().method() === 'POST');
     await button(a, 'Lưu sự kiện');
-    await a.getByText(title, { exact: true }).and(a.locator(':not([inert] *)')).first().waitFor();
+    assert.equal((await createdEvent).status(), 201);
+    await a.reload();
+    const event = a.getByText(title, { exact: true }).and(a.locator(':not([inert] *)')).first();
+    const nextEvents = a.getByRole('button', { name: 'Sự kiện tiếp theo', exact: true });
+    for (let skip = 0; ; skip += 50) {
+      await event.or(nextEvents).first().waitFor();
+      if (await event.isVisible()) break;
+      assert.ok(skip < 5000, 'calendar pagination did not reach the new event');
+      const result = a.waitForResponse(r => r.url().includes('/v1/events?') &&
+        new URL(r.url()).searchParams.get('skip') === String(skip + 50));
+      await nextEvents.click();
+      assert.equal((await result).status(), 200);
+    }
+    await event.waitFor();
     for (const p of [a, x]) {
       await p.goto(base + '/messages');
       await p.getByText('Giữ kết nối, cùng nhau tiến bộ.', { exact: true }).waitFor();
@@ -747,19 +761,47 @@ async function main() {
       await screenshot(a, 'F005-current');
       await click(a, 'Tiếp tục');
       await a.getByText('Trường của bạn', { exact: true }).waitFor();
+      await a.getByText('Nhập tên trường để tìm kiếm',{exact:true}).waitFor();
+      await screenshot(a,'F006-empty-current');
+      const searchSchool = a.getByLabel('Tìm trường',{exact:true});
       if(evidence){
-        await a.getByLabel('Tìm trường',{exact:true}).fill('Truong khong ton tai');
-        await a.getByText('Không tìm thấy trường phù hợp',{exact:true}).waitFor();
+        // Hold the actual request long enough to inspect its pending state.
+        let resume;
+        const blocked = new Promise((done) => { resume = done; });
+        const searchPattern = '**/v1/schools?*';
+        await a.route(searchPattern, async (route) => {
+          await blocked;
+          await route.continue();
+        }, {times: 1});
+        try {
+          await searchSchool.fill('Đại học Việt');
+          await a.getByText('Đang tìm trường...', {exact:true}).waitFor();
+          await screenshot(a,'F006-loading-current');
+        } finally {
+          resume();
+        }
+        await a.getByText('Đang tìm trường...', {exact:true}).waitFor({state:'hidden'});
+        await searchSchool.fill('Truong khong ton tai');
+        await a.getByText('Không tìm thấy kết quả phù hợp.',{exact:true}).waitFor();
         await screenshot(a,'F006-error-current');
         await click(a,'Nhập trường thủ công');
-        await a.getByLabel('Tên trường (nhập thủ công)').fill('Đại học Mở Hà Nội');
+        await a.getByLabel('Tên trường',{exact:true}).fill('Đại học Mở Hà Nội');
+        await a.getByLabel('Tỉnh / Thành phố',{exact:true}).fill('Hà Nội');
+        await a.getByLabel('Bậc đào tạo',{exact:true}).fill('Đại học');
         await screenshot(a,'F006-manual-current');
-        await button(a,'Quay lại');
-        await a.getByLabel('Tìm trường',{exact:true}).fill('');
+        await button(a,'Xác nhận');
+        await a.getByText('Đã lưu trường thủ công',{exact:true}).waitFor();
+        await screenshot(a,'F006-confirm-current');
+        await a.getByLabel('Quay lại',{exact:true}).last().click();
       }
+      await searchSchool.fill('Demo');
       await click(a, 'Demo School');
       await screenshot(a, 'F006-current');
       await click(a, 'Tiếp tục');
+      await a.getByLabel('Ngày sinh').fill('31 / 02 / 2005');
+      await button(a,'Lưu');
+      await a.getByText(/Nhập ngày sinh hợp lệ/).waitFor();
+      await screenshot(a,'F011-error-current');
       await a.getByLabel('Ngày sinh').fill('15 / 08 / 2005');
       for(let year=1;year<=4;year++) await button(a,'Năm học');
       await a.getByLabel('Lớp',{exact:true}).fill('UX/UI · 23ITB');
