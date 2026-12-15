@@ -1,7 +1,11 @@
 import { Attachments } from '@/components/ui/Attachments';
 import {useLocalSearchParams} from 'expo-router'
 import {useState} from 'react'
-import {Text} from 'react-native'
+import {File, Paths} from 'expo-file-system'
+import * as Sharing from 'expo-sharing'
+import {useMutation} from '@tanstack/react-query'
+import {apiClient} from '@/services/api'
+import {Text,Platform} from 'react-native'
 import {Button,Card,TextField} from '@/components/ui'
 import {Page,Heading,Hint,Result,Action} from '@/components/layout/Resource'
 import {useAuthStore} from '@/store/useAuthStore'
@@ -48,10 +52,25 @@ function Decision({item,teacher}:{item:Meeting['leaves'][number];teacher:boolean
 }
 function Report({id,risk,teacher}:{id:string;risk:boolean;teacher:boolean}){
  const [from,f]=useState(''),[to,t]=useState(''),[filter,set]=useState(''),[skip,page]=useState(0)
+ const download=useMutation({mutationFn:async(type:string)=>{
+ const bytes=await apiClient.get<ArrayBuffer>('/classes/'+id+'/export/'+type+filter.replace('&','?'),{binary:true})
+ const name='nethoc-report.'+type
+ if(Platform.OS==='web'){
+ const url=URL.createObjectURL(new Blob([bytes],{type:type==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+ const a=document.createElement('a')
+ a.href=url;a.download=name;a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }else{
+ const file=new File(Paths.cache,name)
+ file.write(new Uint8Array(bytes))
+ try{await Sharing.shareAsync(file.uri)}finally{if(file.exists)file.delete()}
+ }
+ }})
  const params='?skip='+skip+filter
  const query=useResource<ReportData>('/classes/'+id+'/report'+params)
  return <>{teacher&&<><TextField label="Từ ngày" value={from} onChangeText={f} placeholder="YYYY-MM-DD"/><TextField label="Đến trước ngày" value={to} onChangeText={t} placeholder="YYYY-MM-DD"/>
  <Button label="Lọc báo cáo" variant="soft" onPress={()=>{page(0);set((from?'&from='+from+'T00:00:00%2B07:00':'')+(to?'&to='+to+'T00:00:00%2B07:00':''))}}/></>}
+ {teacher&&<><Button label="Xuất PDF" loading={download.isPending} onPress={()=>download.mutate('pdf')}/><Button label="Xuất Excel" variant="soft" loading={download.isPending} onPress={()=>download.mutate('xlsx')}/>{download.isError&&<Hint>Không thể xuất báo cáo. Vui lòng thử lại.</Hint>}</>}
  <Result query={query}>{data=><><Heading>{data.className}</Heading>
  <Hint>Đã nộp {data.submitted}/{data.expected} · Phân bố điểm trên trang (&lt;5 / 5–&lt;8 / ≥8) · {data.distribution.join(' / ')}</Hint>
  {!data.rows.length&&<Hint>Chưa có dữ liệu</Hint>}

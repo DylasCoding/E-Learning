@@ -162,6 +162,9 @@ async function main(){
  await x.goto(space)
  await button(x,'Báo cáo lớp')
  await x.getByText(/Trung bình · 9.00/).waitFor()
+ const download=x.waitForEvent('download')
+ await button(x,'Xuất Excel')
+ assert.equal((await download).suggestedFilename(),'nethoc-report.xlsx')
  console.log('attendance leave and report verified')
  for(const p of [a,x]){
  await p.goto(space)

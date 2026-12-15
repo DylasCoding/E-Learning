@@ -1,4 +1,5 @@
 import "dotenv/config";
+import {Exports} from "./exports";
 import { Devices, Delivery } from "./delivery";
 import { Files } from "./files";
 import { Community, Chat } from "./community";
@@ -81,7 +82,7 @@ class Errors implements ExceptionFilter {
 }
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 240 }])],
-  controllers: [
+  controllers: [Exports,
     Health,
     Devices,
     Files,

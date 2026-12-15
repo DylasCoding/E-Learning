@@ -3,6 +3,7 @@ import type { ApiError } from '@/types';
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
+  binary?: boolean;
   timeoutMs?: number;
   token?: string | null;
 }
@@ -29,7 +30,7 @@ export function configureSessionTransport(read: typeof current, refresh: typeof 
 }
 
 async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
-  const { body, headers, timeoutMs = APP_CONFIG.requestTimeoutMs, token = current(), ...rest } = options;
+  const { body, binary, headers, timeoutMs = APP_CONFIG.requestTimeoutMs, token = current(), ...rest } = options;
 
   if (!APP_CONFIG.apiBaseUrl) throw new HttpClientError({ status: 0, message: 'Chưa cấu hình API.' });
   const controller = new AbortController();
@@ -48,6 +49,7 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
+    if (response.ok && binary) return await response.arrayBuffer() as T;
     const contentType = response.headers.get('content-type') ?? '';
     const payload = contentType.includes('application/json')
       ? await response.json()

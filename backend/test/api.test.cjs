@@ -596,3 +596,26 @@ test("authenticated realtime, persisted ack and scheduled delivery once", async 
     sockets.forEach((s) => s.close());
   }
 });
+
+test('private report exports contain real rows, spreadsheet strings are inert',async()=>{
+ const {x,y,a,root}=await joined()
+ await api(root,{name:'=1+2'},x,200,'PATCH')
+ await api(root+'/export/pdf',null,a,403)
+ await api(root+'/export/xlsx',null,y,404)
+ await api(root+'/export/csv',null,x,400)
+ for(const type of ['pdf','xlsx']){
+ const response=await fetch(url+'/v1/'+root+'/export/'+type,{headers:{authorization:'Bearer '+x}})
+ assert.equal(response.status,200)
+ const bytes=Buffer.from(await response.arrayBuffer())
+ if(type==='pdf')assert.equal(bytes.subarray(0,5).toString(),'%PDF-')
+ else{
+ const zip=await require('jszip').loadAsync(bytes)
+ const xml=await zip.file('xl/worksheets/sheet1.xml').async('string')
+ assert.match(xml,/Demo A/)
+ assert.match(xml,/inlineStr.*=1\+2/)
+ assert.ok(!xml.includes('<f>'))
+ }
+ fs.mkdirSync('.local',{recursive:true})
+ fs.writeFileSync('.local/report.'+type,bytes)
+ }
+})

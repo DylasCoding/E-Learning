@@ -45,3 +45,4 @@ example
 .env
 .env.test
 .local/
+dist-native/
