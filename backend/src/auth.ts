@@ -20,6 +20,7 @@ import { Throttle } from "@nestjs/throttler";
 import { Request, Response } from "express";
 import { User, Purpose } from "@prisma/client";
 import { z } from "zod";
+import { resolve } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { createTransport } from "nodemailer";
@@ -203,9 +204,10 @@ export class AuthController {
         cfg.NODE_ENV === "test" ||
         (!process.env.SMTP_URL && cfg.NODE_ENV === "development")
       ) {
-        await mkdir(".local/mail", { recursive: true });
+        const dir = resolve(__dirname, "../.local/mail");
+        await mkdir(dir, { recursive: true });
         await writeFile(
-          ".local/mail/" + digest(user.email) + ".json",
+          resolve(dir, digest(user.email) + ".json"),
           JSON.stringify(message),
           { mode: 0o600 },
         );

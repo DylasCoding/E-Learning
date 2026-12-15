@@ -303,6 +303,60 @@ async function main() {
     assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await a.getByText('Demo A', { exact: true }).first().isVisible());
     console.log('Wide viewport and wrong-role navigation checked');
+    if (!packaged) {
+      const { readFileSync } = require('node:fs');
+      const { randomUUID, createHash } = require('node:crypto');
+      const email = randomUUID() + '@test.invalid';
+      const password = randomUUID();
+      const mail = () =>
+        JSON.parse(
+          readFileSync(
+            'backend/.local/mail/' + createHash('sha256').update(email).digest('hex') + '.json',
+          ),
+        ).text;
+      const signIn = async (pass) => {
+        await a.locator('input').first().fill(email);
+        await a.locator('input[type=password]').first().fill(pass);
+        await click(a, 'Đăng nhập');
+      };
+      const logout = async () => {
+        await a.goto(base + '/profile');
+        await click(a, 'Đăng xuất');
+        await a.getByText('Đăng xuất khỏi Nét Học?', { exact: true }).waitFor();
+        await a.getByRole('button', { name: 'Đăng xuất', exact: true }).last().click();
+        await a.waitForURL((url) => url.pathname === '/login');
+      };
+      await logout();
+      await a.goto(base + '/register');
+      await a.getByLabel('Họ và tên', { exact: true }).fill('QA New Student');
+      await a.getByLabel('Email', { exact: true }).fill(email);
+      await a.getByLabel('Mật khẩu', { exact: true }).fill(password);
+      await click(a, 'Tạo tài khoản');
+      await a.getByText('Kiểm tra hộp thư của bạn', { exact: true }).waitFor();
+      await a.goto(mail());
+      await click(a, 'Xác nhận');
+      await a.waitForURL((url) => url.pathname === '/login');
+      await signIn(password);
+      await a.getByLabel('Mã sinh viên').fill('S01');
+      await click(a, 'Demo School');
+      await click(a, 'Lưu thay đổi');
+      await a.getByText('Cá nhân', { exact: true }).first().waitFor();
+      await logout();
+      await a.goto(base + '/forgot-password');
+      await a.locator('input').first().fill(email);
+      await a.getByRole('button').filter({ hasText: /Gửi/ }).click();
+      await a.waitForURL((url) => url.pathname === '/login');
+      await a.goto(mail());
+      const changed = randomUUID();
+      await a.locator('input[type=password]').fill(changed);
+      await click(a, 'Xác nhận');
+      await a.waitForURL((url) => url.pathname === '/login');
+      await signIn(changed);
+      await click(a, 'Cá nhân');
+      await a.getByText('QA New Student', { exact: true }).and(a.locator(':not([inert] *)')).waitFor();
+      assert.equal(await a.getByText('Demo A', { exact: true }).count(), 0);
+      console.log('Sign-up, verification, school setup, account change, logout and reset verified');
+    }
     assert.deepEqual(errors, []);
   } catch (e) {
     const page = browser?.contexts().at(-1)?.pages().at(-1);
