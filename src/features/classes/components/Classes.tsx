@@ -67,6 +67,7 @@ export function ClassSpace(){
  {teacher?<><Button label="Quản lý sinh viên" onPress={()=>go(R.LECTURER_CLASS.STUDENTS,id)}/>
  {!c.archived&&<Button label="Cài đặt lớp" variant="soft" onPress={()=>go(R.LECTURER_CLASS.SETTINGS,id)}/>}</>:<Roster id={id}/>}
  <Button label="Bài học" variant="soft" onPress={()=>go(teacher?R.LECTURER_LESSONS.MANAGE:R.STUDENT_LESSONS.LIST,undefined,{classId:id})}/>
+ {teacher&&<Button label="Bài tập của lớp" variant="soft" onPress={()=>go(R.LECTURER_ASSIGNMENTS.LIST,undefined,{classId:id})}/>}
  <Board id={id}/>
  {!c.archived&&<Button variant="ghost" label={teacher?'Lưu trữ lớp':'Rời lớp'} onPress={()=>set(true)}/>}
  {leave.error&&<Hint>Không thể cập nhật. Hãy thử lại.</Hint>}

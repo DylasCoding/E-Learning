@@ -1,3 +1,5 @@
+import { WorkList } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import {
@@ -32,6 +34,9 @@ const STATUS_FILTERS = ['Tất cả trạng thái', 'Đang mở', 'Đã đóng']
  * F069 (Danh sách bài đã giao: Mặc định & Rỗng) + F070 (BottomSheet Chọn loại bài)
  */
 export default function LecturerAssignmentsListScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList />;
+}
+function DemoScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const storeAssignments = useMockDbStore((s) => s.assignments);
 

@@ -1,3 +1,5 @@
+import { WorkForm } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Pencil } from 'lucide-react-native';
@@ -26,6 +28,9 @@ const QUESTION_TYPES = [
  * F073 — Soạn câu hỏi (Đang sửa · Câu 4 + TOAST saveq)
  */
 export default function QuizQuestionsEditorScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkForm quiz />;
+}
+function DemoScreen() {
   const { title, addedCount } = useLocalSearchParams<{ title?: string; addedCount?: string }>();
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);

@@ -1,3 +1,5 @@
+import { WorkForm } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, HelpCircle } from 'lucide-react-native';
@@ -25,6 +27,9 @@ const DIFFICULTIES = ['Mọi độ khó', 'Cơ bản', 'Trung bình', 'Vận d�
  * F074 — Ngân hàng câu hỏi (Mặc định · Rỗng · Đã chọn N câu hỏi)
  */
 export default function QuestionBankScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkForm quiz />;
+}
+function DemoScreen() {
   const { quizTitle } = useLocalSearchParams<{ quizTitle?: string }>();
   const showToast = useToastStore((s) => s.show);
 

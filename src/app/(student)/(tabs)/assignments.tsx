@@ -1,3 +1,5 @@
+import { WorkList } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { ChevronDown, ClipboardList } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -18,6 +20,9 @@ type AssignmentTab = 'todo' | 'submitted' | 'overdue';
  * Khớp từng chi tiết Figma node 759:23577
  */
 export default function StudentAssignmentsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList tab />;
+}
+function DemoScreen() {
   const [tab, setTab] = useState<AssignmentTab>('todo');
   const [classFilterIdx, setClassFilterIdx] = useState(0);
 

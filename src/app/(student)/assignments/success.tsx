@@ -1,3 +1,5 @@
+import { WorkList } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2 } from 'lucide-react-native';
 import { Text, View } from 'react-native';
@@ -11,6 +13,9 @@ import { NetHocColors } from '@/constants/theme';
  * F036 — Nộp bài thành công (Nộp đúng hạn / Nộp muộn)
  */
 export default function EssaySubmitSuccessScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList />;
+}
+function DemoScreen() {
   const { late } = useLocalSearchParams<{ late?: string }>();
   const isLate = late === '1';
 

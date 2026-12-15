@@ -1,3 +1,5 @@
+import { WorkDetail } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
@@ -19,6 +21,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F081 — Phân tích câu hỏi (Mặc định · 40 lượt làm)
  */
 export default function QuestionAnalysisScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { title } = useLocalSearchParams<{ id?: string; title?: string }>();
   const [selectedQuestion, setSelectedQuestion] = useState<QuestionAnalysisItem | null>(null);
 

@@ -218,3 +218,124 @@ test("visibility, notes, progress and archive", async () => {
   await api(root, { archived: true }, x, 200, "PATCH");
   await api(link + "/comments", { content: "blocked" }, a, 409);
 });
+
+function essay(overrides = {}) {
+  return {
+    title: "Essay",
+    instructions: "Explain",
+    kind: "essay",
+    opensAt: new Date(Date.now() - 60000).toISOString(),
+    dueAt: new Date(Date.now() + 3600000).toISOString(),
+    published: true,
+    ...overrides,
+  };
+}
+test("targeted essay, retry and graded revision", async () => {
+  const { root, x, a, b, y, join, studentId } = await joined();
+  await join(b);
+  const add = (data) => api(root + "/assignments", essay(data), x);
+  const task = await add({ targetIds: [studentId], published: false });
+  const path = "assignments/" + task.id;
+  await api(path, null, a, 404);
+  await api(path + "/publish", {}, x);
+  await api(path, null, b, 404);
+  const body = { content: "A", requestId: randomUUID() };
+  const submit = () => api(path + "/submissions", body, a);
+  const [s, t] = await Promise.all([submit(), submit()]);
+  assert.equal(s.id, t.id);
+  await api(
+    path + "/submissions",
+    { ...body, requestId: randomUUID() },
+    a,
+    409,
+  );
+  const target = "submissions/" + s.id;
+  const grade = { score: 8, feedback: "Good" };
+  await api(target + "/grade", grade, y, 404);
+  await api(target + "/grade", { ...grade, score: 11 }, x, 400);
+  await api(target + "/grade", grade, x);
+  assert.deepEqual((await api(path, null, a)).submissions[0].grades, []);
+  await api(target + "/release", {}, x);
+  assert.equal((await api(path, null, a)).submissions[0].grades[0].score, 8);
+  const late = await add({ dueAt: new Date(Date.now() - 10000).toISOString() });
+  await api("assignments/" + late.id + "/submissions", body, a, 409);
+  const repeated = await add({ resubmit: true });
+  for (const who of [a, b, a])
+    await api(
+      "assignments/" + repeated.id + "/submissions",
+      { ...body, requestId: randomUUID() },
+      who,
+    );
+  assert.equal(
+    (await api("assignments/" + repeated.id, null, x)).submittedCount,
+    2,
+  );
+});
+test("quiz attempts never trust client scores, deadlines or forged keys", async () => {
+  const { root, x, a, b, join } = await joined();
+  await join(b);
+  const q = {
+    type: "single",
+    prompt: "Q1",
+    options: ["y", "n"],
+    key: ["y"],
+    explanation: "why",
+  };
+  const input = essay({
+    kind: "quiz",
+    questions: [
+      q,
+      { ...q, type: "multiple", key: ["y", "n"] },
+      { ...q, type: "short", options: [], key: ["Ok"] },
+    ],
+    attemptsAllowed: 2,
+    showKeys: true,
+  });
+  const task = await api(root + "/assignments", input, x);
+  const path = "assignments/" + task.id;
+  assert.ok(!(await api(path, null, a)).questions);
+  const start = () => api(path + "/attempts", {}, a);
+  const at = await start(),
+    url = "attempts/" + at.id;
+  assert.equal(at.id, (await start()).id);
+  assert.ok(!at.questions[0].key && !at.questions[0].explanation);
+  await api(url, null, b, 404);
+  await api(url, { score: 10, answers: [] }, a, 400, "PATCH");
+  await api(url, { answers: [["z"], [], []] }, a, 400, "PATCH");
+  const values = [["y"], ["n", "y"], [" ok "]];
+  await api(url, { answers: values }, a, 200, "PATCH");
+  assert.deepEqual((await api(url, null, a)).answers, values);
+  const end = () => api(url + "/submit", {}, a);
+  const [r, s] = await Promise.all([end(), end()]);
+  assert.equal(r.finishedAt, s.finishedAt);
+  assert.equal(r.score, null);
+  assert.ok(!r.questions[0].key);
+  const second = await start();
+  await db.attempt.update({
+    where: { id: second.id },
+    data: { expiresAt: new Date(0) },
+  });
+  await api("attempts/" + second.id, { answers: values }, a, 409, "PATCH");
+  await api("attempts/" + second.id, null, a);
+  await api(path + "/attempts", {}, a, 409);
+  await api(path + "/release", {}, x);
+  assert.equal((await api(url, null, a)).score, 10);
+  const different = await api(
+    root + "/assignments",
+    { ...input, questions: [{ ...q, prompt: "Another" }] },
+    x,
+  );
+  const final = await api("assignments/" + different.id + "/attempts", {}, b);
+  assert.equal(final.questions[0].prompt, "Another");
+  const done = await api(
+    "attempts/" + final.id + "/submit",
+    { answers: [["y"]] },
+    b,
+  );
+  assert.deepEqual(done.answers, [["y"]]);
+  assert.deepEqual(
+    (await api("attempts/" + final.id + "/submit", { answers: [["n"]] }, b))
+      .answers,
+    [["y"]],
+  );
+});

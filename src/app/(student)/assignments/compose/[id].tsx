@@ -1,3 +1,5 @@
+import { WorkDetail , useAssignmentFlowStore } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -24,7 +26,6 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button, Card, ConfirmModal, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore } from '@/features/assignments';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 
@@ -32,6 +33,9 @@ import { useToastStore } from '@/store';
  * F033 (Soạn bài làm · Đang tải lên · Lỗi tệp quá lớn) + F033-D (Bản nháp) + F035 (Modal xác nhận nộp)
  */
 export default function ComposeEssayScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const assignmentId = id ?? 'asg-1';
 

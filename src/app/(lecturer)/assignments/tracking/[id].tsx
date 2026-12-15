@@ -1,3 +1,5 @@
+import { WorkDetail } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
@@ -19,6 +21,9 @@ type TrackingTab = 'submitted' | 'missing' | 'late';
  * F076 — Theo dõi nộp bài (Mặc định · Tab Chưa nộp + TOAST remind)
  */
 export default function AssignmentTrackingScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { title } = useLocalSearchParams<{ id?: string; title?: string }>();
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);

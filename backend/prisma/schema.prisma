@@ -32,6 +32,17 @@ model School {
 }
 
 model User {
+  events        Event[]
+  votes         Vote[]
+  answers       Answer[]
+  questions     Question[]
+  messages      Message[]
+  participants  Participant[]
+  attempts      Attempt[]
+  bank          BankItem[]
+  grades        Grade[]
+  submissions   Submission[]
+  targets       Target[]
   notifications Notification[]
   notes         Note[]
   progress      Progress[]
@@ -82,6 +93,8 @@ model Challenge {
 }
 
 model Class {
+  conversations Conversation[]
+  assignments   Assignment[]
   chapters      Chapter[]
   announcements Announcement[]
   id            String         @id @default(uuid())
@@ -99,6 +112,7 @@ model Class {
   enrollments   Enrollment[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+  events        Event[]
 
   @@index([lecturerId, archived])
 }
@@ -154,6 +168,7 @@ model Chapter {
 }
 
 model Lesson {
+  questions Question[]
   notes     Note[]
   progress  Progress[]
   chapterId String
@@ -207,4 +222,186 @@ model Notification {
 
   @@unique([userId, event])
   @@index([userId, createdAt])
+}
+
+model Assignment {
+  attempts        Attempt[]
+  submissions     Submission[]
+  targets         Target[]
+  classId         String
+  class           Class        @relation(fields: [classId], references: [id])
+  id              String       @id @default(uuid())
+  kind            String
+  title           String
+  instructions    String
+  opensAt         DateTime
+  dueAt           DateTime
+  late            Boolean
+  resubmit        Boolean
+  published       Boolean
+  duration        Int
+  attemptsAllowed Int
+  released        Boolean
+  showKeys        Boolean
+  questions       Json
+  createdAt       DateTime     @default(now())
+
+  @@index([classId, dueAt])
+}
+
+model Target {
+  studentId    String
+  student      User       @relation(fields: [studentId], references: [id])
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+
+  @@id([assignmentId, studentId])
+}
+
+model Submission {
+  grades       Grade[]
+  studentId    String
+  student      User       @relation(fields: [studentId], references: [id])
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  id           String     @id @default(uuid())
+  requestId    String
+  content      String
+  link         String?
+  late         Boolean
+  createdAt    DateTime   @default(now())
+
+  @@unique([assignmentId, studentId, requestId])
+  @@index([assignmentId, studentId, createdAt])
+}
+
+model Grade {
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id])
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id])
+  id           String     @id @default(uuid())
+  score        Float
+  feedback     String
+  state        String
+  createdAt    DateTime   @default(now())
+
+  @@index([submissionId, createdAt])
+}
+
+model BankItem {
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id])
+  id      String @id @default(uuid())
+  data    Json
+
+  @@index([ownerId])
+}
+
+model Attempt {
+  studentId    String
+  student      User       @relation(fields: [studentId], references: [id])
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  id           String     @id @default(uuid())
+  number       Int
+  snapshot     Json
+  answers      Json
+  startedAt    DateTime
+  expiresAt    DateTime
+  finishedAt   DateTime?
+  score        Float?
+
+  @@unique([assignmentId, studentId, number])
+}
+
+model Conversation {
+  messages     Message[]
+  participants Participant[]
+  classId      String
+  class        Class         @relation(fields: [classId], references: [id])
+  id           String        @id @default(uuid())
+  key          String        @unique
+  group        Boolean
+  createdAt    DateTime      @default(now())
+
+  @@index([classId])
+}
+
+model Participant {
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  cursor         Int          @default(0)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  senderId        String
+  sender          User         @relation(fields: [senderId], references: [id])
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id])
+  id              String       @id @default(uuid())
+  seq             Int          @unique @default(autoincrement())
+  clientMessageId String
+  content         String
+  pinned          Boolean      @default(false)
+  deleted         Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+
+  @@unique([conversationId, senderId, clientMessageId])
+  @@index([conversationId, seq])
+}
+
+model Question {
+  answers   Answer[]
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([lessonId])
+}
+
+model Answer {
+  votes      Vote[]
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id])
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id])
+  id         String   @id @default(uuid())
+  content    String
+  accepted   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([questionId])
+}
+
+model Vote {
+  answerId String
+  answer   Answer @relation(fields: [answerId], references: [id])
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+
+  @@id([answerId, userId])
+}
+
+model Event {
+  ownerId  String
+  owner    User     @relation(fields: [ownerId], references: [id])
+  id       String   @id @default(uuid())
+  classId  String?
+  class    Class?   @relation(fields: [classId], references: [id])
+  title    String
+  startsAt DateTime
+  endsAt   DateTime
+
+  @@index([ownerId, startsAt])
+  @@index([classId, startsAt])
 }

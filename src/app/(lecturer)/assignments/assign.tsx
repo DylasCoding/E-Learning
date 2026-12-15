@@ -1,3 +1,5 @@
+import { WorkForm } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, Check, CheckCircle2, Clock } from 'lucide-react-native';
@@ -21,6 +23,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F075 (Giao bài: Chọn nhiều lớp & Lỗi hạn nộp trước ngày mở) + F075-S (Giao bài thành công)
  */
 export default function AssignToClassesScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkForm />;
+}
+function DemoScreen() {
   const { title, type, meta } = useLocalSearchParams<{
     title?: string;
     type?: string;

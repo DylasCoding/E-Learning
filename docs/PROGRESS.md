@@ -29,3 +29,8 @@ G1 passed. npm test (4/4), npx tsc --noEmit, npm run lint (duplicate import fixe
 Migration 002_content. Owner publication, pinned board and comments, chapter/lesson publishing, availability, private timestamped notes and completion. Immediate notifications written in transaction. Tests include denied direct access, draft and future visibility, isolation and archive. Backend npm test 7/7 and lint pass. Root npm test 4/4, tsc, Expo lint, web export exit 0. Chrome completed the lesson but the original text assertion matched both status and button. Target the button specifically on rerun. Remaining native media and file library under P12. Home preview currently shows the newest class board.
 
 Chrome repeat passed, including board visibility and learning completion. Next P11.3–4.
+
+## P11.3–4 · assessment verification
+Migration 003_assessments. Versioned essay attempts, unique retry keys, target validation, draft grade revisions and explicit release, bank, three question types, snapshots, partial answers and server scoring/expiry. API test initially caught whitespace loss on resume. Fixed by preserving input and normalizing only at scoring. Release additionally withholds keys until no more retries or past due. Added atomic optional final answer payload plus duplicate check. Backend build/lint/tests 9/9 passed. Chrome found the minute-precision form wasn't emitting seconds required by the API. Corrected offset serialization, rerunning. P11.6 independent schema in parallel with web check.
+
+Root tsc, Expo lint, tests, export and Chrome passed after date fix, including published feedback after reload. Windows locked the Prisma DLL during Chrome smoke. Sequence generation after browser exit. P11.5–6 next.

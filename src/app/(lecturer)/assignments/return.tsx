@@ -1,3 +1,5 @@
+import { WorkList } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { submissionOwner , formatScoreVi } from '@/features/lecturer/phase7MockData';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -32,6 +34,9 @@ const QUICK_COMMENTS = [
  * F079 (Nhận xét & trả bài: Một sinh viên / Trả nhiều bài) + F079-S (Đã trả bài thành công)
  */
 export default function ReturnSubmissionsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList />;
+}
+function DemoScreen() {
   const gradeAssignment = useMockDbStore((s) => s.gradeAssignment);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);

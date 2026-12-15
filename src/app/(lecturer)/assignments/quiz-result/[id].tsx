@@ -1,3 +1,5 @@
+import { WorkDetail } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Search } from 'lucide-react-native';
@@ -25,6 +27,9 @@ const DISTRIBUTION = [
  * F080 — Kết quả bài kiểm tra (Chưa công bố · Chỉ giảng viên xem & Đã công bố · Sinh viên thấy kết quả)
  */
 export default function QuizClassResultsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { id, title } = useLocalSearchParams<{ id?: string; title?: string }>();
   const showToast = useToastStore((s) => s.show);
 

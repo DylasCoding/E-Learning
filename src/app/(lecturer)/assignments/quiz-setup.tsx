@@ -1,3 +1,5 @@
+import { WorkForm } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
@@ -18,6 +20,9 @@ const ATTEMPT_OPTIONS = ['1 lần', '2 lần', '3 lần', 'Không giới hạn']
  * F072 — Thiết lập bài kiểm tra (Bước 1/3)
  */
 export default function QuizSetupScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkForm quiz />;
+}
+function DemoScreen() {
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 

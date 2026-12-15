@@ -1,3 +1,5 @@
+import { WorkDetail , useAssignmentFlowStore } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Paperclip } from 'lucide-react-native';
@@ -8,7 +10,6 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore } from '@/features/assignments';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 import { cn } from '@/utils';
@@ -20,6 +21,9 @@ type EssayPreviewStatus = 'todo' | 'submitted' | 'returned' | 'graded';
  * Khớp Figma node 759:23716
  */
 export default function EssayDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const assignments = useMockDbStore((s) => s.assignments);
   const drafts = useAssignmentFlowStore((s) => s.essayDrafts);

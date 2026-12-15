@@ -1,3 +1,5 @@
+import { AttemptPage , useAssignmentFlowStore, quizQuestions } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, XCircle } from 'lucide-react-native';
@@ -7,12 +9,14 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore, quizQuestions } from '@/features/assignments';
 
 /**
  * F044 — Xem lại bài & nhận xét (Đáp án và giải thích)
  */
 export default function QuizReviewScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage />;
+}
+function DemoScreen() {
   const quizId = useLocalSearchParams<{ id: string }>().id;
   const questions = quizQuestions(quizId);
   const lastResult = useAssignmentFlowStore((s) => s.lastQuizResult);

@@ -1,3 +1,5 @@
+import { WorkList } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { CheckCircle2, ChevronDown } from 'lucide-react-native';
@@ -21,6 +23,9 @@ const SORT_FILTERS = ['Hạn sớm nhất', 'Mới nộp nhất'] as const;
  * F077 — Hàng đợi chấm bài (Tab 3 Giảng viên: 20 bài chờ chấm & Trạng thái rỗng sau khi chấm hết)
  */
 export default function LecturerGradingQueueTab() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList tab />;
+}
+function DemoScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showToast = useToastStore((s) => s.show);
 

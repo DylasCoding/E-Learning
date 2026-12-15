@@ -1,3 +1,5 @@
+import { WorkForm } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CloudUpload, Paperclip, X } from 'lucide-react-native';
@@ -15,6 +17,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F071 — Tạo bài tập tự luận (Nháp · Đã lưu lúc 09:40 & Lỗi · Thiếu trường bắt buộc)
  */
 export default function CreateEssayAssignmentScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkForm />;
+}
+function DemoScreen() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);

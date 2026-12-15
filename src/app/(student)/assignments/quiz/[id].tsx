@@ -1,3 +1,5 @@
+import { WorkDetail , quizQuestions } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ClipboardCheck } from 'lucide-react-native';
@@ -8,7 +10,6 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { quizQuestions } from '@/features/assignments';
 import { cn } from '@/utils';
 
 type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
@@ -18,6 +19,9 @@ type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
  * Khớp từng chi tiết Figma node 759:24128
  */
 export default function QuizIntroScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
   const questions = quizQuestions(quizId);

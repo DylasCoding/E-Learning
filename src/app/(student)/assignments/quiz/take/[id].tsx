@@ -1,3 +1,9 @@
+import { AttemptPage ,
+  gradeQuiz,
+  useAssignmentFlowStore,
+  quizQuestions,
+} from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { useRef , useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,11 +14,6 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, BottomSheet, Button, ConfirmModal } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import {
-  gradeQuiz,
-  useAssignmentFlowStore,
-  quizQuestions,
-} from '@/features/assignments';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 import { cn } from '@/utils';
@@ -30,6 +31,9 @@ function formatTimer(sec: number): string {
  * F041 (Danh sách câu hỏi) · F042 (Xác nhận nộp & Tự động nộp khi hết giờ)
  */
 export default function QuizTakeScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
   const questions = quizQuestions(quizId);

@@ -1,3 +1,5 @@
+import { WorkDetail } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { submissionOwner ,
   formatScoreVi,
   INITIAL_TRACKING_SUBMISSIONS,
@@ -65,6 +67,9 @@ const INITIAL_RUBRIC: RubricCriterion[] = [
  * F078 — Chấm bài tự luận (Đang chấm · Điểm chưa lưu & Đã chấm · Đã lưu, chưa trả)
  */
 export default function GradeEssaySubmissionScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const gradeAssignment = useMockDbStore((s) => s.gradeAssignment);
   const showToast = useToastStore((s) => s.show);
