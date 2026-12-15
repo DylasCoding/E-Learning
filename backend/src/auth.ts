@@ -16,6 +16,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
+import { classCode, joinClass } from "./enrollment";
 import { Throttle } from "@nestjs/throttler";
 import { Request, Response } from "express";
 import { User, Purpose } from "@prisma/client";
@@ -51,6 +52,17 @@ const profile = z.strictObject({
   fullName: name.optional(),
   schoolId: id.optional(),
   schoolRequest: name.optional(),
+  classCode: classCode.optional(),
+  birthDate: z.iso
+    .date()
+    .refine(
+      (value) =>
+        value >= "0001-01-01" &&
+        value <= new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10),
+    )
+    .nullable()
+    .optional(),
+  academicYear: z.number().int().min(1).max(4).nullable().optional(),
   studentCode: z.union([name, z.literal("")]).optional(),
   department: z.union([name, z.literal("")]).optional(),
   phone: z
@@ -72,6 +84,8 @@ function safe(u: User & { school?: { name: string } | null }) {
     role,
     fullName,
     studentCode,
+    birthDate,
+    academicYear,
     department,
     phone,
     createdAt,
@@ -85,6 +99,8 @@ function safe(u: User & { school?: { name: string } | null }) {
     role,
     fullName,
     studentCode,
+    birthDate,
+    academicYear,
     department,
     phone,
     createdAt,
@@ -373,26 +389,38 @@ export class AuthController {
   @Get("schools") schools() {
     return this.db.school.findMany({ orderBy: { name: "asc" }, take: 100 });
   }
-  @Patch("users/me") async update(@Me() u: Actor, @Body() body: unknown) {
+  @Throttle({ default: { ttl: 60000, limit: 20 } })
+  @Patch("users/me")
+  async update(@Me() u: Actor, @Body() body: unknown) {
     const input = parse(
       profile.refine((p) => !(p.schoolId && p.schoolRequest)),
       body,
     );
+    const { classCode: code, birthDate, ...fields } = input;
+    if (
+      u.role !== "student" &&
+      (code || birthDate !== undefined || fields.academicYear !== undefined)
+    )
+      throw new ForbiddenException();
     const data = {
-      ...input,
+      ...fields,
+      birthDate: birthDate ? new Date(birthDate) : birthDate,
       ...(input.schoolId
         ? { schoolRequest: null }
         : input.schoolRequest
           ? { schoolId: null }
           : {}),
     };
-    return safe(
-      await this.db.user.update({
-        where: { id: u.id },
-        data,
-        include: { school: true },
-      }),
-    );
+    return this.db.$transaction(async (tx) => {
+      if (code) await joinClass(tx, u.id, code);
+      return safe(
+        await tx.user.update({
+          where: { id: u.id },
+          data,
+          include: { school: true },
+        }),
+      );
+    });
   }
   @Post("auth/change-password") async change(
     @Me() u: Actor,

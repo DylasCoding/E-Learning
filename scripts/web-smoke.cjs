@@ -12,7 +12,7 @@ const evidence = process.env.NETHOC_SCREENSHOTS;
 async function screenshot(page, name) {
   if (!evidence) return;
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.getByText(/^Chào mừng trở lại|^Đã lưu ghi chú bài học/).first().waitFor({ state: 'hidden' });
+  await page.getByText(/^Chào mừng trở lại,|^Đã lưu ghi chú bài học/).first().waitFor({ state: 'hidden' });
   await page.evaluate(() => document.activeElement?.blur());
   await page.screenshot({ path: resolve(evidence, name + '.png'), animations: 'disabled' });
 }
@@ -167,6 +167,28 @@ async function main() {
       page.on('response', (r) => {
         if (r.status() >= 400) console.log(r.status(), new URL(r.url()).pathname);
       });
+      if (evidence && account==='a') {
+        await page.goto(base+'/splash');
+        await page.getByText('Nét Học - Kết nối lớp học, nuôi dưỡng tương lai',{exact:true}).waitFor();
+        await screenshot(page,'F001-current');
+        await page.waitForURL(url=>url.pathname==='/intro');
+        for(const [idx,heading] of ['Lớp học trong túi','Giao bài, nộp bài dễ dàng','Theo dõi điểm và tiến độ'].entries()){
+          await page.getByText(heading,{exact:true}).waitFor();
+          await screenshot(page,'F00'+(idx+2)+'-current');
+          await page.getByRole('button',{name:idx===2?'Bắt đầu':'Tiếp',exact:true}).click();
+        }
+        await page.waitForURL((url)=>url.pathname==='/login');
+        await page.goto(base+'/splash');
+        await page.waitForURL((url)=>url.pathname==='/login');
+        await page.getByLabel('Email',{exact:true}).fill('anhnm.23itb@vku.udn.vn');
+        await page.locator('input[type=password]').fill('testonly');
+        await screenshot(page,'FA01-current');
+        await page.getByLabel('Email',{exact:true}).fill('absent@test.invalid');
+        await page.locator('input[type=password]').fill('not-a-real-password');
+        await page.getByText('Đăng nhập',{exact:true}).last().click();
+        await page.getByText(/Email hoặc mật khẩu không chính xác/).waitFor();
+        await screenshot(page,'FA01b-current');
+      }
       await page.goto(base + '/login');
       await page
         .locator('input')
@@ -699,36 +721,87 @@ async function main() {
       };
       await logout();
       await a.goto(base + '/register');
+      await a.getByLabel('Họ và tên', {exact:true}).waitFor();
+      await screenshot(a,'FA02-current');
+      if(evidence){
+        await click(a,'Tạo tài khoản');
+        await a.getByText('Vui lòng nhập họ và tên.',{exact:true}).waitFor();
+        await screenshot(a,'FA02c-current');
+      }
       await a.getByLabel('Họ và tên', { exact: true }).fill('QA New Student');
       await a.getByLabel('Email', { exact: true }).fill(email);
       await a.getByLabel('Mật khẩu', { exact: true }).fill(password);
+      await screenshot(a,'FA02d-current');
       await click(a, 'Tạo tài khoản');
       await a.getByText('Kiểm tra hộp thư của bạn', { exact: true }).waitFor();
+      await screenshot(a,'FA02b-current');
+      await button(a,'Gửi lại email');
+      await a.getByText('Đã tiếp nhận yêu cầu',{exact:true}).waitFor();
       await a.goto(mail());
       await click(a, 'Xác nhận');
       await a.waitForURL((url) => url.pathname === '/login');
       await signIn(password);
       await a.getByText('Bạn đến với vai trò nào?', { exact: true }).waitFor();
+      await screenshot(a, 'F005-default-current');
+      await click(a, 'Tôi là Sinh viên');
       await screenshot(a, 'F005-current');
       await click(a, 'Tiếp tục');
       await a.getByText('Trường của bạn', { exact: true }).waitFor();
+      if(evidence){
+        await a.getByLabel('Tìm trường',{exact:true}).fill('Truong khong ton tai');
+        await a.getByText('Không tìm thấy trường phù hợp',{exact:true}).waitFor();
+        await screenshot(a,'F006-error-current');
+        await click(a,'Nhập trường thủ công');
+        await a.getByLabel('Tên trường (nhập thủ công)').fill('Đại học Mở Hà Nội');
+        await screenshot(a,'F006-manual-current');
+        await button(a,'Quay lại');
+        await a.getByLabel('Tìm trường',{exact:true}).fill('');
+      }
       await click(a, 'Demo School');
       await screenshot(a, 'F006-current');
       await click(a, 'Tiếp tục');
-      await a.getByLabel('Mã sinh viên').fill('S01');
+      await a.getByLabel('Ngày sinh').fill('15 / 08 / 2005');
+      for(let year=1;year<=4;year++) await button(a,'Năm học');
+      await a.getByLabel('Lớp',{exact:true}).fill('UX/UI · 23ITB');
+      await a.getByLabel('Mã lớp (không bắt buộc)').fill(code);
       await screenshot(a, 'F011-current');
+      await click(a,'Đổi ảnh');
+      await a.getByText('Thêm ảnh đại diện',{exact:true}).waitFor();
+      await screenshot(a,'F011-avatar-current');
+      const chooser=a.waitForEvent('filechooser');
+      await button(a,'Chọn từ thư viện');
+      const uploaded=a.waitForResponse(r=>r.url().endsWith('/bytes')&&r.request().method()==='POST');
+      await (await chooser).setFiles(resolve('assets/images/favicon.png'));
+      assert.equal((await uploaded).status(),201);
+      await a.getByText('Đổi ảnh',{exact:true}).waitFor();
       await click(a, 'Lưu');
       await a.getByText('Nhắc bạn đúng lúc', { exact: true }).waitFor();
       await screenshot(a, 'F007-current');
-      await click(a, 'Để sau');
+      await button(a,'Cho phép');
+      await a.getByText(/muốn gửi thông báo/).waitFor();
+      await screenshot(a,'F007-prompt-current');
+      await button(a,'Không cho phép');
       await a.getByText('Ảnh, QR & tệp', { exact: true }).waitFor();
       await screenshot(a, 'F008-current');
-      await click(a, 'Để sau');
+      await button(a,'Cho phép');
+      await a.getByText(/muốn truy cập Máy ảnh/).waitFor();
+      await screenshot(a,'F008-camera-current');
+      await button(a,'Không cho phép');
+      await a.getByText(/muốn truy cập Thư viện ảnh/).waitFor();
+      await screenshot(a,'F008-library-current');
+      await button(a,'Không cho phép');
+      for (const [idx,heading] of ['Lớp học của bạn ở đây','Nộp bài dễ dàng','Theo dõi tiến độ học tập'].entries()){
+        await a.getByText(heading,{exact:true}).waitFor();
+        await screenshot(a,'F009-'+(idx+1)+'-current');
+        if(idx<2)await button(a,'Tiếp');
+      }
       await click(a, 'Bỏ qua');
       await a.waitForURL((url) => url.pathname === '/');
       await a.getByText('Cá nhân', { exact: true }).first().waitFor();
       await logout();
       await a.goto(base + '/forgot-password');
+      await a.getByText('Khôi phục tài khoản',{exact:true}).waitFor();
+      await screenshot(a,'FA03-current');
       await a.locator('input').first().fill(email);
       await a.getByRole('button').filter({ hasText: /Gửi/ }).click();
       await a.waitForURL((url) => url.pathname === '/login');
@@ -741,6 +814,12 @@ async function main() {
       await click(a, 'Cá nhân');
       await a.getByText('QA New Student', { exact: true }).and(a.locator(':not([inert] *)')).waitFor();
       assert.equal(await a.getByText('Demo A', { exact: true }).count(), 0);
+      await a.getByText('Năm 4 · UX/UI · 23ITB',{exact:true}).waitFor();
+      await a.locator('img[src^="data:image/png"]').first().waitFor({state:'attached'});
+      await click(a,'Chỉnh sửa hồ sơ');
+      await a.getByLabel('Mã sinh viên').fill('S01');
+      await button(a,'Lưu thay đổi');
+      await a.getByText('Năm 4 · UX/UI · 23ITB · S01',{exact:true}).waitFor();
       console.log('Sign-up, verification, school setup, account change, logout and reset verified');
     }
     await captureBaseline(browser, { title, code });

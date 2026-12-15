@@ -1,3 +1,4 @@
+import { useProfilePhoto } from '@/features/profile/useProfilePhoto';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import {
@@ -88,6 +89,7 @@ function DemoAccount({ role }: { role: 'student' | 'lecturer' }) {
 function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 'lecturer' }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
+  const {photo}=useProfilePhoto();
   const user = useAuthStore((s) => s.user);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
   const logout = useAuthStore((s) => s.logout);
@@ -156,7 +158,7 @@ function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 
         {/* Top User Summary Card matching Figma F094 */}
         <View className="gap-[12px] rounded-[16px] border border-border bg-surface p-[15px]">
           <View className="flex-row items-center gap-[12px]">
-            <Avatar name={displayName} size="lg" />
+            <Avatar uri={photo.data??undefined} name={displayName} size="lg" />
             <View className="flex-1 gap-0.5">
               <Text className="text-[18px] font-bold text-ink-primary">{displayName}</Text>
               {isLecturer ? (
@@ -181,7 +183,7 @@ function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 
           </View>
 
           <Text className="text-[13px] leading-[18px] text-ink-secondary">
-            {[user?.department, !isLecturer && user?.studentCode].filter(Boolean).join(' · ') ||
+            {[user?.academicYear && 'Năm '+user.academicYear,user?.department, !isLecturer && user?.studentCode].filter(Boolean).join(' · ') ||
               user?.school ||
               user?.email}
           </Text>

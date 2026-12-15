@@ -1,3 +1,4 @@
+import { useProfilePhoto } from '@/features/profile/useProfilePhoto';
 import { useQuery } from '@tanstack/react-query';
 import { APP_CONFIG } from '@/constants/config';
 import { apiClient } from '@/services/api';
@@ -15,6 +16,7 @@ import { useAuthStore, useToastStore } from '@/store';
  * F095 (Chỉnh sửa hồ sơ · Mặc định & Đã thay đổi) + F106 (Xác nhận chưa lưu hồ sơ)
  */
 export default function EditProfileScreen() {
+  const {photo}=useProfilePhoto();
   const user = useAuthStore((s) => s.user);
   const updateCurrentUser = useAuthStore((s) => s.updateCurrentUser);
   const showToast = useToastStore((s) => s.show);
@@ -99,7 +101,7 @@ export default function EditProfileScreen() {
           <View className="flex-1 justify-between gap-6">
             <View className="gap-5">
               <View className="items-center gap-2">
-                <Avatar name={fullName || 'NH'} size="xl" />
+                <Avatar uri={photo.data??undefined} name={fullName || 'NH'} size="xl" />
                 <Text className="text-[12px] text-ink-secondary">{user?.email}</Text>
               </View>
 

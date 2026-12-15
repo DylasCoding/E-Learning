@@ -58,21 +58,27 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
     );
   });
   const time = (value: string) =>
-    new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    new Date(value).toLocaleTimeString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+    }) +
+    ' · ' +
+    new Date(value).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
   const statusMeta = {
     open: { label: 'Đang mở', tone: 'success' as const },
     upcoming: { label: 'Chưa mở', tone: 'warning' as const },
-    closed: { label: 'Đã đóng', tone: 'danger' as const },
+    closed: { label: 'Đã đóng', tone: 'neutral' as const },
   }[status];
 
   return (
     <ScreenContainer className="bg-background">
-      <View className="h-12 flex-row items-center gap-2 px-5">
+      <View className="h-14 flex-row items-center gap-3 px-5">
         <Pressable
           onPress={() => router.back()}
           hitSlop={10}
-          className="h-9 w-9 items-start justify-center"
+          className="h-9 w-6 items-start justify-center"
         >
           <Image
             source={require('@/assets/figma/icon-back.svg')}
@@ -80,23 +86,23 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
             contentFit="contain"
           />
         </Pressable>
-        <Text className="text-[16px] font-bold text-ink-primary">Bài kiểm tra</Text>
+        <Text className="text-[14px] font-bold text-ink-primary">Bài kiểm tra</Text>
       </View>
 
       <View className="flex-1 justify-between">
         <ScrollView
           className="flex-1 px-5"
-          contentContainerStyle={{ paddingBottom: 24, gap: 16 }}
+          contentContainerStyle={{ paddingBottom: 24, gap: 20 }}
           showsVerticalScrollIndicator={false}
         >
-          <View className="gap-2 pt-1">
+          <View className="gap-4 pt-4">
             <Badge label={statusMeta.label} tone={statusMeta.tone} />
-            <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
+            <Text className="text-[26px] leading-[38px] font-bold tracking-[-0.5px] text-ink-primary">
               {work?.title ?? 'Kiểm tra · Tư duy thiết kế'}
             </Text>
-            <Text className="text-[13px] text-ink-secondary">
+            <Text className="text-[14px] leading-5 text-ink-secondary">
               {work
-                ? work.class.name + ' · ' + work.class.lecturer.fullName
+                ? work.class.name + ' · GV ' + work.class.lecturer.fullName
                 : 'Thiết kế UI/UX căn bản · GV Lý Quỳnh Trân'}
             </Text>
           </View>
@@ -136,7 +142,7 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
           <View className="gap-4 rounded-[20px] bg-primary-soft p-5">
             <View className="flex-row items-center gap-2.5">
               <ClipboardCheck size={24} color={NetHocColors.primary} />
-              <Text className="flex-1 text-[16px] font-bold text-ink-primary">
+              <Text className="flex-1 text-[18px] font-semibold text-ink-primary">
                 Thử sức với kiến thức của bạn.
               </Text>
             </View>
@@ -168,7 +174,7 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
                 ]
             ).map((row) => (
               <View key={row.k} className="flex-row gap-3">
-                <Text className="w-24 text-[13px] text-ink-secondary">{row.k}</Text>
+                <Text className="text-[13px] leading-[19px] text-ink-secondary">{row.k}</Text>
                 <Text className="flex-1 text-[13px] font-semibold text-ink-primary">{row.v}</Text>
               </View>
             ))}
@@ -176,7 +182,7 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
 
           <View className="gap-2">
             <Text className="text-[18px] font-bold text-ink-primary">Trước khi bắt đầu</Text>
-            <Text className="text-[14px] leading-[24px] text-ink-primary">
+            <Text className="text-[14px] leading-[20px] text-ink-primary">
               {work ? work.instructions : '• Gồm câu một đáp án, nhiều đáp án và điền từ.'}
               {'\n'}• Tổng điểm tối đa là 10 điểm.
               {'\n'}• Đồng hồ vẫn chạy khi bạn rời màn hình.{'\n'}• Hết giờ, hệ thống tự động nộp
@@ -204,7 +210,7 @@ function Intro({ quizId, work }: { quizId: string; work?: Work }) {
             />
           ))}
         </ScrollView>
-        <View className="gap-2 px-5 pb-4 pt-3">
+        <View className="gap-2 px-5 pb-11 pt-3">
           <Button
             label={
               active

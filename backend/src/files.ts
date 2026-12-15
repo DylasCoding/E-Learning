@@ -43,7 +43,7 @@ import { room } from "./community";
 import { loadLesson } from "./content";
 import { eligible } from "./assessments";
 const target = z.strictObject({
-  kind: z.enum(["lesson", "submission", "message", "leave"]),
+  kind: z.enum(["lesson", "submission", "message", "leave", "avatar"]),
   resourceId: id,
 });
 const meta = {
@@ -104,6 +104,10 @@ export class Files {
     { kind, resourceId: id }: { kind: string; resourceId: string },
     write = false,
   ) {
+    if (kind === "avatar") {
+      found(id === u.id ? u : null);
+      return;
+    }
     if (kind === "lesson") {
       const lesson = await loadLesson(this.db, u, id);
       return access(this.db, u, lesson.chapter.classId, write, write);
@@ -183,6 +187,11 @@ export class Files {
     if (a.status === "ready") return { id };
     if (!file?.buffer) throw new BadRequestException();
     const mime = detect(file.buffer);
+    if (
+      a.kind === "avatar" &&
+      (!mime.startsWith("image/") || file.size > 2 * 1024 * 1024)
+    )
+      throw new UnsupportedMediaTypeException();
     if (mime !== file.mimetype || (mime === "video/mp4" && a.kind !== "lesson"))
       throw new UnsupportedMediaTypeException();
     check(Date.now() - a.createdAt.getTime() < 900000);
@@ -233,7 +242,7 @@ export class Files {
       where: { ...input, status: "ready" },
       select: meta,
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: input.kind === "avatar" ? 1 : 100,
     });
   }
   @Post(":id/ticket") async sign(@Me() u: Actor, @Param("id") id: string) {

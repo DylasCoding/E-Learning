@@ -29,7 +29,7 @@ export default function RegisterScreen() {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Vui lòng nhập họ và tên.';
     if (!email.trim() || !email.includes('@')) next.email = 'Email không hợp lệ.';
-    if (password.length < (APP_CONFIG.useMockApi ? 8 : 12)) next.password = 'Vui lòng dùng mật khẩu từ 12 ký tự.';
+    if (password.length < (APP_CONFIG.useMockApi ? 8 : 12)) next.password = APP_CONFIG.useMockApi ? 'Vui lòng dùng mật khẩu từ 8 ký tự.' : 'Vui lòng dùng mật khẩu từ 12 ký tự.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -64,20 +64,20 @@ export default function RegisterScreen() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           className="px-5">
-          <View className="flex-1 justify-between pb-3 pt-2">
-            <View className="gap-6">
+          <View className="flex-1 justify-between pb-11 pt-2">
+            <View className="gap-5">
               <AuthTopBar rightLabel="Tạo tài khoản mới" />
 
               <View className="gap-2">
                 <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
                   Đăng ký
                 </Text>
-                <Text className="text-[14px] leading-[21px] text-ink-secondary">
+                <Text className="max-w-[330px] text-[14px] leading-[21px] text-ink-secondary">
                   Tạo tài khoản để bắt đầu hành trình học tập cùng Nét Học.
                 </Text>
               </View>
 
-              <View className="gap-4">
+              <View className="mt-0.5 gap-[15px]">
                 <TextField
                   label="Họ và tên"
                   value={fullName}
@@ -127,7 +127,8 @@ export default function RegisterScreen() {
                   }}
                   placeholder=""
                   isPassword
-                  helperText="Tối thiểu 8 ký tự, kết hợp chữ và số."
+                  helperText={APP_CONFIG.useMockApi ? 'Tối thiểu 8 ký tự, kết hợp chữ và số.' : 'Tối thiểu 12 ký tự, tối đa 128 ký tự.'}
+                  maxLength={APP_CONFIG.useMockApi?undefined:128}
                   errorText={errors.password || undefined}
                 />
               </View>

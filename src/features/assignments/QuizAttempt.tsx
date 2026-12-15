@@ -83,7 +83,7 @@ function Timer({ sec }: { sec: number }) {
   return (
     <View
       className={cn(
-        'flex-row items-center gap-1 rounded-full px-3 py-1',
+        'h-[25px] flex-row items-center gap-1 rounded-full px-3',
         low ? 'bg-danger-soft' : 'bg-primary-soft',
       )}
     >
@@ -288,6 +288,7 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 20 }}
           >
             <Badge
+              className="h-[25px] justify-center"
               label={
                 q.type === 'multiple'
                   ? 'Chọn nhiều đáp án'
@@ -300,7 +301,7 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
               {q.prompt}
             </Text>
             {q.type === 'multiple' && (
-              <View className="gap-1.5 rounded-xl bg-primary-soft p-3.5">
+              <View className="gap-2 rounded-xl bg-primary-soft p-3.5">
                 <Text className="text-[13px] font-semibold text-ink-primary">
                   Chọn tất cả đáp án đúng
                 </Text>
@@ -382,7 +383,7 @@ function Take({ a, fetchedAt }: { a: Attempt; fetchedAt: number }) {
               })
             )}
           </ScrollView>
-          <View className="gap-3 px-5 pb-10 pt-4">
+          <View className="gap-3 px-5 pb-11 pt-4">
             <View className="flex-row justify-between">
               <Pressable disabled={index === 0} onPress={() => setIndex(index - 1)}>
                 <Text className="text-[13px] text-primary">‹ Câu trước</Text>
@@ -436,7 +437,7 @@ function Summary({ a }: { a: Attempt }) {
           {waiting ? 'Bài làm đã được ghi nhận.' : 'Kết quả của bạn.'}
         </Text>
         <Text className="text-[14px] leading-[19px] text-ink-secondary">Kiểm tra · {a.title}</Text>
-        <View className="items-center gap-4 rounded-[20px] bg-surface px-6 py-6">
+        <View className="items-center gap-[18px] rounded-[20px] bg-surface px-6 py-6">
           {waiting ? (
             <Clock size={64} strokeWidth={0.75} color={colors.primary} />
           ) : (
@@ -491,6 +492,7 @@ function Review({ a }: { a: Attempt }) {
         {a.questions.map((q, i) => (
           <View key={i} className="gap-3 rounded-[18px] bg-surface p-4">
             <Badge
+              className="h-[25px] justify-center"
               label={
                 'Câu ' +
                 (i + 1) +

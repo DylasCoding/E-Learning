@@ -1,10 +1,11 @@
+import { EmptyClassCard } from '@/features/classes/components/StudentBoard';
 import { useClasses } from '@/features/classes/services';
 import { useResource, useWrite } from '@/services/api/resources';
 import { Result, Action } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Archive, BookOpen } from 'lucide-react-native';
+import { Archive } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -58,6 +59,8 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
     setTab(next);
   };
   const semester = activeClasses[0]?.semester;
+  const empty = tab === 'active' && !skip && !activeClasses.length && (demo || query.isSuccess);
+  const enterCode = () => router.push(ROUTES.STUDENT_CLASS.JOIN);
 
   return (
     <ScreenContainer className="bg-background">
@@ -81,15 +84,12 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
             <Text className="text-[26px] leading-[38px] font-semibold text-ink-primary">
               Lớp học của bạn
             </Text>
-            {tab === 'active' && <Text className="text-[14px] leading-[20px] text-ink-secondary">
+            {tab === 'active' && !empty && <Text className="text-[14px] leading-[20px] text-ink-secondary">
               {count(activeClasses.length)} lớp đang học{demo ? ' · Học kỳ I' : semester ? ' · ' + semester : ''}
             </Text>}
           </View>
 
-          <Button
-            label="+ Tham gia lớp"
-            onPress={() => router.push(ROUTES.STUDENT_CLASS.JOIN)}
-          />
+          {!empty && <Button label="+ Tham gia lớp" onPress={enterCode} />}
 
           {/* Clean underline tabs matching Figma F014 */}
           <View className="h-[39px] flex-row border-b border-border">
@@ -141,26 +141,10 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
           {!demo && query.error ? (
             <Result query={query}>{() => null}</Result>
           ) : !demo && query.isLoading ? <SkeletonCard /> : visibleClasses.length === 0 ? (
+            empty ? <EmptyClassCard title="Chưa có lớp học" body="Tham gia lớp bằng mã do giảng viên cung cấp. Mọi bài học và bài tập sẽ nằm ở đây." action="+ Tham gia lớp" open={enterCode} /> :
             <Card bordered={false} className="mt-2">
-              <EmptyState
-                icon={
-                  tab === 'active' ? (
-                    <BookOpen size={28} color={NetHocColors.primary} />
-                  ) : (
-                    <Archive size={28} color={NetHocColors.primary} />
-                  )
-                }
-                title={tab === 'active' ? 'Chưa có lớp học nào' : 'Chưa có lớp đã lưu trữ'}
-                description={
-                  tab === 'active'
-                    ? 'Nhập mã lớp từ giảng viên để tham gia và theo dõi bài giảng.'
-                    : 'Các lớp đã kết thúc học kỳ sẽ xuất hiện tại đây.'
-                }
-                actionLabel={tab === 'active' ? '+ Tham gia lớp' : undefined}
-                onAction={
-                  tab === 'active' ? () => router.push(ROUTES.STUDENT_CLASS.JOIN) : undefined
-                }
-              />
+              <EmptyState icon={<Archive size={28} color={NetHocColors.primary} />} title="Chưa có lớp đã lưu trữ"
+                description="Các lớp đã kết thúc học kỳ sẽ xuất hiện tại đây." />
             </Card>
           ) : (
             <View className="gap-[20px]">
@@ -186,7 +170,7 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
                     <View className="gap-[12px]">
                       <Text className="text-[18px] leading-[26px] font-semibold text-ink-primary">{cls.name}</Text>
                       <Text className="text-[12px] leading-[17px] text-ink-secondary">
-                        {cls.subject} · {tab === 'archived' && cls.semester ? cls.semester + ' · ' : ''}{cls.lecturerName}
+                        {cls.subject} · {tab === 'archived' && cls.semester ? cls.semester + ' · ' : ''}{cls.lecturerName.startsWith('GV ') ? cls.lecturerName : 'GV ' + cls.lecturerName}
                       </Text>
                     </View>
 

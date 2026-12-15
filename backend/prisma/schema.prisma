@@ -61,6 +61,8 @@ model User {
   school        School?        @relation(fields: [schoolId], references: [id])
   schoolRequest String?
   phone         String?
+  birthDate     DateTime?      @db.Date
+  academicYear  Int?
   studentCode   String?
   department    String?
   push          Boolean        @default(false)

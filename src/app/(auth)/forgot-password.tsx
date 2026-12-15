@@ -40,7 +40,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <ScreenContainer className="bg-background">
-      <View className="flex-1 justify-between px-5 pb-4 pt-2">
+      <View className="flex-1 justify-between px-5 pb-10 pt-2">
         <View className="gap-6">
           <AuthTopBar rightLabel="Khôi phục tài khoản" />
 

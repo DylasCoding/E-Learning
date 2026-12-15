@@ -145,6 +145,44 @@ async function course(x, autoJoin = false) {
     x,
   );
 }
+test("student setup validates private fields and joins atomically", async () => {
+  const {x, a, b} = await actors();
+  const cls = await course(x);
+  const me = await api("auth/me", null, a);
+  const patch = (value, status=200, actor=a) => api("users/me", value, actor, status, "PATCH");
+  await patch({birthDate:"2025-02-29"},400);
+  await patch({birthDate:"2999-01-01"},400);
+  await patch({academicYear:5},400);
+  await patch({classCode:cls.code},403,x);
+  await patch({academicYear:2,classCode:"INVALID00001"},404);
+  assert.equal((await api("auth/me",null,a)).academicYear,me.academicYear);
+  try {
+    const saved = await patch({birthDate:"2005-08-15",academicYear:4,classCode:cls.code});
+    assert.equal(saved.birthDate.slice(0,10),"2005-08-15");
+    assert.equal((await api("auth/me",null,a)).academicYear,4);
+    assert.equal((await api("classes/join-preview",{code:cls.code},a)).status,"pending");
+    await api("classes/"+cls.id,null,a,404);
+    const [row]=await api("classes/"+cls.id+"/enrollments?status=pending",null,x);
+    assert.ok(!("birthDate" in row.student) && !("academicYear" in row.student));
+    const kind="avatar",resourceId=me.id,requestId=randomUUID();
+    await api("files",{kind,resourceId,requestId},b,404);
+    const {id}=await api("files",{kind,resourceId,requestId},a);
+    const upload = async (bytes,type)=>{
+      const data=new FormData();
+      data.append("file",new Blob([bytes],{type}),"profile");
+      return (await fetch(url+"/v1/files/"+id+"/bytes",{method:"POST",body:data,headers:{authorization:"Bearer "+a}})).status;
+    };
+    assert.equal(await upload("%PDF-1.7\n%%EOF","application/pdf"),415);
+    assert.equal(await upload(fs.readFileSync("../assets/images/favicon.png"),"image/png"),201);
+    await api("files/"+id+"/ticket",{},b,404);
+    await api("files/avatar/"+resourceId+"/list",null,b,404);
+    assert.equal((await api("files/avatar/"+resourceId+"/list",null,a))[0].id,id);
+    await api("files/"+id,null,a,200,"DELETE");
+  } finally {
+    await patch({birthDate:me.birthDate?.slice(0,10)??null,academicYear:me.academicYear});
+  }
+});
+
 test("enrollment serializes joins, scopes roster and respects archive", async () => {
   const { x, a, y, b } = await actors();
   const { id, code, name } = await course(x);

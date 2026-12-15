@@ -64,7 +64,7 @@ export default function LoginScreen() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
           className="px-5">
-          <View className="flex-1 justify-between pb-3 pt-2">
+          <View className="flex-1 justify-between pb-11 pt-2">
             <View className="gap-6">
               <BrandHeader />
 
@@ -72,7 +72,7 @@ export default function LoginScreen() {
                 <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
                   Đăng nhập
                 </Text>
-                <Text className="text-[14px] leading-[21px] text-ink-secondary">
+                <Text className="max-w-[330px] text-[14px] leading-[21px] text-ink-secondary">
                   Chào mừng trở lại. Nhập thông tin để tiếp tục học tập.
                 </Text>
               </View>

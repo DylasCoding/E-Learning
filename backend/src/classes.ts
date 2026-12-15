@@ -25,6 +25,7 @@ import {
   id,
 } from "./core";
 import { Me } from "./auth";
+import { classCode, joinClass } from "./enrollment";
 
 const fields = z.strictObject({
   name,
@@ -67,16 +68,7 @@ export async function access(
 const classCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function joinCode(body: unknown) {
-  return parse(
-    z.strictObject({
-      code: z
-        .string()
-        .trim()
-        .toUpperCase()
-        .regex(/^[A-Z0-9]{6,12}$/),
-    }),
-    body,
-  ).code;
+  return parse(z.strictObject({ code: classCode }), body).code;
 }
 
 @Controller("classes")
@@ -213,22 +205,7 @@ export class Classes {
   join(@Me() u: Actor, @Body() body: unknown) {
     requireRole(u, "student");
     const code = joinCode(body);
-    return this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Class" WHERE code=${code} FOR UPDATE`;
-      const cls = found(await tx.class.findUnique({ where: { code } }));
-      check(!cls.archived);
-      const key = { classId: cls.id, studentId: u.id };
-      const where = { classId_studentId: key };
-      const old = await tx.enrollment.findUnique({ where });
-      if (old?.status === "active" || old?.status === "pending") return old;
-      const status =
-        cls.autoJoin || old?.status === "invited" ? "active" : "pending";
-      return tx.enrollment.upsert({
-        where,
-        create: { ...key, status },
-        update: { status },
-      });
-    });
+    return this.db.$transaction((tx) => joinClass(tx, u.id, code));
   }
   @Get(":id") detail(@Me() u: Actor, @Param("id") cid: string) {
     return access(this.db, u, cid);

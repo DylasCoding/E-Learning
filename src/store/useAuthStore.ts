@@ -67,7 +67,10 @@ interface PersistedSession {
 }
 
 async function persistSession(data: PersistedSession) {
-  if (!APP_CONFIG.useMockApi) return;
+  if (!APP_CONFIG.useMockApi) {
+    if(data.hasSeenIntro) await appStorage.setItem(STORAGE_KEYS.INTRO_SEEN,'1');
+    return;
+  }
   await appStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(data));
 }
 
@@ -83,8 +86,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!APP_CONFIG.useMockApi) {
       set({ restoreError: false, offlineId: undefined });
       try {
-        await refreshSession();
-        set({ hydrated: true, hasSeenIntro: true });
+        const token = await refreshSession();
+        const hasSeenIntro = !!token || (await appStorage.getItem(STORAGE_KEYS.INTRO_SEEN)) === '1';
+        set({ hydrated: true, hasSeenIntro });
       } catch {
         const offlineId =
           !web && (await SecureStore.getItemAsync(key))

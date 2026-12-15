@@ -52,6 +52,7 @@ export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'nethoc.auth.access_token',
   REFRESH_TOKEN: 'nethoc.auth.refresh_token',
   SESSION: 'nethoc.auth.session',
+  INTRO_SEEN: 'nethoc.app.intro_seen',
   MOCK_DB: 'nethoc.mock.db',
   THEME_PREFERENCE: 'nethoc.app.theme_preference',
 } as const;

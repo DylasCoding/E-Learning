@@ -10,6 +10,8 @@ export interface AuthUser {
   schoolId?: string;
   schoolRequest?: string;
   push?: boolean;
+  birthDate?: string | null;
+  academicYear?: number | null;
   studentCode?: string;
   department?: string;
   phone?: string;

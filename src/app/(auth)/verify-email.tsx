@@ -1,8 +1,12 @@
+import * as Linking from 'expo-linking';
+import { useMutation } from '@tanstack/react-query';
+import { apiClient } from '@/services/api';
+import { errorMessage } from '@/services/api/query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Button } from '@/components/ui';
@@ -16,31 +20,44 @@ import { useToastStore } from '@/store';
  * FA02b — Đăng ký — Xác thực email (khớp Figma node 759:25624)
  */
 export default function VerifyEmailScreen() {
-  return APP_CONFIG.useMockApi ? <DemoVerify /> : <Verify />;
+  const { token, email } = useLocalSearchParams<{ token?: string; email?: string }>();
+  return !APP_CONFIG.useMockApi && (token || !email) ? <Verify /> : <Inbox email={email} />;
 }
-function DemoVerify() {
-  const { email } = useLocalSearchParams<{ email?: string }>();
+function Inbox({ email }: { email?: string }) {
+  const show = useToastStore((s) => s.show);
+  const resend = useMutation({
+    mutationFn: () => apiClient.post('/auth/resend', { email }),
+    onSuccess: () => setBannerVisible(true),
+  });
   const [bannerVisible, setBannerVisible] = useState(true);
   const showPreset = useToastStore((s) => s.showPreset);
 
   return (
     <ScreenContainer className="bg-background">
-      <View className="flex-1 justify-between px-5 pb-4 pt-2">
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'space-between',
+          paddingHorizontal: 20,
+          paddingTop: 8,
+          paddingBottom: 40,
+        }}
+      >
         <View className="gap-6">
           <AuthTopBar rightLabel="Xác thực tài khoản" />
 
           {/* Soft blue centered envelope hero matching Figma FA02b */}
-          <View className="h-[190px] items-center justify-center gap-3.5 rounded-[20px] bg-primary-soft px-6">
-            <View className="h-[68px] w-[68px] items-center justify-center rounded-full bg-primary">
+          <View className="h-[200px] items-center justify-center rounded-[16px] bg-primary-soft px-6">
+            <View className="h-[72px] w-[72px] items-center justify-center rounded-full bg-primary">
               <Mail size={30} color={NetHocColors.white} />
             </View>
-            <Text className="text-[14px] font-bold text-primary">
+            <Text className="text-[14px] font-semibold text-primary">
               {email || 'anhnm.23itb@vku.udn.vn'}
             </Text>
           </View>
 
           <View className="gap-2">
-            <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
+            <Text className="text-[24px] leading-[30px] font-bold text-ink-primary">
               Kiểm tra hộp thư của bạn
             </Text>
             <Text className="text-[14px] leading-[21px] text-ink-secondary">
@@ -60,7 +77,9 @@ function DemoVerify() {
                 />
               </View>
               <View className="flex-1 gap-1">
-                <Text className="text-[14px] font-semibold text-success">Email đã được gửi</Text>
+                <Text className="text-[14px] font-semibold text-success">
+                  {resend.isSuccess ? 'Đã tiếp nhận yêu cầu' : 'Email đã được gửi'}
+                </Text>
                 <Text className="text-[13px] leading-[19px] text-ink-secondary">
                   Kiểm tra cả thư mục spam nếu không thấy email.
                 </Text>
@@ -77,21 +96,37 @@ function DemoVerify() {
         </View>
 
         <View className="gap-2">
+          {resend.error && (
+            <Text accessibilityRole="alert" className="text-danger">
+              {errorMessage(resend.error)}
+            </Text>
+          )}
           <Button
             label="Mở ứng dụng email"
-            onPress={() => router.replace(ROUTES.AUTH.ROLE)}
+            onPress={() =>
+              APP_CONFIG.useMockApi
+                ? router.replace(ROUTES.AUTH.ROLE)
+                : void Linking.openURL('mailto:').catch(() =>
+                    show('Không mở được ứng dụng email. Hãy kiểm tra hộp thư của bạn.', 'info'),
+                  )
+            }
           />
           <Button
             label="Gửi lại email"
+            loading={resend.isPending}
             variant="ghost"
             size="md"
             onPress={() => {
+              if (!APP_CONFIG.useMockApi) {
+                resend.mutate();
+                return;
+              }
               setBannerVisible(true);
               showPreset('resend');
             }}
           />
         </View>
-      </View>
+      </ScrollView>
     </ScreenContainer>
   );
 }
