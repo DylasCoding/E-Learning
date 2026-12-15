@@ -208,13 +208,62 @@ export class Assessments {
     @Query() query: unknown,
   ) {
     if (classId) await access(this.db, u, classId);
+    const student = u.role === "student";
     const rows = await this.db.assignment.findMany({
       where: { ...eligible(u), classId },
-      include: { class: { select: { name: true } } },
+      include: {
+        class: { select: { name: true } },
+        submissions: {
+          where: { studentId: u.id },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            grades: {
+              where: { state: { not: "draft" } },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { state: true, score: true },
+            },
+          },
+        },
+        attempts: {
+          where: { studentId: u.id, finishedAt: { not: null } },
+          orderBy: { number: "desc" },
+          take: 1,
+          select: { score: true },
+        },
+      },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       ...parse(z.strictObject(page), query),
     });
-    return rows.map((a) => ({ ...view(a), className: a.class.name }));
+    const now = new Date();
+    return rows.map(({ class: cls, submissions, attempts, ...work }) => {
+      const publishedScore =
+        student && work.kind === "essay"
+          ? submissions[0]?.grades[0]?.state === "published"
+            ? submissions[0].grades[0].score
+            : null
+          : student && work.released
+            ? (attempts[0]?.score ?? null)
+            : null;
+      let status;
+      if (student) {
+        if (publishedScore !== null) status = "graded";
+        else if (
+          work.kind === "essay" &&
+          submissions[0]?.grades[0]?.state === "returned"
+        )
+          status = "returned";
+        else if (submissions.length || attempts.length) status = "submitted";
+        else status = work.dueAt < now ? "overdue" : "todo";
+      }
+      return {
+        ...view(work),
+        className: cls.name,
+        status,
+        score: student ? publishedScore : undefined,
+      };
+    });
   }
   @Get("assignments/:id") async detail(
     @Me() u: Actor,

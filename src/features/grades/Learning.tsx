@@ -1,13 +1,10 @@
 import { Attachments, type Meta } from '@/components/ui/Attachments';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import { useMutation } from '@tanstack/react-query';
-import { apiClient } from '@/services/api';
-import { Text, Platform } from 'react-native';
+import { Text } from 'react-native';
+import { ROUTES } from '@/constants/routes';
 import { Button, Card, TextField } from '@/components/ui';
-import { Page, Heading, Hint, Result, Action } from '@/components/layout/Resource';
+import { Page, Heading, Hint, Result, Action, go } from '@/components/layout/Resource';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useResource, useWrite } from '@/services/api/resources';
 import { useClasses, useRoster } from '@/features/classes';
@@ -187,38 +184,6 @@ function Report({ id, risk, teacher }: { id: string; risk: boolean; teacher: boo
     [to, t] = useState(''),
     [filter, set] = useState(''),
     [skip, page] = useState(0);
-  const download = useMutation({
-    mutationFn: async (type: string) => {
-      const bytes = await apiClient.get<ArrayBuffer>(
-        '/classes/' + id + '/export/' + type + filter.replace('&', '?'),
-        { binary: true },
-      );
-      const name = 'nethoc-report.' + type;
-      if (Platform.OS === 'web') {
-        const url = URL.createObjectURL(
-          new Blob([bytes], {
-            type:
-              type === 'pdf'
-                ? 'application/pdf'
-                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          }),
-        );
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      } else {
-        const file = new File(Paths.cache, name);
-        file.write(new Uint8Array(bytes));
-        try {
-          await Sharing.shareAsync(file.uri);
-        } finally {
-          if (file.exists) file.delete();
-        }
-      }
-    },
-  });
   const params = '?skip=' + skip + filter;
   const query = useResource<ReportData>('/classes/' + id + '/report' + params);
   return (
@@ -241,16 +206,17 @@ function Report({ id, risk, teacher }: { id: string; risk: boolean; teacher: boo
         </>
       )}
       {teacher && (
-        <>
-          <Button label="Xuất PDF" loading={download.isPending} onPress={() => download.mutate('pdf')} />
-          <Button
-            label="Xuất Excel"
-            variant="soft"
-            loading={download.isPending}
-            onPress={() => download.mutate('xlsx')}
-          />
-          {download.isError && <Hint>Không thể xuất báo cáo. Vui lòng thử lại.</Hint>}
-        </>
+        <Button
+          label="Xuất báo cáo →"
+          variant="soft"
+          onPress={() => {
+            const params = new URLSearchParams(filter.slice(1));
+            go(ROUTES.LECTURER_REPORTS.EXPORT, id, {
+              from: params.get('from')?.slice(0, 10) ?? '',
+              to: params.get('to')?.slice(0, 10) ?? '',
+            });
+          }}
+        />
       )}
       <Result query={query}>
         {(data) => (

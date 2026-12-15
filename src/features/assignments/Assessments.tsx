@@ -387,11 +387,12 @@ function Essay({ w, teacher }: { w: Work; teacher: boolean }) {
   const [content, c] = useState(draft?.text ?? ''),
     [link, l] = useState(draft?.link ?? '');
   const [requestId, renew] = useState(() => Date.now().toString(36));
-  const submit = useWrite('/assignments/' + w.id + '/submissions', () => {
+  const submit = useWrite<{ id: string }>('/assignments/' + w.id + '/submissions', (submitted) => {
     renew(Date.now().toString(36));
     save(w.id, { text: '', link: '', attachments: [] });
     c('');
     l('');
+    go(R.STUDENT_ASSIGNMENTS.ESSAY_SUCCESS, undefined, { id: w.id, submissionId: submitted.id }, true);
   });
   return (
     <>

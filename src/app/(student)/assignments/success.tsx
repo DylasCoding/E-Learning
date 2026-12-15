@@ -1,4 +1,5 @@
-import { WorkList } from '@/features/assignments';
+import { Page, Hint, Result } from '@/components/layout/Resource';
+import { useResource } from '@/services/api/resources';
 import { APP_CONFIG } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2 } from 'lucide-react-native';
@@ -13,12 +14,42 @@ import { NetHocColors } from '@/constants/theme';
  * F036 — Nộp bài thành công (Nộp đúng hạn / Nộp muộn)
  */
 export default function EssaySubmitSuccessScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList />;
+  const { id, submissionId, late } = useLocalSearchParams<{
+    id?: string; submissionId?: string; late?: string;
+  }>();
+  if (APP_CONFIG.useMockApi)
+    return <Success title="Phác thảo chân dung người dùng" late={late === '1'} timestamp={late === '1' ? '00:35 ngày 15/10' : '20:35 ngày 14/10'} />;
+  return <SavedSubmission id={id} submissionId={submissionId} />;
 }
-function DemoScreen() {
-  const { late } = useLocalSearchParams<{ late?: string }>();
-  const isLate = late === '1';
 
+function SavedSubmission({ id, submissionId }: { id?: string; submissionId?: string }) {
+  const query = useResource<{
+    title: string;
+    submissions: { id: string; late: boolean; createdAt: string; grades: { state: string }[] }[];
+  }>('/assignments/' + id, !!id && !!submissionId);
+  const assignment = query.data;
+  const submission = assignment?.submissions.find((s) => s.id === submissionId);
+  if (!id || !submissionId || !submission || !assignment) {
+    return (
+      <Page title="Kết quả nộp bài">
+        {!id || !submissionId || (assignment && !submission) ? <Hint>Không tìm thấy bài đã nộp.</Hint>
+          : <Result query={query}>{() => null}</Result>}
+      </Page>
+    );
+  }
+  const timestamp = new Date(submission.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const state = submission.grades[0]?.state;
+  return <Success
+    title={assignment.title}
+    late={submission.late}
+    timestamp={timestamp}
+    status={state === 'published' ? 'Đã chấm' : state === 'returned' ? 'Trả làm lại' : 'Chờ giảng viên chấm'}
+  />;
+}
+
+function Success({ title, late, timestamp, status = 'Chờ giảng viên chấm' }: {
+  title: string; late: boolean; timestamp: string; status?: string;
+}) {
   return (
     <ScreenContainer className="bg-background">
       <View className="flex-1 justify-between px-5 pb-6 pt-16">
@@ -28,8 +59,8 @@ function DemoScreen() {
           </View>
 
           <Badge
-            label={isLate ? 'Đã nộp muộn · 00:35 ngày 15/10' : 'Nộp đúng hạn · 20:35 ngày 14/10'}
-            tone={isLate ? 'warning' : 'success'}
+            label={(late ? 'Đã nộp muộn' : 'Nộp đúng hạn') + ' · ' + timestamp}
+            tone={late ? 'warning' : 'success'}
           />
 
           <Text className="text-center text-[26px] font-bold text-ink-primary">
@@ -44,12 +75,12 @@ function DemoScreen() {
             <View className="flex-row justify-between">
               <Text className="text-[13px] text-ink-secondary">Bài tập</Text>
               <Text className="text-[13px] font-semibold text-ink-primary">
-                Phác thảo chân dung người dùng
+                {title}
               </Text>
             </View>
             <View className="flex-row justify-between">
               <Text className="text-[13px] text-ink-secondary">Trạng thái</Text>
-              <Text className="text-[13px] font-semibold text-success">Chờ giảng viên chấm</Text>
+              <Text className="text-[13px] font-semibold text-success">{status}</Text>
             </View>
           </Card>
         </View>
@@ -57,7 +88,10 @@ function DemoScreen() {
         <View className="gap-2.5">
           <Button
             label="Về danh sách bài tập"
-            onPress={() => router.replace(ROUTES.STUDENT_TABS.ASSIGNMENTS)}
+            onPress={() => router.replace({
+              pathname: ROUTES.STUDENT_TABS.ASSIGNMENTS,
+              params: { status: 'submitted' },
+            })}
           />
           <Button
             label="Về trang chủ"

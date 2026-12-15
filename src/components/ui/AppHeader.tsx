@@ -9,6 +9,7 @@ import { cn } from '@/utils';
 export interface AppHeaderProps {
   title: string;
   subtitle?: string;
+  titleClassName?: string;
   showBack?: boolean;
   onBack?: () => void;
   rightSlot?: ReactNode;
@@ -18,6 +19,7 @@ export interface AppHeaderProps {
 export function AppHeader({
   title,
   subtitle,
+  titleClassName,
   showBack = true,
   onBack,
   rightSlot,
@@ -51,7 +53,7 @@ export function AppHeader({
         ) : null}
 
         <View className="flex-1">
-          <Text className="text-[17px] font-bold text-ink-primary" numberOfLines={1}>
+          <Text className={cn("text-[17px] font-bold text-ink-primary", titleClassName)} numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (

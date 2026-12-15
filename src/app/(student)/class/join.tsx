@@ -1,9 +1,13 @@
-import { Join } from '@/features/classes';
+import { useMutation } from '@tanstack/react-query';
+import { apiClient, HttpClientError } from '@/services/api/client';
+import { errorMessage } from '@/services/api/query';
+import { useWrite } from '@/services/api/resources';
+import type { ApiResponse } from '@/types';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, CheckCircle2, Clock, QrCode, Users, XCircle } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
@@ -18,37 +22,78 @@ type JoinResultState = 'idle' | 'invalid' | 'pending' | 'rejected' | 'joined';
 /**
  * F015 & F015-R — Tham gia lớp bằng mã (Xem trước · Mã sai · Chờ duyệt · Bị từ chối · Đã tham gia)
  */
-export default function JoinClassScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Join />;
-}
-function DemoScreen() {
-  const params = useLocalSearchParams<{ code?: string }>();
-  const [code, setCode] = useState(params.code ?? 'AI2026');
-  const [resultState, setResultState] = useState<JoinResultState>('idle');
+type Preview = {
+  name: string;
+  semester: string;
+  lecturerName: string;
+  studentCount: number;
+  enrollmentStatus: string;
+  autoJoin?: boolean;
+  id?: string;
+};
 
+export default function JoinClassScreen() {
+  const params = useLocalSearchParams<{ code?: string }>();
+  return <JoinForm key={params.code ?? ''} initialCode={params.code ?? ''} />;
+}
+
+function JoinForm({ initialCode }: { initialCode: string }) {
+  const demo = APP_CONFIG.useMockApi;
+  const [code, setCode] = useState(initialCode || (demo ? 'AI2026' : ''));
+  const [demoResult, setResultState] = useState<JoinResultState>('idle');
   const classes = useMockDbStore((s) => s.classes);
   const joinClassByCode = useMockDbStore((s) => s.joinClassByCode);
   const showToast = useToastStore((s) => s.show);
-
+  const join = useWrite<{ classId: string; status: string }>('/classes/join');
+  const preview = useMutation({
+    mutationFn: async (code: string) =>
+      (await apiClient.post<ApiResponse<{
+        name: string;
+        semester: string;
+        lecturer: { fullName: string };
+        _count: { enrollments: number };
+        status: string | null;
+        classId: string | null;
+        autoJoin: boolean;
+      }>>('/classes/join-preview', { code })).data,
+  });
+  const lookup = preview.mutate;
   const normalized = code.trim().toUpperCase();
-  const previewClass = classes.find((c) => c.code.toUpperCase() === normalized);
+  const validCode = /^[A-Z0-9]{6,12}$/.test(normalized);
+  useEffect(() => {
+    if (demo || !validCode) return;
+    const timer = setTimeout(() => lookup(normalized), 400);
+    return () => clearTimeout(timer);
+  }, [demo, lookup, normalized, validCode]);
+  const serverPreview = preview.variables === normalized ? preview.data : undefined;
+  const previewClass: Preview | undefined = demo
+    ? classes.find((c) => c.code.toUpperCase() === normalized)
+    : serverPreview && {
+        name: serverPreview.name,
+        semester: serverPreview.semester,
+        lecturerName: serverPreview.lecturer.fullName,
+        studentCount: serverPreview._count.enrollments,
+        enrollmentStatus: serverPreview.status === 'active' ? 'joined' : (serverPreview.status ?? ''),
+        autoJoin: serverPreview.autoJoin,
+        id: serverPreview.classId ?? undefined,
+      };
+  const invalid = (e: unknown) => e instanceof HttpClientError && e.status === 404;
+  const status = join.data?.status ?? serverPreview?.status;
+  const resultState = demo ? demoResult : status === 'active' ? 'joined'
+    : status === 'pending' ? 'pending' : status === 'rejected' ? 'rejected'
+    : invalid(join.error) || (preview.variables === normalized && invalid(preview.error)) ? 'invalid'
+    : 'idle';
+  const classId = demo ? previewClass?.id : join.data?.classId ?? previewClass?.id;
 
   const handleConfirmJoin = () => {
-    if (normalized === 'WAIT01') {
-      setResultState('pending');
+    if (!demo) {
+      join.mutate({ code: normalized });
       return;
     }
-    if (normalized === 'REJ000') {
-      setResultState('rejected');
-      return;
-    }
-
+    if (normalized === 'WAIT01') return setResultState('pending');
+    if (normalized === 'REJ000') return setResultState('rejected');
     const res = joinClassByCode(normalized);
-    if (res.status === 'not_found') {
-      setResultState('invalid');
-      return;
-    }
-
+    if (res.status === 'not_found') return setResultState('invalid');
     setResultState('joined');
     showToast(`Đã tham gia lớp ${res.cls?.name ?? normalized}`, 'success');
   };
@@ -73,13 +118,14 @@ function DemoScreen() {
             label="Mã lớp"
             value={code}
             onChangeText={(v) => {
+              join.reset();
               setCode(v.toUpperCase());
               setResultState('idle');
             }}
             autoCapitalize="characters"
-            maxLength={6}
+            maxLength={demo ? 6 : 12}
             placeholder="Ví dụ: AI2026"
-            helperText="Mã gồm 6 chữ cái hoặc chữ số. (Thử: AI2026, WAIT01, REJ000)"
+            helperText={demo ? "Mã gồm 6 chữ cái hoặc chữ số. (Thử: AI2026, WAIT01, REJ000)" : "Mã gồm chữ cái hoặc chữ số."}
             errorText={
               resultState === 'invalid'
                 ? 'Không tìm thấy lớp với mã này. Kiểm tra lại cùng giảng viên.'
@@ -87,7 +133,7 @@ function DemoScreen() {
             }
           />
 
-          <View className="flex-row flex-wrap gap-2">
+          {demo && <View className="flex-row flex-wrap gap-2">
             {['AI2026', 'WAIT01', 'REJ000', 'WRONG1'].map((sample) => (
               <Pressable
                 key={sample}
@@ -99,7 +145,7 @@ function DemoScreen() {
                 <Text className="text-[12px] font-semibold text-ink-secondary">{sample}</Text>
               </Pressable>
             ))}
-          </View>
+          </View>}
 
           <Button
             label="Quét mã QR"
@@ -138,7 +184,9 @@ function DemoScreen() {
                 label={
                   previewClass.enrollmentStatus === 'joined'
                     ? 'Đã tham gia lớp này'
-                    : 'Lớp mở tham gia ngay'
+                    : demo || previewClass.autoJoin || previewClass.enrollmentStatus === 'invited'
+                      ? 'Lớp mở tham gia ngay'
+                      : 'Cần giảng viên duyệt'
                 }
                 tone="primary"
               />
@@ -167,7 +215,7 @@ function DemoScreen() {
               <Text className="text-[15px] font-bold text-danger">Yêu cầu bị từ chối</Text>
             </View>
             <Text className="text-[13px] leading-[19px] text-ink-secondary">
-              Giảng viên đã từ chối yêu cầu tham gia lớp mã REJ000. Vui lòng liên hệ giảng viên nếu
+              Giảng viên đã từ chối yêu cầu tham gia lớp mã {normalized}. Vui lòng liên hệ giảng viên nếu
               có nhầm lẫn.
             </Text>
           </Card>
@@ -180,7 +228,7 @@ function DemoScreen() {
               <Text className="text-[15px] font-bold text-danger">Mã lớp không hợp lệ</Text>
             </View>
             <Text className="text-[13px] text-ink-secondary">
-              Vui lòng kiểm tra kỹ 6 ký tự (không có khoảng trắng) hoặc dùng tính năng Quét mã QR.
+              Vui lòng kiểm tra kỹ mã lớp (không có khoảng trắng) hoặc dùng tính năng Quét mã QR.
             </Text>
           </Card>
         ) : null}
@@ -197,10 +245,11 @@ function DemoScreen() {
             <Button
               label="Vào lớp học ngay"
               size="md"
+              disabled={!classId}
               onPress={() =>
                 router.replace({
                   pathname: ROUTES.STUDENT_CLASS.DETAIL,
-                  params: { id: previewClass?.id ?? 'cls-ai04' },
+                  params: { id: classId! },
                 })
               }
             />
@@ -208,9 +257,13 @@ function DemoScreen() {
         ) : (
           <Button
             label="Xác nhận tham gia"
-            disabled={normalized.length < 6}
+            loading={join.isPending}
+            disabled={!validCode || resultState === 'pending'}
             onPress={handleConfirmJoin}
           />
+        )}
+        {join.error && !invalid(join.error) && (
+          <Text accessibilityRole="alert" className="text-danger">{errorMessage(join.error)}</Text>
         )}
       </ScrollView>
     </ScreenContainer>

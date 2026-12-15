@@ -1,9 +1,13 @@
-import { ClassSpace } from '@/features/classes';
+import QRCode from 'react-native-qrcode-svg';
+import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
+import { useClass } from '@/features/classes/services';
+import { Page, Result } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
 import { useToastStore } from '@/store';
@@ -15,19 +19,49 @@ const CHECK_SUCCESS_ICON = require('../../../../assets/figma/icon-check-success.
 const QR_CODE_SVG = require('../../../../assets/figma/qr-code.svg');
 
 export default function LecturerCreateClassSuccessScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassSpace />;
+  const { id, name, code } = useLocalSearchParams<{ id?: string; name?: string; code?: string }>();
+  if (APP_CONFIG.useMockApi)
+    return <Success id={id ?? 'cls-ux01'} className={name ?? 'Thiết kế giao diện UX01'} classCode={code ?? 'K7M2QX'} demo />;
+  return <SavedClass id={id ?? ''} />;
 }
-function DemoScreen() {
-  const { id, name, code } = useLocalSearchParams<{
-    id?: string;
-    name?: string;
-    code?: string;
-  }>();
-  const showPreset = useToastStore((s) => s.showPreset);
 
-  const classCode = code || 'K7M2QX';
-  const className = name || 'Thiết kế giao diện UX01';
-  const joinLink = `nethoc.vn/join/${classCode}`;
+function SavedClass({ id }: { id: string }) {
+  const course = useClass(id);
+  if (!id || !course.data) return <Page title="Lớp học đã sẵn sàng">
+    {id ? <Result query={course}>{() => null}</Result> : <Text>Không tìm thấy lớp.</Text>}
+  </Page>;
+  return <Success id={id} className={course.data.name} classCode={course.data.code} />;
+}
+
+function Success({ id, className, classCode, demo }: {
+  id: string; className: string; classCode: string; demo?: boolean;
+}) {
+  const showPreset = useToastStore((s) => s.showPreset);
+  const showToast = useToastStore((s) => s.show);
+  const joinLink = demo ? `nethoc.vn/join/${classCode}` : Linking.createURL('class/join', {
+    queryParams: { code: classCode },
+  });
+  const copy = async () => {
+    if (demo) return showPreset('copy');
+    try {
+      if (!(await Clipboard.setStringAsync(classCode))) throw new Error();
+      showPreset('copy');
+    } catch {
+      showToast('Không thể sao chép mã lớp.', 'error');
+    }
+  };
+  const share = async () => {
+    if (demo) return showPreset('share');
+    const message = `Mã lớp Nét Học: ${classCode}\n${joinLink}`;
+    try {
+      if (Platform.OS !== 'web') await Share.share({ message });
+      else if (navigator.share) await navigator.share({ text: message });
+      else if (await Clipboard.setStringAsync(message)) showPreset('copy');
+      else throw new Error();
+    } catch {
+      showToast('Không thể chia sẻ. Bạn có thể sao chép mã lớp.', 'error');
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top']}>
@@ -86,8 +120,8 @@ function DemoScreen() {
 
         {/* QR Invitation Card */}
         <View className="bg-white border border-[#e2e8f0] rounded-[20px] p-4 items-center gap-2">
-          <Image source={QR_CODE_SVG} style={{ width: 116, height: 116 }} contentFit="contain" />
-          <Text className="text-[24px] font-bold text-[#2563eb] tracking-[1px]">
+          {demo ? <Image source={QR_CODE_SVG} style={{ width: 116, height: 116 }} contentFit="contain" /> : <QRCode value={classCode} size={116} />}
+          <Text accessibilityLabel="Mã lớp" className="text-[24px] font-bold text-[#2563eb] tracking-[1px]">
             {classCode}
           </Text>
           <Text className="text-[12px] text-[#2563eb]">{joinLink}</Text>
@@ -96,13 +130,13 @@ function DemoScreen() {
         {/* Row 1: Sao chép | Chia sẻ */}
         <View className="flex-row gap-3">
           <Pressable
-            onPress={() => showPreset('copy')}
+            onPress={() => void copy()}
             className="flex-1 h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-white">Sao chép</Text>
           </Pressable>
           <Pressable
-            onPress={() => showPreset('share')}
+            onPress={() => void share()}
             className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-[#2563eb]">Chia sẻ</Text>
@@ -112,13 +146,13 @@ function DemoScreen() {
         {/* Row 2: Zalo | Messenger */}
         <View className="flex-row gap-3">
           <Pressable
-            onPress={() => showPreset('share')}
+            onPress={() => void share()}
             className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-[#2563eb]">Zalo</Text>
           </Pressable>
           <Pressable
-            onPress={() => showPreset('share')}
+            onPress={() => void share()}
             className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-[#2563eb]">Messenger</Text>
@@ -130,7 +164,7 @@ function DemoScreen() {
           onPress={() =>
             router.replace({
               pathname: ROUTES.LECTURER_CLASS.DETAIL,
-              params: { id: id || 'cls-ux01' },
+              params: { id },
             })
           }
           className="h-[52px] rounded-full border border-[#2563eb] bg-white items-center justify-center"

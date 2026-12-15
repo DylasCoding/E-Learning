@@ -1,4 +1,6 @@
-import { ClassForm } from '@/features/classes';
+import { useWrite } from '@/services/api/resources';
+import { errorMessage } from '@/services/api/query';
+import type { Course } from '@/features/classes/services';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -28,24 +30,25 @@ interface ScheduleRow {
 }
 
 export default function LecturerCreateClassScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassForm />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
   const user = useAuthStore((s) => s.user);
   const createClass = useMockDbStore((s) => s.createClass);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
+  const save = useWrite<Course>('/classes', (created) => {
+    router.replace({ pathname: ROUTES.LECTURER_CLASS.CREATE_SUCCESS, params: { id: created.id } });
+  });
 
-  const [name, setName] = useState('Thiết kế Hệ thống Giao diện UX02');
-  const [subject, setSubject] = useState('UX/UI Design');
+  const [name, setName] = useState(demo ? 'Thiết kế Hệ thống Giao diện UX02' : '');
+  const [subject, setSubject] = useState(demo ? 'UX/UI Design' : '');
   const [year, setYear] = useState('2026–2027');
-  const [room, setRoom] = useState('B204');
+  const [room, setRoom] = useState(demo ? 'B204' : '');
   const [hasCover, setHasCover] = useState(false);
   const [allowSelfJoin, setAllowSelfJoin] = useState(false);
-  const [schedules, setSchedules] = useState<ScheduleRow[]>([
+  const [schedules, setSchedules] = useState<ScheduleRow[]>(demo ? [
     { id: 'r1', day: 'Thứ Hai', time: '07:30–08:15' },
     { id: 'r2', day: 'Thứ Tư', time: '07:30–08:15' },
-  ]);
+  ] : []);
 
   const [errors, setErrors] = useState<{ name?: string; subject?: string }>({});
   const [pickerSheet, setPickerSheet] = useState<'subject' | 'year' | null>(null);
@@ -91,6 +94,17 @@ function DemoScreen() {
     }
 
     const scheduleSummary = schedules.map((s) => `${s.day} ${s.time}`).join(' · ');
+    if (!demo) {
+      save.mutate({
+        name: name.trim(),
+        subject: subject.trim(),
+        semester: year,
+        room: room.trim(),
+        scheduleText: scheduleSummary,
+        autoJoin: allowSelfJoin,
+      });
+      return;
+    }
     const created = createClass({
       name: name.trim(),
       subject: subject.trim(),
@@ -125,6 +139,7 @@ function DemoScreen() {
         </Pressable>
         <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Tạo lớp học</Text>
         <Pressable
+          disabled={!demo}
           onPress={() => {
             setName('');
             setSubject('');
@@ -176,6 +191,8 @@ function DemoScreen() {
                 setName(t);
                 if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
               }}
+              accessibilityLabel="Tên lớp"
+              maxLength={160}
               placeholder="Ví dụ: Thiết kế Hệ thống Giao diện UX02"
               placeholderTextColor={NetHocColors.textSecondary}
               className="text-[14px] text-[#0f172a]"
@@ -189,6 +206,8 @@ function DemoScreen() {
           <View className="flex-1 gap-1.5">
             <Text className="text-[14px] font-semibold text-[#0f172a]">Học phần *</Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chọn học phần"
               onPress={() => setPickerSheet('subject')}
               className={`bg-white h-[48px] rounded-[12px] px-3 flex-row items-center justify-between border ${
                 errors.subject ? 'border-[#b91c1c]' : 'border-[#e2e8f0]'
@@ -238,6 +257,7 @@ function DemoScreen() {
         {/* Ảnh bìa Upload Zone */}
         <Text className="text-[14px] font-semibold text-[#0f172a]">Ảnh bìa</Text>
         <Pressable
+          disabled={!demo}
           onPress={() => {
             setHasCover((v) => !v);
             showToast(!hasCover ? 'Đã chọn ảnh bìa mẫu cho lớp.' : 'Đã bỏ ảnh bìa.', 'info');
@@ -257,7 +277,7 @@ function DemoScreen() {
                 Chạm để tải ảnh bìa
               </Text>
               <Text className="text-[12px] text-[#475569] text-center">
-                JPG hoặc PNG · Tối đa 10 MB
+                {demo ? "JPG hoặc PNG · Tối đa 10 MB" : "Tạm thời dùng ảnh bìa mặc định"}
               </Text>
             </>
           )}
@@ -287,7 +307,7 @@ function DemoScreen() {
             </View>
           ))}
 
-          <Pressable onPress={handleAddSession}>
+          <Pressable disabled={schedules.length >= 5} onPress={handleAddSession}>
             <Text className="text-[14px] font-semibold text-[#2563eb]">+ Thêm buổi học</Text>
           </Pressable>
         </View>
@@ -313,11 +333,14 @@ function DemoScreen() {
 
       {/* Fixed Primary Action */}
       <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
+        {save.error && <Text accessibilityRole="alert" className="mb-2 text-danger">{errorMessage(save.error)}</Text>}
         <Pressable
+          accessibilityRole="button"
+          disabled={save.isPending}
           onPress={handleSubmit}
           className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
         >
-          <Text className="text-[14px] font-semibold text-white">Tạo lớp</Text>
+          <Text className="text-[14px] font-semibold text-white">{save.isPending ? 'Đang tạo lớp…' : 'Tạo lớp'}</Text>
         </Pressable>
       </View>
 

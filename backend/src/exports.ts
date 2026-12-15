@@ -86,22 +86,36 @@ export class Exports {
   ) {
     requireRole(u, "lecturer");
     const type = parse(z.enum(["pdf", "xlsx"]), extension);
-    const period = parse(
-      z.strictObject({ from: date.optional(), to: date.optional() }),
+    const { sections, ...period } = parse(
+      z.strictObject({
+        from: date.optional(),
+        to: date.optional(),
+        sections: z
+          .string()
+          .refine((s) => {
+            const parts = s.split(",");
+            return (
+              new Set(parts).size === parts.length &&
+              parts.every((p) =>
+                ["grades", "attendance", "submissions"].includes(p),
+              )
+            );
+          })
+          .default("grades,attendance,submissions"),
+      }),
       q,
     );
-    const table: Table = [
-      [
-        "Sinh viên",
-        "Điểm TB",
-        "Đã nộp",
-        "Có mặt",
-        "Trễ",
-        "Vắng",
-        "Có phép",
-        "Đã học",
-      ],
-    ];
+    const included = new Set(sections.split(","));
+    const columns = [
+      ["Sinh viên"],
+      ...(included.has("grades") ? ["Điểm TB"] : []),
+      ...(included.has("submissions") ? ["Đã nộp"] : []),
+      ...(included.has("attendance")
+        ? ["Có mặt", "Trễ", "Vắng", "Có phép"]
+        : []),
+      "Đã học",
+    ].flat();
+    const table: Table = [columns];
     let label = "";
     for (let skip = 0; ; skip += 100) {
       const batch = await report(
@@ -119,12 +133,20 @@ export class Exports {
       for (const row of batch.rows)
         table.push([
           row.student.fullName,
-          row.average === null ? "—" : Number(row.average.toFixed(2)),
-          row.grades.filter((g) => g.submitted).length,
-          row.counts.present,
-          row.counts.late,
-          row.counts.absent,
-          row.counts.excused,
+          ...(included.has("grades")
+            ? [row.average === null ? "—" : Number(row.average.toFixed(2))]
+            : []),
+          ...(included.has("submissions")
+            ? [row.grades.filter((g) => g.submitted).length]
+            : []),
+          ...(included.has("attendance")
+            ? [
+                row.counts.present,
+                row.counts.late,
+                row.counts.absent,
+                row.counts.excused,
+              ]
+            : []),
           row.completed,
         ]);
       if (skip + 100 >= batch.total) break;

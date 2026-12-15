@@ -8,7 +8,85 @@ fromBackend('dotenv').config({ path: 'backend/.env.test', quiet: true });
 assert.equal(new URL(process.env.DATABASE_URL).pathname, '/nethoc_test');
 const { createApp } = require('../backend/dist/main');
 const base = process.env.WEB_ORIGIN;
+const evidence = process.env.NETHOC_SCREENSHOTS;
+async function screenshot(page, name) {
+  if (!evidence) return;
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.getByText(/^Chào mừng trở lại|^Đã lưu ghi chú bài học/).first().waitFor({ state: 'hidden' });
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.screenshot({ path: resolve(evidence, name + '.png'), animations: 'disabled' });
+}
 assert.equal(base, 'http://localhost:8081');
+async function captureBaseline(browser, fixture) {
+  if (!evidence || !process.env.NETHOC_BASELINE_DIST) return;
+  const source = resolve(process.env.NETHOC_BASELINE_DIST);
+  const baselinePort = 8087;
+  const server = express()
+    .use(express.static(source))
+    .use((_, res) => res.sendFile(resolve(source, 'index.html')))
+    .listen(baselinePort, '127.0.0.1');
+  try {
+    for (const lecturer of [false, true]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      try {
+        const local = 'http://127.0.0.1:' + baselinePort;
+        await page.goto(local + '/login');
+        await page.locator('input').first().fill(
+          lecturer ? 'baotq@vku.udn.vn' : 'anhnm.23itb@vku.udn.vn',
+        );
+        await page.locator('input[type=password]').fill('password123');
+        await page.getByText('Đăng nhập', { exact: true }).last().click();
+        await page.getByText(lecturer ? 'Tài khoản' : 'Cá nhân', { exact: true }).first().waitFor();
+        if (lecturer) {
+          await page.goto(local + '/classes');
+          await page.getByText('Lớp đang dạy', { exact: true }).first().waitFor();
+          await screenshot(page, 'F052-baseline');
+          await page.goto(local + '/class/create');
+          await page.getByPlaceholder('Ví dụ: Thiết kế Hệ thống Giao diện UX02').fill(fixture.title);
+          await screenshot(page, 'F053-baseline');
+          await page.getByText('UX/UI Design', { exact: true }).click();
+          await page.getByText('Chọn học phần', { exact: true }).waitFor();
+          await screenshot(page, 'F053-subject-baseline');
+          await page.goto(local + '/class/create-success?' + new URLSearchParams({
+            name: fixture.title, code: fixture.code,
+          }));
+          await page.getByText('Tạo lớp thành công', { exact: true }).waitFor();
+          await screenshot(page, 'F054-baseline');
+          await page.goto(local + '/reports/export/cls-ux01');
+          await page.getByText('Chọn nội dung báo cáo', { exact: true }).waitFor();
+          await screenshot(page, 'F086-baseline');
+        } else {
+          await page.getByText('Lớp học', { exact: true }).first().click();
+          await page.getByText('Lớp học của bạn', { exact: true }).waitFor();
+          await screenshot(page, 'F014-baseline');
+          await page.getByText('+ Tham gia lớp', { exact: true }).first().click();
+          await page.getByText('Xem trước lớp học', { exact: true }).waitFor();
+          await screenshot(page, 'F015-baseline');
+          await page.getByText('WAIT01', { exact: true }).click();
+          await page.getByText('Xác nhận tham gia', { exact: true }).click();
+          await page.getByText('Chờ giảng viên duyệt', { exact: true }).waitFor();
+          await screenshot(page, 'F015-pending-baseline');
+          await page.goto(local + '/lessons/notes/les-2');
+          await page.getByText('Ghi chú cá nhân', { exact: true }).waitFor();
+          await screenshot(page, 'F028-baseline');
+          await page.goto(local + '/lessons');
+          await page.getByText('Bài học của lớp', { exact: true }).waitFor();
+          await screenshot(page, 'F023-baseline');
+          await page.goto(local + '/assignments');
+          await page.getByText('Không bỏ lỡ một hạn nộp.', { exact: true }).waitFor();
+          await screenshot(page, 'F031-baseline');
+          await page.goto(local + '/assignments/success');
+          await page.getByText('Nộp bài thành công!', { exact: true }).waitFor();
+          await screenshot(page, 'F036-baseline');
+        }
+      } finally {
+        await page.context().close();
+      }
+    }
+  } finally {
+    server.close();
+  }
+}
 async function main() {
   const packaged = process.env.NETHOC_LOCAL_CONTAINERS === '1';
   const app = packaged ? null : await createApp();
@@ -20,6 +98,7 @@ async function main() {
         .use((_, res) => res.sendFile(resolve('dist/index.html')))
         .listen(8081, '127.0.0.1');
   let browser;
+  if (evidence) require('node:fs').mkdirSync(evidence, { recursive: true });
   const errors = [];
   try {
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
@@ -73,21 +152,36 @@ async function main() {
     const fill = (p, field, value) => p.getByPlaceholder(field, { exact: true }).fill(value);
     const title = 'Studio ' + Date.now();
     await click(x, 'Lớp học');
-    await click(x, 'Tạo lớp học');
-    await fill(x, 'Tên lớp', title);
-    await fill(x, 'Môn học', 'Web');
-    await fill(x, 'Học kỳ', 'HK1');
+    await x.getByText('Lớp đang dạy', { exact: true }).first().waitFor();
+    await screenshot(x, 'F052-current');
+    await click(x, '+ Tạo lớp mới');
+    await x.getByLabel('Tên lớp', { exact: true }).fill(title);
+    await screenshot(x, 'F053-current');
+    await click(x, 'Chọn học phần');
+    await screenshot(x, 'F053-subject-current');
+    await click(x, 'UX/UI Design');
     await click(x, 'Tạo lớp');
-    const code = (await x.getByText(/^Mã lớp · /).innerText()).split(' · ')[1];
+    await x.getByText('Tạo lớp thành công', { exact: true }).waitFor();
+    const code = await x.getByLabel('Mã lớp', { exact: true }).innerText();
+    assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/);
+    await screenshot(x, 'F054-current');
+    if (evidence) require('node:fs').writeFileSync(resolve(evidence, 'fixture.json'), JSON.stringify({ title, code }));
+    await click(x, 'Vào lớp →');
     await click(a, 'Lớp học');
-    await click(a, 'Tham gia lớp');
-    await fill(a, 'Mã lớp', code);
-    await click(a, 'Gửi yêu cầu');
-    await a.getByText(/Đã gửi yêu cầu/).waitFor();
+    await click(a, '+ Tham gia lớp');
+    await a.getByLabel('Mã lớp', { exact: true }).fill(code);
+    await a.getByText('Xem trước lớp học', { exact: true }).waitFor();
+    await a.getByText(title, { exact: true }).waitFor();
+    await screenshot(a, 'F015-current');
+    await click(a, 'Xác nhận tham gia');
+    await a.getByText('Chờ giảng viên duyệt', { exact: true }).waitFor();
+    await screenshot(a, 'F015-pending-current');
     await click(x, 'Quản lý sinh viên');
     await click(x, 'Duyệt');
     await x.getByText('Duyệt', { exact: true }).waitFor({ state: 'detached' });
     await a.goto(base + '/classes');
+    await a.getByText(title, { exact: true }).and(a.locator(':not([inert] *)')).first().waitFor();
+    await screenshot(a, 'F014-current');
     await click(a, title);
     await a.getByText('Thành viên', { exact: true }).waitFor();
     await a.reload();
@@ -135,6 +229,9 @@ async function main() {
     await a.reload();
     await a.getByText('Welcome', { exact: true }).waitFor();
     await click(a, 'Bài học');
+    await a.getByText('Bài học của lớp', { exact: true }).waitFor();
+    await a.getByText('Intro', { exact: true }).waitFor();
+    await screenshot(a, 'F023-current');
     await click(a, 'Intro');
     const imageRequest = a.waitForResponse((r) => r.url().includes('/raw?ticket='));
     await a.getByText(/^image\/png · /).click();
@@ -176,6 +273,23 @@ async function main() {
     assert.equal(completed.status(), 201);
     await a.getByRole('button', { name: 'Đã học', exact: true }).waitFor();
     console.log('content published and completed');
+    await click(a, 'Ghi chú cá nhân');
+    await a.getByText('Chưa có ghi chú nào', { exact: true }).waitFor();
+    await screenshot(a, 'F028-empty-current');
+    await click(a, 'Tạo ghi chú đầu tiên');
+    await fill(a, 'Ghi lại ý chính hoặc câu hỏi cần xem lại...', 'Review note');
+    await click(a, 'Lưu ghi chú');
+    await a.getByText('Review note', { exact: true }).waitFor();
+    await a.reload();
+    await a.getByText('Review note', { exact: true }).waitFor();
+    await a.getByRole('button', { name: 'Sửa ghi chú' }).click();
+    await fill(a, 'Ghi lại ý chính hoặc câu hỏi cần xem lại...', 'Edited review note');
+    await click(a, 'Lưu ghi chú');
+    await a.getByText('Edited review note', { exact: true }).waitFor();
+    await screenshot(a, 'F028-current');
+    await a.getByRole('button', { name: 'Xóa ghi chú' }).click();
+    await a.getByText('Chưa có ghi chú nào', { exact: true }).waitFor();
+    console.log('private notes saved, reloaded, edited and deleted');
     await x.goto(space);
     await click(x, 'Bài tập của lớp');
     await click(x, 'Tạo bài tự luận');
@@ -188,9 +302,16 @@ async function main() {
     await click(x, 'Giao bài');
     await x.getByText('Đã nộp · 0', { exact: true }).waitFor();
     await a.goto(base + '/assignments');
+    await a.getByText('Không bỏ lỡ một hạn nộp.', { exact: true }).waitFor();
+    await a.getByText(title + ' essay', { exact: true }).waitFor();
+    await screenshot(a, 'F031-current');
     await click(a, title + ' essay');
     await fill(a, 'Bài làm', 'Student essay');
     await click(a, 'Nộp bài');
+    await a.getByText('Nộp bài thành công!', { exact: true }).waitFor();
+    await screenshot(a, 'F036-current');
+    await click(a, 'Về danh sách bài tập');
+    await click(a, title + ' essay');
     await a.getByText('Student essay', { exact: true }).waitFor();
     await x.reload();
     await fill(x, 'Điểm', '8');
@@ -252,8 +373,16 @@ async function main() {
     await button(x, 'Báo cáo lớp');
     await x.getByText(/Trung bình · 9.00/).waitFor();
     await x.getByText('Đã nộp 2/2 (100%)').waitFor();
+    await click(x, 'Xuất báo cáo →');
+    await x.getByText('Chọn nội dung báo cáo', { exact: true }).waitFor();
+    await screenshot(x, 'F086-current');
+    await click(x, 'Điểm');
+    await click(x, 'Excel');
+    await click(x, 'Xuất báo cáo');
+    await x.getByText('Xuất báo cáo thành công', { exact: true }).waitFor();
+    await screenshot(x, 'F086-done-current');
     const download = x.waitForEvent('download');
-    await button(x, 'Xuất Excel');
+    await click(x, 'Mở file');
     assert.equal((await download).suggestedFilename(), 'nethoc-report.xlsx');
     console.log('attendance leave and report verified');
     for (const p of [a, x]) {
@@ -358,6 +487,7 @@ async function main() {
       assert.equal(await a.getByText('Demo A', { exact: true }).count(), 0);
       console.log('Sign-up, verification, school setup, account change, logout and reset verified');
     }
+    await captureBaseline(browser, { title, code });
     assert.deepEqual(errors, []);
   } catch (e) {
     const page = browser?.contexts().at(-1)?.pages().at(-1);

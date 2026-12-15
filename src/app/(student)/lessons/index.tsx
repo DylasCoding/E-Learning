@@ -1,7 +1,10 @@
-import { Library } from '@/features/classes';
+import { useClass, useClasses } from '@/features/classes/services';
+import { PublishedClassLessons, type ClassLesson } from '@/features/lessons/components/ClassLessonsContent';
+import { go, Hint, Result } from '@/components/layout/Resource';
+import { useResource } from '@/services/api/resources';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Clock, MoreVertical, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -16,9 +19,20 @@ import { ClassLessonsContent } from '@/features/lessons';
  * F023 — Bài học của lớp khớp từng chi tiết Figma (nodes 759:17523 & 759:17567)
  */
 export default function LessonListScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Library />;
+  const { classId } = useLocalSearchParams<{ classId?: string }>();
+  return <LessonCatalog key={classId} classId={classId ?? ''} />;
 }
-function DemoScreen() {
+
+function LessonCatalog({ classId }: { classId: string }) {
+  const demo = APP_CONFIG.useMockApi;
+  const [skip, setSkip] = useState(0);
+  const classes = useClasses('', 0, undefined, !demo && !classId);
+  const selected = useClass(classId);
+  const lessons = useResource<ClassLesson[]>('/classes/' + classId + '/lessons?skip=' + skip, !demo && !!classId, 30000);
+  const report = useResource<{ rows: { completed: number; lessons: number }[] }>(
+    '/classes/' + classId + '/report?take=1', !demo && !!classId,
+  );
+  const count = report.data?.rows[0];
   const [menuOpen, setMenuOpen] = useState(false);
   const [lockedMode, setLockedMode] = useState(false);
 
@@ -54,12 +68,32 @@ function DemoScreen() {
         showsVerticalScrollIndicator={false}>
         <View className="gap-1.5">
           <Text className="text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
-            Thiết kế giao diện UX01
+            {demo ? 'Thiết kế giao diện UX01' : selected.data?.name ?? 'Bài học của lớp'}
           </Text>
-          <Text className="text-[14px] text-ink-secondary">ThS. Trần Quốc Bảo · 12 bài học</Text>
+          <Text className="text-[14px] text-ink-secondary">
+            {demo ? 'ThS. Trần Quốc Bảo · 12 bài học' : selected.data && [
+              selected.data.lecturer.fullName, count && count.lessons + ' bài học',
+            ].filter(Boolean).join(' · ')}
+          </Text>
         </View>
 
-        <ClassLessonsContent lockedMode={lockedMode} />
+        {demo ? <ClassLessonsContent lockedMode={lockedMode} />
+          : !classId ? <Result query={classes} empty="Chưa có lớp học">
+            {(rows) => rows.map((c) => (
+              <Button key={c.id} label={c.name} onPress={() => go(ROUTES.STUDENT_LESSONS.LIST, undefined, { classId: c.id }, true)} />
+            ))}
+          </Result> : <>
+            <Result query={lessons} empty="Chưa có bài học">
+              {(rows) => <PublishedClassLessons
+                lessons={rows}
+                completed={count?.completed ?? rows.filter((lesson) => lesson.progress[0]?.completed).length}
+                total={count?.lessons ?? rows.length}
+              />}
+            </Result>
+            {report.error && <Hint>Không thể tải tổng tiến độ. Hãy thử lại.</Hint>}
+            {skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}
+            {lessons.data?.length === 50 && <Button variant="ghost" label="Trang sau" onPress={() => setSkip(skip + 50)} />}
+          </>}
       </ScrollView>
 
       <BottomSheet
@@ -77,7 +111,7 @@ function DemoScreen() {
               router.push(ROUTES.STUDENT_LESSONS.OFFLINE);
             }}
           />
-          <Button
+          {demo && <Button
             label={
               lockedMode
                 ? 'Chế độ F023: Bài 08 đang mở (Mặc định)'
@@ -90,7 +124,7 @@ function DemoScreen() {
               setLockedMode((m) => !m);
               setMenuOpen(false);
             }}
-          />
+          />}
         </View>
       </BottomSheet>
     </ScreenContainer>

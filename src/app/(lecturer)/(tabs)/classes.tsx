@@ -1,10 +1,14 @@
-import { ClassList } from '@/features/classes';
+import { Result } from '@/components/layout/Resource';
+import * as Clipboard from 'expo-clipboard';
+import { Button, SkeletonCard } from '@/components/ui';
+import { useResource } from '@/services/api/resources';
+import type { Course } from '@/features/classes/services';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, FolderOpen, Search } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
@@ -18,51 +22,64 @@ const FILTER_BOX_ICON = require('../../../../assets/figma/icon-filter-box.svg');
 const SUGGESTION_BOX_ICON = require('../../../../assets/figma/icon-suggestion-box.svg');
 
 export default function LecturerClassesScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList />;
-}
-function DemoScreen() {
   const { view } = useLocalSearchParams<{ view?: string }>();
+  return <LecturerCatalog key={view} initialMode={view === 'archived' ? 'archived' : 'active'} />;
+}
+
+function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }) {
+  const demo = APP_CONFIG.useMockApi;
   const user = useAuthStore((s) => s.user);
   const classes = useMockDbStore((s) => s.classes);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showPreset = useToastStore((s) => s.showPreset);
-
+  const showToast = useToastStore((s) => s.show);
+  const [mode, setMode] = useState<'active' | 'archived'>(initialMode);
+  const [search, setSearch] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState('Tất cả');
+  const [selectedYear, setSelectedYear] = useState('Tất cả');
+  const [skip, setSkip] = useState(0);
+  const [filterSheet, setFilterSheet] = useState<'subject' | 'year' | 'mode' | null>(null);
+  const params = new URLSearchParams({ archived: String(mode === 'archived'), skip: String(skip) });
+  if (search.trim()) params.set('search', search.trim());
+  if (selectedSubject !== 'Tất cả') params.set('subject', selectedSubject);
+  if (selectedYear !== 'Tất cả') params.set('semester', selectedYear);
+  const query = useResource<Course[]>('/classes?' + params, !demo);
+  const source = useResource<Course[]>('/classes?take=100', !demo);
   const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
   const lecturerClasses = useMemo(
     () => classes.filter((c) => c.lecturerId === lecturerId),
-    [classes, lecturerId]
+    [classes, lecturerId],
   );
+  const options = demo ? lecturerClasses : source.data ?? [];
+  const subjects = ['Tất cả', ...new Set(options.map((c) => c.subject))];
+  const years = ['Tất cả', ...new Set(demo ? ['2026–2027', '2025–2026'] : options.map((c) => c.semester))];
 
-  const [mode, setMode] = useState<'active' | 'archived'>(
-    view === 'archived' ? 'archived' : 'active'
-  );
-  const [search, setSearch] = useState('');
-  const [selectedSubject, setSelectedSubject] = useState<string>('Tất cả');
-  const [selectedYear, setSelectedYear] = useState<string>('Tất cả');
-  const [filterSheet, setFilterSheet] = useState<'subject' | 'year' | 'mode' | null>(null);
-
-  const subjects = useMemo(() => {
-    const uniq = Array.from(new Set(lecturerClasses.map((c) => c.subject)));
-    return ['Tất cả', ...uniq];
-  }, [lecturerClasses]);
-
-  const years = ['Tất cả', '2026–2027', '2025–2026'];
-
-  const filtered = useMemo(() => {
-    if (scenario === 'empty') return [];
-    const q = search.trim().toLowerCase();
-    return lecturerClasses.filter((c) => {
-      if (c.status !== mode) return false;
-      if (selectedSubject !== 'Tất cả' && c.subject !== selectedSubject) return false;
-      if (selectedYear !== 'Tất cả' && !c.semester.includes(selectedYear)) return false;
-      if (!q) return true;
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        c.subject.toLowerCase().includes(q)
-      );
-    });
-  }, [lecturerClasses, mode, search, selectedSubject, selectedYear, scenario]);
+  const filtered = demo
+    ? lecturerClasses.filter((c) => {
+        if (scenario === 'empty' || c.status !== mode) return false;
+        if (selectedSubject !== 'Tất cả' && c.subject !== selectedSubject) return false;
+        if (selectedYear !== 'Tất cả' && !c.semester.includes(selectedYear)) return false;
+        const term = search.trim().toLowerCase();
+        return [c.name, c.code, c.subject].some((v) => v.toLowerCase().includes(term));
+      })
+    : (query.data ?? []).map((c) => ({ ...c, studentCount: c._count.enrollments }));
+  const shareCode = async () => {
+    if (demo) return showPreset('share');
+    const code = filtered[0]?.code;
+    if (!code) return;
+    try {
+      if (Platform.OS !== 'web') await Share.share({ message: code });
+      else if (navigator.share) await navigator.share({ text: code });
+      else if (await Clipboard.setStringAsync(code)) showPreset('copy');
+      else throw new Error();
+    } catch {
+      showToast('Không thể chia sẻ mã lớp.', 'error');
+    }
+  };
+  const changeMode = (next: typeof mode) => {
+    setSkip(0);
+    setMode(next);
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -98,7 +115,8 @@ function DemoScreen() {
               <Search size={20} color={NetHocColors.primary} />
               <TextInput
                 value={search}
-                onChangeText={setSearch}
+                onChangeText={(value) => { setSkip(0); setSearch(value); }}
+                maxLength={160}
                 placeholder="Tìm lớp hoặc học phần"
                 placeholderTextColor={NetHocColors.textSecondary}
                 className="flex-1 text-[14px] text-[#0f172a]"
@@ -178,7 +196,7 @@ function DemoScreen() {
               </Pressable>
 
               <Pressable
-                onPress={() => setMode('archived')}
+                onPress={() => changeMode('archived')}
                 className="h-[36px] px-[14px] rounded-full items-center justify-center bg-white border border-[#e2e8f0]"
               >
                 <Text className="text-[14px] font-medium text-[#475569]">Đã lưu trữ</Text>
@@ -187,7 +205,7 @@ function DemoScreen() {
           ) : (
             <View className="flex-row gap-2">
               <Pressable
-                onPress={() => setMode('active')}
+                onPress={() => changeMode('active')}
                 className="h-[36px] px-[14px] rounded-full items-center justify-center bg-white border border-[#e2e8f0]"
               >
                 <Text className="text-[14px] font-medium text-[#475569]">Đang dạy</Text>
@@ -199,7 +217,7 @@ function DemoScreen() {
           )}
 
           {/* Class List */}
-          {filtered.length === 0 ? (
+          {!demo && query.error ? <Result query={query}>{() => null}</Result> : !demo && query.isLoading ? <SkeletonCard /> : filtered.length === 0 ? (
             <View className="bg-white rounded-[20px] p-6 items-center gap-3">
               <View className="w-11 h-11 rounded-[12px] bg-[#dbeafe] items-center justify-center">
                 <FolderOpen size={22} color={NetHocColors.primary} />
@@ -264,13 +282,16 @@ function DemoScreen() {
                     <Text className="px-[18px] text-[12px] text-[#475569]">
                       {isArchived
                         ? `Đã lưu trữ · ${cls.semester} · ${cls.studentCount} sinh viên`
-                        : `${cls.studentCount} sinh viên · ${idx === 0 ? 5 : 7} bài chờ chấm`}
+                        : `${cls.studentCount} sinh viên${demo ? ` · ${idx === 0 ? 5 : 7} bài chờ chấm` : ''}`}
                     </Text>
                   </View>
                 );
               })}
             </View>
           )}
+
+          {!demo && skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}
+          {!demo && query.data?.length === 50 && <Button variant="ghost" label="Trang sau" onPress={() => setSkip(skip + 50)} />}
 
           {/* Create Class CTA + Suggestion Banner (active mode) */}
           {mode === 'active' && (
@@ -289,7 +310,8 @@ function DemoScreen() {
                     Sẵn sàng cho lớp học mới?
                   </Text>
                   <Pressable
-                    onPress={() => showPreset('share')}
+                    disabled={!demo && !filtered[0]}
+                    onPress={() => void shareCode()}
                     className="bg-white min-h-[44px] rounded-[12px] px-3 items-center justify-center"
                   >
                     <Text className="text-[14px] font-semibold text-[#2563eb]">
@@ -321,6 +343,7 @@ function DemoScreen() {
               <Pressable
                 key={subj}
                 onPress={() => {
+                  setSkip(0);
                   setSelectedSubject(subj);
                   setFilterSheet(null);
                 }}
@@ -342,6 +365,7 @@ function DemoScreen() {
               <Pressable
                 key={yr}
                 onPress={() => {
+                  setSkip(0);
                   setSelectedYear(yr);
                   setFilterSheet(null);
                 }}
@@ -362,7 +386,7 @@ function DemoScreen() {
             <>
               <Pressable
                 onPress={() => {
-                  setMode('active');
+                  changeMode('active');
                   setFilterSheet(null);
                 }}
                 className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
@@ -378,7 +402,7 @@ function DemoScreen() {
               </Pressable>
               <Pressable
                 onPress={() => {
-                  setMode('archived');
+                  changeMode('archived');
                   setFilterSheet(null);
                 }}
                 className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${

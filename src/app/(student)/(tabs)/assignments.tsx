@@ -1,15 +1,17 @@
-import { WorkList } from '@/features/assignments';
+import { useClasses } from '@/features/classes/services';
+import { Result } from '@/components/layout/Resource';
+import { useResource } from '@/services/api/resources';
 import { APP_CONFIG } from '@/constants/config';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ClipboardList } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, SkeletonCard } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useMockDbStore, type MockAssignment } from '@/mocks';
+import { useMockDbStore } from '@/mocks';
 import { useDevScenarioStore } from '@/store';
 import { cn } from '@/utils';
 
@@ -20,10 +22,26 @@ type AssignmentTab = 'todo' | 'submitted' | 'overdue';
  * Khớp từng chi tiết Figma node 759:23577
  */
 export default function StudentAssignmentsScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList tab />;
+  const { status } = useLocalSearchParams<{ status?: string }>();
+  return <AssignmentCatalog key={status} initialTab={status === 'submitted' ? 'submitted' : 'todo'} />;
 }
-function DemoScreen() {
-  const [tab, setTab] = useState<AssignmentTab>('todo');
+
+type CatalogAssignment = {
+  id: string;
+  title: string;
+  classId: string;
+  className: string;
+  type: 'essay' | 'quiz';
+  dueDateLabel: string;
+  status: AssignmentTab | 'returned' | 'graded';
+  score?: number;
+  maxScore: number;
+};
+
+function AssignmentCatalog({ initialTab }: { initialTab: AssignmentTab }) {
+  const demo = APP_CONFIG.useMockApi;
+  const [tab, setTab] = useState<AssignmentTab>(initialTab);
+  const [skip, setSkip] = useState(0);
   const [classFilterIdx, setClassFilterIdx] = useState(0);
 
   const studentId = useMockDbStore(s => s.studentId);
@@ -46,7 +64,8 @@ function DemoScreen() {
     [assignments, joinedClassIds, studentId]
   );
 
-  const filterOptions = useMemo(
+  const realClasses = useClasses('', 0, undefined, !demo);
+  const demoFilters = useMemo(
     () => [
       { id: 'all', label: 'Tất cả lớp học' },
       ...classes
@@ -56,25 +75,33 @@ function DemoScreen() {
     [classes]
   );
 
+  const filterOptions = demo ? demoFilters : [
+    { id: 'all', label: 'Tất cả lớp học' },
+    ...(realClasses.data ?? []).map((c) => ({ id: c.id, label: c.name })),
+  ];
   const activeFilter = filterOptions[classFilterIdx % filterOptions.length];
+  const query = useResource<(Omit<CatalogAssignment, 'type' | 'dueDateLabel' | 'maxScore'> & {
+    kind: CatalogAssignment['type']; dueAt: string;
+  })[]>(
+    (activeFilter.id === 'all' ? '' : '/classes/' + activeFilter.id) + '/assignments?skip=' + skip,
+    !demo,
+    20000,
+  );
 
-  const filtered = useMemo(() => {
-    if (scenario === 'empty') return [];
-    return studentAssignments.filter((a) => {
-      const matchClass = activeFilter.id === 'all' || a.classId === activeFilter.id;
-      const matchTab =
-        tab === 'todo'
-          ? a.status === 'todo' || a.status === 'returned'
-          : tab === 'submitted'
-            ? a.status === 'submitted' || a.status === 'graded'
-            : a.status === 'overdue';
-      return matchClass && matchTab;
-    });
-  }, [activeFilter.id, studentAssignments, scenario, tab]);
-
-  const todoCount = studentAssignments.filter((a) => a.status === 'todo').length;
-
-  const openAssignment = (asg: MockAssignment) => {
+  const rows: CatalogAssignment[] = demo ? studentAssignments : (query.data ?? []).map((w) => ({
+    ...w,
+    type: w.kind,
+    dueDateLabel: new Date(w.dueAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
+    maxScore: 10,
+  }));
+  const filtered = rows.filter((a) => {
+    if (demo && scenario === 'empty') return false;
+    const matchClass = activeFilter.id === 'all' || a.classId === activeFilter.id;
+    const status = a.status === 'returned' ? 'todo' : a.status === 'graded' ? 'submitted' : a.status;
+    return matchClass && status === tab;
+  });
+  const todoCount = rows.filter((a) => a.status === 'todo').length;
+  const openAssignment = (asg: CatalogAssignment) => {
     if (asg.type === 'quiz') {
       router.push({ pathname: ROUTES.STUDENT_ASSIGNMENTS.QUIZ_INTRO, params: { id: asg.id } });
     } else {
@@ -125,7 +152,7 @@ function DemoScreen() {
           <View className="gap-1.5">
             <Text className="text-[13px] font-semibold text-ink-primary">Lọc theo lớp</Text>
             <Pressable
-              onPress={() => setClassFilterIdx((i) => (i + 1) % filterOptions.length)}
+              onPress={() => { setSkip(0); setClassFilterIdx((i) => (i + 1) % filterOptions.length); }}
               className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-4">
               <Text className="text-[14px] text-ink-primary" numberOfLines={1}>
                 {activeFilter.label}
@@ -174,7 +201,9 @@ function DemoScreen() {
             {tabMeta[tab].label} · {filtered.length} bài
           </Text>
 
-          {filtered.length === 0 ? (
+          {!demo && query.error ? <Result query={query}>{() => null}</Result>
+            : !demo && query.isLoading ? <SkeletonCard />
+            : filtered.length === 0 ? (
             <Card bordered={false}>
               <EmptyState
                 icon={<ClipboardList size={28} color={NetHocColors.primary} />}
@@ -200,7 +229,9 @@ function DemoScreen() {
                       <Badge label="Đã nộp" tone="success" />
                     ) : asg.status === 'returned' ? (
                       <Badge label="Trả làm lại" tone="danger" />
-                    ) : asg.type === 'essay' ? (
+                    ) : asg.status === 'overdue' ? (
+                      <Badge label="Quá hạn" tone="danger" />
+                    ) : demo && asg.type === 'essay' ? (
                       <Badge label="Hôm nay" tone="warning" />
                     ) : (
                       <Badge label="Sắp tới" tone="neutral" />
@@ -220,6 +251,8 @@ function DemoScreen() {
               ))}
             </View>
           )}
+          {!demo && skip > 0 && <Button label="Trang trước" variant="ghost" onPress={() => setSkip(skip - 50)} />}
+          {!demo && query.data?.length === 50 && <Button label="Trang sau" variant="ghost" onPress={() => setSkip(skip + 50)} />}
         </View>
       </ScrollView>
     </ScreenContainer>

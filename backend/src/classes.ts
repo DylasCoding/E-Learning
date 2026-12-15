@@ -10,7 +10,7 @@ import {
 } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import {
   Db,
@@ -63,6 +63,22 @@ export async function access(
   if (write) check(!cls.archived, "Lớp đã lưu trữ");
   return cls;
 }
+
+const classCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function joinCode(body: unknown) {
+  return parse(
+    z.strictObject({
+      code: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9]{6,12}$/),
+    }),
+    body,
+  ).code;
+}
+
 @Controller("classes")
 export class Classes {
   constructor(private db: Db) {}
@@ -74,7 +90,10 @@ export class Classes {
         return await this.db.class.create({
           data: {
             ...data,
-            code: randomBytes(5).toString("hex").toUpperCase(),
+            code: Array.from(
+              { length: 6 },
+              () => classCodeAlphabet[randomInt(classCodeAlphabet.length)],
+            ).join(""),
             lecturerId: u.id,
           },
           include: summary,
@@ -90,11 +109,13 @@ export class Classes {
     throw new ConflictException();
   }
   @Get() list(@Me() u: Actor, @Query() query: unknown) {
-    const { search, archived, ...pagination } = parse(
+    const { search, archived, subject, semester, ...pagination } = parse(
       z.strictObject({
         ...page,
         archived: z.enum(["true", "false"]).optional(),
         search: name.optional(),
+        subject: name.optional(),
+        semester: name.optional(),
       }),
       query,
     );
@@ -103,9 +124,51 @@ export class Classes {
       where: {
         ...scope(u),
         archived: archived === undefined ? undefined : archived === "true",
-        name: { contains: search, mode: "insensitive" },
+        subject,
+        semester: semester
+          ? { contains: semester, mode: "insensitive" }
+          : undefined,
+        OR: search
+          ? [
+              { name: { contains: search, mode: "insensitive" } },
+              { code: { contains: search, mode: "insensitive" } },
+              { subject: { contains: search, mode: "insensitive" } },
+            ]
+          : undefined,
       },
-      include: summary,
+      include: {
+        ...summary,
+        _count: {
+          select: {
+            ...summary._count.select,
+            ...(u.role === "student" && {
+              assignments: {
+                where: {
+                  published: true,
+                  OR: [
+                    { targets: { none: {} } },
+                    { targets: { some: { studentId: u.id } } },
+                  ],
+                  AND: [
+                    {
+                      OR: [
+                        { dueAt: { gt: new Date() } },
+                        { late: true, kind: "essay" },
+                      ],
+                    },
+                    { submissions: { none: { studentId: u.id } } },
+                    {
+                      attempts: {
+                        none: { studentId: u.id, finishedAt: { not: null } },
+                      },
+                    },
+                  ],
+                },
+              },
+            }),
+          },
+        },
+      },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     });
   }
@@ -122,20 +185,34 @@ export class Classes {
       take: 100,
     });
   }
+  @Post("join-preview")
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  async preview(@Me() u: Actor, @Body() body: unknown) {
+    requireRole(u, "student");
+    const code = joinCode(body);
+    const cls = found(
+      await this.db.class.findFirst({
+        where: { code, archived: false },
+        select: {
+          id: true,
+          name: true,
+          semester: true,
+          autoJoin: true,
+          ...summary,
+          lecturer: { select: { fullName: true } },
+          enrollments: { where: { studentId: u.id }, select: { status: true } },
+        },
+      }),
+    );
+    const { enrollments, id, ...preview } = cls;
+    const status = enrollments[0]?.status ?? null;
+    return { ...preview, status, classId: status === "active" ? id : null };
+  }
   @Post("join")
   @Throttle({ default: { ttl: 60000, limit: 20 } })
   join(@Me() u: Actor, @Body() body: unknown) {
     requireRole(u, "student");
-    const { code } = parse(
-      z.strictObject({
-        code: z
-          .string()
-          .trim()
-          .toUpperCase()
-          .regex(/^[A-Z0-9]{6,12}$/),
-      }),
-      body,
-    );
+    const code = joinCode(body);
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Class" WHERE code=${code} FOR UPDATE`;
       const cls = found(await tx.class.findUnique({ where: { code } }));

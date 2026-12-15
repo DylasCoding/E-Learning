@@ -1,13 +1,15 @@
-import { ClassList } from '@/features/classes';
+import { useClasses } from '@/features/classes/services';
+import { useResource, useWrite } from '@/services/api/resources';
+import { Result, Action } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Archive, BookOpen, MoreVertical } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge, Button, Card, EmptyState } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, SkeletonCard } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
@@ -22,21 +24,43 @@ const COVER_IMAGES = [
  * F014 — Danh sách lớp của tôi khớp Figma node 759:18501
  */
 export default function StudentClassesScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList />;
+  const { archived } = useLocalSearchParams<{ archived?: string }>();
+  return <ClassCatalog key={archived} initiallyArchived={archived === 'true'} />;
 }
-function DemoScreen() {
-  const [tab, setTab] = useState<'active' | 'archived'>('active');
+
+function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
+  const demo = APP_CONFIG.useMockApi;
+  const [tab, setTab] = useState<'active' | 'archived'>(initiallyArchived ? 'archived' : 'active');
+  const [skip, setSkip] = useState(0);
   const classes = useMockDbStore((s) => s.classes);
   const assignments = useMockDbStore((s) => s.assignments);
-
-  const activeClasses = classes.filter(
-    (c) => c.status === 'active' && c.enrollmentStatus === 'joined'
-  );
-  const archivedClasses = classes.filter(
-    (c) => c.status === 'archived' && c.enrollmentStatus === 'joined'
-  );
-
+  const active = useClasses('', tab === 'active' ? skip : 0, false, !demo);
+  const archived = useClasses('', tab === 'archived' ? skip : 0, true, !demo);
+  const requests = useResource<
+    { classId: string; status: string; class: { name: string; code: string } }[]
+  >('/classes/requests', !demo, 15000);
+  const join = useWrite('/classes/join');
+  const query = tab === 'active' ? active : archived;
+  const mockRows = (status: 'active' | 'archived') =>
+    classes.filter((c) => c.status === status && c.enrollmentStatus === 'joined').map((c) => ({
+      ...c,
+      todoCount: assignments.filter((a) => a.classId === c.id && a.status === 'todo').length,
+    }));
+  const apiRows = (rows: NonNullable<typeof active.data>) => rows.map((c) => ({
+    ...c,
+    lecturerName: c.lecturer.fullName,
+    todoCount: c.archived ? 0 : c._count.assignments ?? 0,
+  }));
+  const activeClasses = demo ? mockRows('active') : apiRows(active.data ?? []);
+  const archivedClasses = demo ? mockRows('archived') : apiRows(archived.data ?? []);
   const visibleClasses = tab === 'active' ? activeClasses : archivedClasses;
+  const count = (length: number) => length === 50 && !demo ? '50+' : length;
+  const select = (next: typeof tab) => {
+    if (tab === next) return;
+    setSkip(0);
+    setTab(next);
+  };
+  const semester = activeClasses[0]?.semester;
 
   return (
     <ScreenContainer className="bg-background">
@@ -61,7 +85,7 @@ function DemoScreen() {
               Lớp học của bạn
             </Text>
             <Text className="text-[14px] text-ink-secondary">
-              {activeClasses.length} lớp đang học · Học kỳ I
+              {count(activeClasses.length)} lớp đang học{demo ? ' · Học kỳ I' : semester ? ' · ' + semester : ''}
             </Text>
           </View>
 
@@ -73,7 +97,7 @@ function DemoScreen() {
           {/* Clean underline tabs matching Figma F014 */}
           <View className="flex-row border-b border-border pt-1">
             <Pressable
-              onPress={() => setTab('active')}
+              onPress={() => select('active')}
               className={cn(
                 'flex-1 items-center border-b-2 pb-3',
                 tab === 'active' ? 'border-primary' : 'border-transparent'
@@ -83,12 +107,12 @@ function DemoScreen() {
                   'text-[14px] font-semibold',
                   tab === 'active' ? 'text-primary' : 'text-ink-secondary'
                 )}>
-                Đang học ({activeClasses.length})
+                Đang học ({count(activeClasses.length)})
               </Text>
             </Pressable>
 
             <Pressable
-              onPress={() => setTab('archived')}
+              onPress={() => select('archived')}
               className={cn(
                 'flex-1 items-center border-b-2 pb-3',
                 tab === 'archived' ? 'border-primary' : 'border-transparent'
@@ -98,12 +122,28 @@ function DemoScreen() {
                   'text-[14px] font-semibold',
                   tab === 'archived' ? 'text-primary' : 'text-ink-secondary'
                 )}>
-                Đã lưu trữ ({archivedClasses.length})
+                Đã lưu trữ ({count(archivedClasses.length)})
               </Text>
             </Pressable>
           </View>
 
-          {visibleClasses.length === 0 ? (
+          {!demo && tab === 'active' && requests.data?.length ? (
+            <Result query={requests}>
+              {(rows) => rows.map((request) => (
+                <Card key={request.classId} className="gap-2">
+                  <Text className="font-semibold text-ink-primary">{request.class.name}</Text>
+                  {request.status === 'invited' ? (
+                    <Action task={join} label="Nhận lời mời" body={{ code: request.class.code }} />
+                  ) : (
+                    <Text className="text-ink-secondary">{request.status === 'pending' ? 'Chờ duyệt' : 'Đã bị từ chối'}</Text>
+                  )}
+                </Card>
+              ))}
+            </Result>
+          ) : null}
+          {!demo && query.error ? (
+            <Result query={query}>{() => null}</Result>
+          ) : !demo && query.isLoading ? <SkeletonCard /> : visibleClasses.length === 0 ? (
             <Card bordered={false} className="mt-2">
               <EmptyState
                 icon={
@@ -128,9 +168,7 @@ function DemoScreen() {
           ) : (
             <View className="gap-4 pt-1">
               {visibleClasses.map((cls, idx) => {
-                const todoCount = assignments.filter(
-                  (a) => a.classId === cls.id && a.status === 'todo'
-                ).length;
+                const { todoCount } = cls;
 
                 return (
                   <Pressable
@@ -168,6 +206,8 @@ function DemoScreen() {
               })}
             </View>
           )}
+          {!demo && skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}
+          {!demo && query.data?.length === 50 && <Button variant="ghost" label="Trang sau" onPress={() => setSkip(skip + 50)} />}
         </View>
       </ScrollView>
     </ScreenContainer>

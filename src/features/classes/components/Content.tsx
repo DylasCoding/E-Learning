@@ -265,25 +265,6 @@ export function Reading() {
   const teacher = useTeacher();
   const path = '/lessons/' + id;
   const query = useResource<Lesson>(path, !!id);
-  const [content, set] = useState(''),
-    [seconds, time] = useState('0'),
-    [edit, select] = useState('');
-  const save = useWrite(
-    edit ? '/notes/' + edit : path + '/notes',
-    () => {
-      set('');
-      select('');
-    },
-    edit ? 'patch' : 'post',
-  );
-  const remove = useWrite(
-    '/notes/' + edit,
-    () => {
-      set('');
-      select('');
-    },
-    'delete',
-  );
   const finish = useWrite(path + '/progress');
   const uid = useAuthStore((s) => s.user?.id);
   const cache = useMutation({
@@ -335,29 +316,11 @@ export function Reading() {
                   body={{ completed: true }}
                   disabled={l.progress[0]?.completed}
                 />
-                <Heading>Ghi chú cá nhân</Heading>
-                {l.notes.map((n) => (
-                  <Card
-                    key={n.id}
-                    onPress={() => {
-                      set(n.content);
-                      time(String(n.seconds));
-                      select(n.id);
-                    }}
-                  >
-                    <Hint>{n.seconds}s</Hint>
-                    <Text>{n.content}</Text>
-                  </Card>
-                ))}
-                <TextField
-                  label="Mốc thời gian (giây)"
-                  value={seconds}
-                  keyboardType="number-pad"
-                  onChangeText={time}
+                <Button
+                  variant="soft"
+                  label="Ghi chú cá nhân"
+                  onPress={() => go(R.STUDENT_LESSONS.NOTES, id)}
                 />
-                <TextField label="Ghi chú" value={content} onChangeText={set} />
-                <Action label="Lưu ghi chú" task={save} body={{ content, seconds: Number(seconds) }} />
-                {edit && <Action label="Xóa ghi chú" task={remove} soft />}
               </>
             )}
           </>

@@ -147,20 +147,33 @@ async function course(x, autoJoin = false) {
 }
 test("enrollment serializes joins, scopes roster and respects archive", async () => {
   const { x, a, y, b } = await actors();
-  const { id, code } = await course(x);
+  const { id, code, name } = await course(x);
   const path = "classes/" + id;
+  const preview = (actor, joinCode = code, status) =>
+    api("classes/join-preview", { code: joinCode }, actor, status);
+  assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.deepEqual(await preview(a), {
+    name, semester: "2026", autoJoin: false, lecturer: { fullName: "Demo X" },
+    _count: { enrollments: 0 }, status: null, classId: null,
+  });
+  await preview(x, code, 403);
+  await preview(a, "ab", 400);
   await api(path + "/enrollments", null, y, 404);
   await api(path, { archived: true }, y, 404, "PATCH");
   const join = () => api("classes/join", { code }, a);
   const [one, two] = await Promise.all([join(), join()]);
   assert.equal(one.status, "pending");
   assert.deepEqual(one, two);
+  assert.equal((await preview(a)).status, "pending");
+  assert.equal((await preview(b)).status, null);
   await api(path, null, a, 404);
   const decision = { studentId: one.studentId, status: "active" };
   await api(path + "/decision", decision, y, 404);
   await api(path + "/decision", decision, x);
   await api(path + "/decision", decision, x, 409);
   assert.equal((await api(path, null, a))._count.enrollments, 1);
+  assert.equal((await preview(a)).classId, id);
+  assert.equal((await preview(b)).classId, null);
   await api(path + "/enrollments", null, b, 404);
   await api(path + "/leave", {}, a);
   await api(path, null, a, 404);
@@ -170,6 +183,7 @@ test("enrollment serializes joins, scopes roster and respects archive", async ()
   const archived = await api("classes?archived=true", null, x);
   assert.ok(archived.length && archived.every((c) => c.archived));
   await api("classes/join", { code }, a, 409);
+  await preview(a, code, 404);
   await api(path, { name: "oops" }, x, 409, "PATCH");
 });
 
@@ -263,8 +277,17 @@ test("targeted essay, retry and graded revision", async () => {
   await api(target + "/grade", { ...grade, score: 11 }, x, 400);
   await api(target + "/grade", grade, x);
   assert.deepEqual((await api(path, null, a)).submissions[0].grades, []);
+  const workList = () => api(root + "/assignments", null, a);
+  const beforeRelease = (await workList()).find((row) => row.id === task.id);
+  assert.equal(beforeRelease.status, "submitted");
+  assert.equal(beforeRelease.score, null);
+  assert.ok(!beforeRelease.submissions && !beforeRelease.attempts);
+  assert.ok(!(await api(root + "/assignments", null, b)).some((row) => row.id === task.id));
   await api(target + "/release", {}, x);
   assert.equal((await api(path, null, a)).submissions[0].grades[0].score, 8);
+  const afterRelease = (await workList()).find((row) => row.id === task.id);
+  assert.equal(afterRelease.status, "graded");
+  assert.equal(afterRelease.score, 8);
   const rubric = [
     { title: "Content", earned: 4, maximum: 6 },
     { title: "Form", earned: 3, maximum: 4 },
@@ -678,6 +701,15 @@ test("private report exports contain real rows, spreadsheet strings are inert", 
   await api(root + "/export/pdf", null, a, 403);
   await api(root + "/export/xlsx", null, y, 404);
   await api(root + "/export/csv", null, x, 400);
+  await api(root + "/export/xlsx?sections=unknown", null, x, 400);
+  const subset = await fetch(url + "/v1/" + root + "/export/xlsx?sections=submissions", {
+    headers: { authorization: "Bearer " + x },
+  });
+  assert.equal(subset.status, 200);
+  const zip = await require("jszip").loadAsync(await subset.arrayBuffer());
+  const column = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  assert.match(column, /Đã nộp/);
+  assert.doesNotMatch(column, /Điểm TB|Có mặt/);
   for (const type of ["pdf", "xlsx"]) {
     const response = await fetch(url + "/v1/" + root + "/export/" + type, {
       headers: { authorization: "Bearer " + x },

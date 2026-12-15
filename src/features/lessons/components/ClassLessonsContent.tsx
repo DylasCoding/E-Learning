@@ -5,10 +5,29 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
+import { go } from '@/components/layout/Resource';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useToastStore } from '@/store';
 import { cn } from '@/utils';
+
+type LessonRow = {
+  id: string;
+  num: string;
+  title: string;
+  meta: string;
+  state: 'completed' | 'in_progress' | 'locked' | 'unlocked';
+  type: 'video' | 'reading' | 'pdf';
+};
+
+export type ClassLesson = {
+  id: string;
+  title: string;
+  kind: LessonRow['type'];
+  order: number;
+  chapter: { id: string; title: string };
+  progress: { completed: boolean; seconds: number }[];
+};
 
 export interface ClassLessonsContentProps {
   lockedMode?: boolean;
@@ -146,71 +165,17 @@ export function ClassLessonsContent({ lockedMode = false }: ClassLessonsContentP
         {ch2Open ? (
           <View className="gap-2">
             {chapter2Lessons.map((item) => {
-              const isCurrent = item.state === 'in_progress';
-              const isDone = item.state === 'completed';
-              const isLocked = item.state === 'locked';
-
               return (
                 <View key={item.id} className="gap-2">
-                  <Pressable
-                    onPress={() => handleOpenLesson(item)}
-                    className={cn(
-                      'flex-row items-center gap-4 rounded-[18px] px-4 py-4 active:opacity-85',
-                      isCurrent ? 'bg-primary-soft' : 'bg-transparent'
-                    )}>
-                    <Text className="w-10 text-[24px] font-semibold text-ink-secondary">
-                      {item.num}
-                    </Text>
-
-                    <View className="flex-1 gap-1">
-                      <Text className="text-[15px] font-bold text-ink-primary">{item.title}</Text>
-                      <View className="flex-row items-center gap-1.5">
-                        <Clock size={12} color={NetHocColors.textMuted} />
-                        <Text
-                          className={cn(
-                            'text-[12px] font-medium',
-                            isDone ? 'text-primary' : 'text-ink-secondary'
-                          )}>
-                          {item.meta}
-                        </Text>
-                        {isDone ? (
-                          <View className="h-4 w-4 items-center justify-center rounded-full bg-primary">
-                            <Check size={10} color={NetHocColors.white} strokeWidth={3} />
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-
-                    {/* Exact right circle button matching Figma F023 */}
-                    <View
-                      className={cn(
-                        'h-12 w-12 items-center justify-center rounded-full',
-                        isLocked ? 'bg-primary-soft' : 'bg-primary'
-                      )}>
-                      {isLocked ? (
-                        <Lock size={20} color={NetHocColors.primary} />
-                      ) : isCurrent ? (
-                        <Play size={20} color={NetHocColors.white} />
-                      ) : (
-                        <Image
-                          source={require('@/assets/figma/brand-book-white.svg')}
-                          style={{ width: 22, height: 22 }}
-                          contentFit="contain"
-                        />
-                      )}
-                    </View>
-                  </Pressable>
-
-                  {isLocked ? (
+                  <ClassLessonRow item={item} open={() => handleOpenLesson(item)} />
+                  {item.state === 'locked' && (
                     <View className="mx-2 rounded-[14px] border border-primary/20 bg-primary-soft/50 px-4 py-3">
-                      <Text className="text-[12px] font-bold text-primary">
-                        Giảng viên hẹn giờ đăng
-                      </Text>
+                      <Text className="text-[12px] font-bold text-primary">Giảng viên hẹn giờ đăng</Text>
                       <Text className="mt-0.5 text-[12px] text-ink-secondary">
                         Bài 08 chưa mở. Bạn sẽ nhận thông báo lúc 08:00 ngày 16/10.
                       </Text>
                     </View>
-                  ) : null}
+                  )}
                 </View>
               );
             })}
@@ -239,6 +204,122 @@ export function ClassLessonsContent({ lockedMode = false }: ClassLessonsContentP
           </Text>
         ) : null}
       </Pressable>
+    </View>
+  );
+}
+
+function ClassLessonRow({ item, open }: { item: LessonRow; open: () => void }) {
+  const isCurrent = item.state === 'in_progress';
+  const isDone = item.state === 'completed';
+  const isLocked = item.state === 'locked';
+
+  return (
+    <Pressable
+        onPress={open}
+        className={cn(
+          'flex-row items-center gap-4 rounded-[18px] px-4 py-4 active:opacity-85',
+          isCurrent ? 'bg-primary-soft' : 'bg-transparent'
+        )}>
+        <Text className="w-10 text-[24px] font-semibold text-ink-secondary">
+          {item.num}
+        </Text>
+
+        <View className="flex-1 gap-1">
+          <Text className="text-[15px] font-bold text-ink-primary">{item.title}</Text>
+          <View className="flex-row items-center gap-1.5">
+            <Clock size={12} color={NetHocColors.textMuted} />
+            <Text
+              className={cn(
+                'text-[12px] font-medium',
+                isDone ? 'text-primary' : 'text-ink-secondary'
+              )}>
+              {item.meta}
+            </Text>
+            {isDone ? (
+              <View className="h-4 w-4 items-center justify-center rounded-full bg-primary">
+                <Check size={10} color={NetHocColors.white} strokeWidth={3} />
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Exact right circle button matching Figma F023 */}
+        <View
+          className={cn(
+            'h-12 w-12 items-center justify-center rounded-full',
+            isLocked ? 'bg-primary-soft' : 'bg-primary'
+          )}>
+          {isLocked ? (
+            <Lock size={20} color={NetHocColors.primary} />
+          ) : isCurrent ? (
+            <Play size={20} color={NetHocColors.white} />
+          ) : (
+            <Image
+              source={require('@/assets/figma/brand-book-white.svg')}
+              style={{ width: 22, height: 22 }}
+              contentFit="contain"
+            />
+          )}
+        </View>
+      </Pressable>
+  );
+}
+
+export function PublishedClassLessons({ lessons, completed, total }: {
+  lessons: ClassLesson[]; completed: number; total: number;
+}) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const chapters = new Map<string, { title: string; list: LessonRow[] }>();
+  for (const lesson of lessons) {
+    const key = lesson.chapter.id;
+    const chapter = chapters.get(key) ?? { title: lesson.chapter.title, list: [] };
+    const progress = lesson.progress[0];
+    const kind = { video: 'Video', reading: 'Bài đọc', pdf: 'PDF' }[lesson.kind];
+    chapter.list.push({
+      id: lesson.id,
+      num: String(lesson.order).padStart(2, '0'),
+      type: lesson.kind,
+      title: lesson.title,
+      meta: [kind, progress?.completed ? 'Đã học' : progress?.seconds ? 'Đang học' : ''].filter(Boolean).join(' · '),
+      state: progress?.completed ? 'completed' : progress?.seconds ? 'in_progress' : 'unlocked',
+    });
+    chapters.set(key, chapter);
+  }
+  const next = [...chapters.values()].flatMap((c) => c.list).find((l) => l.state !== 'completed');
+  const percent = total ? Math.round((100 * completed) / total) : 0;
+  const open = (lesson: LessonRow) => go(
+    lesson.type === 'video' ? ROUTES.STUDENT_LESSONS.VIDEO
+      : lesson.type === 'pdf' ? ROUTES.STUDENT_LESSONS.PDF : ROUTES.STUDENT_LESSONS.READING,
+    lesson.id,
+  );
+  return (
+    <View className="gap-5">
+      <View className="gap-3.5 rounded-[20px] bg-primary-soft p-4">
+        <View className="gap-2">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[13px] font-medium text-ink-secondary">Đã học {completed} / {total} bài</Text>
+            <Text className="text-[13px] font-bold text-primary">{percent}%</Text>
+          </View>
+          <View className="h-[6px] w-full overflow-hidden rounded-full bg-white">
+            <View className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+          </View>
+        </View>
+        {next && <Button label={`Học tiếp · Bài ${next.num} →`} onPress={() => open(next)} />}
+      </View>
+      {[...chapters].map(([id, { title, list }]) => (
+        <View key={id} className="gap-2.5">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !collapsed[id] }}
+            onPress={() => setCollapsed((previous) => ({ ...previous, [id]: !previous[id] }))}
+            className="flex-row items-center justify-between gap-2 py-1">
+            <Text className="flex-1 text-[18px] font-bold text-ink-primary">{title}</Text>
+            {collapsed[id] ? <ChevronDown size={18} color={NetHocColors.primary} />
+              : <ChevronUp size={18} color={NetHocColors.primary} />}
+          </Pressable>
+          {!collapsed[id] && list.map((item) => <ClassLessonRow key={item.id} item={item} open={() => open(item)} />)}
+        </View>
+      ))}
     </View>
   );
 }
