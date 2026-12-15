@@ -1,3 +1,5 @@
+import { Reading } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2 } from 'lucide-react-native';
 import { ScrollView, Text, View } from 'react-native';
@@ -13,6 +15,9 @@ import { useToastStore } from '@/store';
  * F026 — Bài học dạng đọc (Đang đọc · Đã học)
  */
 export default function ReadingLessonScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const lessons = useMockDbStore((s) => s.lessons);
   const completeLesson = useMockDbStore((s) => s.completeLesson);

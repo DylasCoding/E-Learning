@@ -154,12 +154,10 @@ export class Classes {
     @Body() body: unknown,
   ) {
     const data = parse(
-      fields
-        .partial()
-        .extend({
-          archived: z.literal(true).optional(),
-          chatDisabled: z.boolean().optional(),
-        }),
+      fields.partial().extend({
+        archived: z.literal(true).optional(),
+        chatDisabled: z.boolean().optional(),
+      }),
       body,
     );
     return this.db.$transaction(async (tx) => {

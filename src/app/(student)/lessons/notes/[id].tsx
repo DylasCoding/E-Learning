@@ -1,3 +1,5 @@
+import { Reading } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { useLocalSearchParams } from 'expo-router';
 import { Clock, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -13,6 +15,9 @@ import { useToastStore } from '@/store';
  * F028 — Ghi chú cá nhân (Mặc định theo mốc thời gian · Rỗng · Đang sửa tại 01:40)
  */
 export default function LessonNotesScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const lessonId = id ?? 'les-2';
 

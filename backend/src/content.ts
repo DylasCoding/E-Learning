@@ -1,0 +1,302 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Query,
+} from "@nestjs/common";
+import { z } from "zod";
+import { access, person, scope } from "./classes";
+import { Me } from "./auth";
+import {
+  Actor,
+  Db,
+  Tx,
+  found,
+  name,
+  text,
+  parse,
+  requireRole,
+  page,
+  date,
+} from "./core";
+
+const announcement = z.strictObject({
+  title: name,
+  content: text,
+  pinned: z.boolean().default(false),
+  publishAt: date.optional(),
+});
+const lesson = z.strictObject({
+  title: name,
+  chapter: name,
+  order: z.number().int().min(1).max(9999),
+  kind: z.enum(["reading", "pdf", "video"]),
+  content: text,
+  publishAt: date.nullable().default(null),
+});
+const seconds = z.number().int().min(0).max(86400);
+const note = z.strictObject({ seconds, content: text });
+const visible = (u: Actor) =>
+  u.role === "lecturer" ? {} : { publishAt: { lte: new Date() } };
+export async function notify(
+  tx: Tx,
+  userIds: string[],
+  event: string,
+  title: string,
+  path: string,
+) {
+  if (userIds.length)
+    await tx.notification.createMany({
+      data: userIds.map((userId) => ({ userId, event, title, path })),
+      skipDuplicates: true,
+    });
+}
+export async function notifyClass(
+  tx: Tx,
+  classId: string,
+  event: string,
+  title: string,
+  path: string,
+) {
+  const members = await tx.enrollment.findMany({
+    where: { classId, status: "active" },
+    select: { studentId: true },
+  });
+  await notify(
+    tx,
+    members.map((m) => m.studentId),
+    event,
+    title,
+    path,
+  );
+}
+export async function loadLesson(tx: Tx, u: Actor, id: string, write = false) {
+  const l = found(
+    await tx.lesson.findFirst({
+      where: { id, ...visible(u), chapter: { class: scope(u) } },
+      include: { chapter: true },
+    }),
+  );
+  if (write) await access(tx, u, l.chapter.classId, true);
+  return l;
+}
+@Controller()
+export class Content {
+  constructor(private db: Db) {}
+  @Get("classes/:id/announcements") async board(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Query() q: unknown,
+  ) {
+    await access(this.db, u, classId);
+    return this.db.announcement.findMany({
+      where: { classId, ...visible(u) },
+      orderBy: [{ pinned: "desc" }, { publishAt: "desc" }, { id: "asc" }],
+      ...parse(z.strictObject(page), q),
+    });
+  }
+  @Post("classes/:id/announcements") post(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Body() body: unknown,
+  ) {
+    const input = parse(announcement, body);
+    return this.db.$transaction(async (tx) => {
+      await access(tx, u, classId, true, true);
+      const publishAt = input.publishAt ?? new Date();
+      const a = await tx.announcement.create({
+        data: {
+          ...input,
+          publishAt,
+          classId,
+          notified: publishAt <= new Date(),
+        },
+      });
+      if (a.notified)
+        await notifyClass(
+          tx,
+          classId,
+          "announcement:" + a.id,
+          a.title,
+          "/class/announcement/" + a.id,
+        );
+      return a;
+    });
+  }
+  @Get("announcements/:id") async detail(
+    @Me() u: Actor,
+    @Param("id") id: string,
+  ) {
+    return found(
+      await this.db.announcement.findFirst({
+        where: { id, class: scope(u), ...visible(u) },
+        include: {
+          comments: {
+            include: { author: { select: person } },
+            orderBy: { createdAt: "asc" },
+            take: 100,
+          },
+        },
+      }),
+    );
+  }
+  @Post("announcements/:id/comments") comment(
+    @Me() u: Actor,
+    @Param("id") announcementId: string,
+    @Body() body: unknown,
+  ) {
+    const data = parse(z.strictObject({ content: text }), body);
+    return this.db.$transaction(async (tx) => {
+      const a = found(
+        await tx.announcement.findFirst({
+          where: { id: announcementId, ...visible(u) },
+        }),
+      );
+      await access(tx, u, a.classId, true);
+      return tx.comment.create({
+        data: { ...data, announcementId, authorId: u.id },
+      });
+    });
+  }
+  @Get("classes/:id/lessons") async lessons(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Query() q: unknown,
+  ) {
+    await access(this.db, u, classId);
+    return this.db.lesson.findMany({
+      where: { chapter: { classId }, ...visible(u) },
+      include: { chapter: true, progress: { where: { studentId: u.id } } },
+      orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
+      ...parse(z.strictObject(page), q),
+    });
+  }
+  @Post("classes/:id/lessons") create(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Body() body: unknown,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await access(tx, u, classId, true, true);
+      const { chapter, ...data } = parse(lesson, body);
+      const parent = await tx.chapter.upsert({
+        where: { classId_title: { classId, title: chapter } },
+        create: { classId, title: chapter },
+        update: {},
+      });
+      const l = await tx.lesson.create({
+        data: {
+          ...data,
+          chapterId: parent.id,
+          notified: !!data.publishAt && data.publishAt <= new Date(),
+        },
+      });
+      if (l.notified)
+        await notifyClass(
+          tx,
+          classId,
+          "lesson:" + l.id,
+          l.title,
+          "/lessons/reading/" + l.id,
+        );
+      return l;
+    });
+  }
+  @Patch("lessons/:id") edit(
+    @Me() u: Actor,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "lecturer");
+    const data = parse(lesson.omit({ chapter: true }).partial(), body);
+    return this.db.$transaction(async (tx) => {
+      const old = await loadLesson(tx, u, id, true);
+      const publishAt =
+        data.publishAt === undefined ? old.publishAt : data.publishAt;
+      const due = !!publishAt && publishAt <= new Date();
+      const l = await tx.lesson.update({
+        where: { id },
+        data: { ...data, notified: due },
+      });
+      if (due && !old.notified)
+        await notifyClass(
+          tx,
+          old.chapter.classId,
+          "lesson:" + id,
+          l.title,
+          "/lessons/reading/" + id,
+        );
+      return l;
+    });
+  }
+  @Get("lessons/:id") async read(@Me() u: Actor, @Param("id") id: string) {
+    const l = await loadLesson(this.db, u, id);
+    const where = { lessonId: id, studentId: u.id };
+    return {
+      ...l,
+      progress: await this.db.progress.findMany({ where }),
+      notes: await this.db.note.findMany({
+        where,
+        orderBy: { seconds: "asc" },
+      }),
+    };
+  }
+  @Post("lessons/:id/progress") progress(
+    @Me() u: Actor,
+    @Param("id") lessonId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "student");
+    const data = parse(
+      z.strictObject({
+        seconds: seconds.optional(),
+        completed: z.literal(true).optional(),
+      }),
+      body,
+    );
+    return this.db.$transaction(async (tx) => {
+      await loadLesson(tx, u, lessonId, true);
+      const key = { studentId: u.id, lessonId };
+      return tx.progress.upsert({
+        where: { studentId_lessonId: key },
+        create: { ...key, ...data },
+        update: data,
+      });
+    });
+  }
+  @Post("lessons/:id/notes") add(
+    @Me() u: Actor,
+    @Param("id") lessonId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "student");
+    return this.db.$transaction(async (tx) => {
+      await loadLesson(tx, u, lessonId, true);
+      return tx.note.create({
+        data: { ...parse(note, body), lessonId, studentId: u.id },
+      });
+    });
+  }
+  @Patch("notes/:id") change(
+    @Me() u: Actor,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.save(u, id, parse(note, body));
+  }
+  @Delete("notes/:id") remove(@Me() u: Actor, @Param("id") id: string) {
+    return this.save(u, id);
+  }
+  private save(u: Actor, id: string, data?: z.infer<typeof note>) {
+    return this.db.$transaction(async (tx) => {
+      const where = { id, studentId: u.id };
+      const n = found(await tx.note.findFirst({ where }));
+      await loadLesson(tx, u, n.lessonId, true);
+      return data ? tx.note.update({ where, data }) : tx.note.delete({ where });
+    });
+  }
+}

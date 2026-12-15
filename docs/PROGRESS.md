@@ -24,3 +24,8 @@ Repeat EXPO_PUBLIC_API_URL=http://localhost:3049/v1 npx expo export --platform w
 Scoped classes, active counts, roster, pending and invite decisions, settings, archive, student leave, home and class UI. All six backend tests and backend lint pass, including parallel joins and denied roster/decisions, archive rejection, and revoked access. Test users isolated from local dev database. UI uses existing navigation, tab bar and shared primitives with simpler data-driven class forms. Recheck export and scripts/web-smoke.cjs before P11.
 
 G1 passed. npm test (4/4), npx tsc --noEmit, npm run lint (duplicate import fixed with npx expo lint --fix), web export and node scripts/web-smoke.cjs exit 0. Independent lecturer and student sessions created a class, requested, approved, opened and reloaded it. Backend folder excluded from Metro. Next P11.1.
+
+## P11.1–2 · board and learning
+Migration 002_content. Owner publication, pinned board and comments, chapter/lesson publishing, availability, private timestamped notes and completion. Immediate notifications written in transaction. Tests include denied direct access, draft and future visibility, isolation and archive. Backend npm test 7/7 and lint pass. Root npm test 4/4, tsc, Expo lint, web export exit 0. Chrome completed the lesson but the original text assertion matched both status and button. Target the button specifically on rerun. Remaining native media and file library under P12. Home preview currently shows the newest class board.
+
+Chrome repeat passed, including board visibility and learning completion. Next P11.3–4.

@@ -13,3 +13,10 @@ Use 12–128 characters for passwords. Lecturer accounts are provisioned, public
 
 ## Class transitions
 POST /classes/{id}/invite {email} targets an existing verified student. Invitees may accept with their code. POST /classes/{id}/decision {studentId,status} accepts active or rejected for pending requests. POST /classes/{id}/leave {} removes active access. Use ?search=&skip=0&take=50 on lists. Generate codes server-side and serialize writes by class row to keep archive and membership transitions atomic.
+
+P11.1–2. GET/POST /classes/{id}/announcements {title,content,pinned,publishAt?}, GET /announcements/{id}, POST /announcements/{id}/comments {content}. GET/POST /classes/{id}/lessons {title,chapter,order,kind,content,publishAt?}, GET/PATCH /lessons/{id}, POST /lessons/{id}/progress {completed?,seconds?}, POST /lessons/{id}/notes {content,seconds}, PATCH/DELETE /notes/{id}. Null lesson publishAt means draft. All content belongs to one class. Scheduled visibility compares database timestamps with server time.
+
+## Assessments
+GET/POST /classes/{id}/assignments and GET /assignments/{id}. Assignment fields include title, instructions, kind, published, opensAt, dueAt, late, resubmit, targetIds and optional quiz configuration. POST /assignments/{id}/publish freezes a draft. GET /assignments lists eligible work. POST /assignments/{id}/submissions accepts content, optional HTTPS link and requestId. POST /submissions/{id}/grade accepts score from 0 to 10 and feedback. POST /submissions/{id}/release publishes the latest revision or returns it for redo. Academic submissions are append only. Use the latest submission per eligible student for reports.
+
+POST /question-bank and GET /question-bank are lecturer private. POST /assignments/{id}/attempts starts or resumes. PATCH /attempts/{id} saves answers. POST /attempts/{id}/submit finalizes persisted answers once. GET /attempts/{id} resumes or reads permitted results. POST /assignments/{id}/release releases quiz grades. Server clamps expiry to deadline and never includes keys in student assignment DTOs.

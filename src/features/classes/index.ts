@@ -10,3 +10,5 @@ export {
 
 export * from './services';
 export * from './components/Classes';
+
+export * from './components/Content';

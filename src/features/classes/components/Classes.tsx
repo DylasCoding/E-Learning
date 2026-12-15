@@ -6,6 +6,7 @@ import {Page,Heading,Hint,Result,Action,go} from '@/components/layout/Resource'
 import {ROUTES as R} from '@/constants/routes'
 import {useAuthStore} from '@/store/useAuthStore'
 import {useResource,useWrite} from '@/services/api/resources'
+import {Board} from './Content'
 import {useClasses,useClass,useRoster,type Course} from '../services'
 
 export function ClassList({home=false}:{home?:boolean}){
@@ -21,6 +22,7 @@ export function ClassList({home=false}:{home?:boolean}){
  <TextField placeholder="Tìm lớp học" value={search} onChangeText={v=>{setSearch(v);setSkip(0)}}/>}
  <Button label={teacher?'Tạo lớp học':'Tham gia lớp'} onPress={()=>router.push(teacher?R.LECTURER_CLASS.CREATE:R.STUDENT_CLASS.JOIN)}/>
  {!teacher&&!home&&<Result query={requests} empty="Không có lời mời hoặc yêu cầu">{rows=>rows.map(r=><Card key={r.classId}><Heading>{r.class.name}</Heading>{r.status==='invited'?<Action task={join} label="Nhận lời mời" body={{code:r.class.code}}/>:<Hint>{r.status==='pending'?'Chờ duyệt':'Đã bị từ chối'}</Hint>}</Card>)}</Result>}
+ {home&&query.data?.[0]&&<Board compact id={query.data[0].id}/>}
  <Heading>{teacher?'Lớp của tôi':'Lớp đã tham gia'}</Heading>
  <Result query={query} empty="Chưa có lớp phù hợp">{rows=>rows.map(c=><Card key={c.id} className="gap-2" onPress={()=>go(teacher?R.LECTURER_CLASS.DETAIL:R.STUDENT_CLASS.DETAIL,c.id)}>
  <Text className="font-semibold text-primary">{c.archived?'Đã lưu trữ':c.semester} · {c.subject}</Text><Heading>{c.name}</Heading><Hint>{c.lecturer.fullName} · {c._count.enrollments} sinh viên</Hint><Hint>{[c.scheduleText,c.room].filter(Boolean).join(' · ')}</Hint></Card>)}</Result>
@@ -64,6 +66,8 @@ export function ClassSpace(){
  {c.archived&&<Hint>Đã lưu trữ</Hint>}</Card>
  {teacher?<><Button label="Quản lý sinh viên" onPress={()=>go(R.LECTURER_CLASS.STUDENTS,id)}/>
  {!c.archived&&<Button label="Cài đặt lớp" variant="soft" onPress={()=>go(R.LECTURER_CLASS.SETTINGS,id)}/>}</>:<Roster id={id}/>}
+ <Button label="Bài học" variant="soft" onPress={()=>go(teacher?R.LECTURER_LESSONS.MANAGE:R.STUDENT_LESSONS.LIST,undefined,{classId:id})}/>
+ <Board id={id}/>
  {!c.archived&&<Button variant="ghost" label={teacher?'Lưu trữ lớp':'Rời lớp'} onPress={()=>set(true)}/>}
  {leave.error&&<Hint>Không thể cập nhật. Hãy thử lại.</Hint>}
  <ConfirmModal visible={confirm} title={teacher?'Lưu trữ lớp?':'Rời lớp?'} description="Bạn sẽ không thể tiếp tục hoạt động trong lớp." confirmLabel="Xác nhận" onCancel={()=>set(false)} onConfirm={()=>{set(false);leave.mutate(teacher?{archived:true}:{})}}/>

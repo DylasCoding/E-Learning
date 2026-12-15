@@ -1,3 +1,5 @@
+import { Library , MOCK_CLASS_MATERIALS } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { useLocalSearchParams } from 'expo-router';
 import { Download, FileText, FolderOpen } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -5,13 +7,15 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ScreenContainer } from '@/components/layout';
 import { AppHeader, Card, EmptyState } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_MATERIALS } from '@/features/classes';
 import { useDevScenarioStore, useToastStore } from '@/store';
 
 /**
  * F021 — Tài liệu lớp (Thư mục và tệp · Rỗng)
  */
 export default function ClassMaterialsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Library />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showPreset = useToastStore((s) => s.showPreset);

@@ -1,3 +1,5 @@
+import { Reading } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, Download, Eye, FileText, Pause, Play } from 'lucide-react-native';
@@ -23,6 +25,9 @@ interface PreviewNote {
  * F067 — Xem trước bài giảng như sinh viên khớp Figma frame
  */
 export default function LessonStudentPreviewScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+}
+function DemoScreen() {
   const { title, chapter, courseName } = useLocalSearchParams<{
     title?: string;
     chapter?: string;

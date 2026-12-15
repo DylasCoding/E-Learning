@@ -1,3 +1,5 @@
+import { PostForm } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, Clock, CloudUpload } from 'lucide-react-native';
@@ -12,6 +14,9 @@ const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
 export default function LecturerPostAnnouncementScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <PostForm />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const createAnnouncement = useMockDbStore((s) => s.createAnnouncement);

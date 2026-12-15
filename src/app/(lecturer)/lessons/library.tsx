@@ -1,3 +1,5 @@
+import { Library } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -33,6 +35,9 @@ type FileFilter = 'all' | 'video' | 'doc';
  * F068 (Thư viện tài liệu: Mặc định & Rỗng) + F068-D (Chi tiết tài liệu)
  */
 export default function DocumentLibraryScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Library />;
+}
+function DemoScreen() {
   const { classId } = useLocalSearchParams<{ classId?: string }>();
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);

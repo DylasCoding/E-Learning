@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { Content } from "./content";
 import { Classes } from "./classes";
 import {
   ArgumentsHost,
@@ -75,7 +76,7 @@ class Errors implements ExceptionFilter {
 }
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 240 }])],
-  controllers: [Health, Classes, AuthController],
+  controllers: [Health, Content, Classes, AuthController],
   providers: [
     Db,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

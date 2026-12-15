@@ -1,3 +1,5 @@
+import { LessonEditor } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, Check, CheckCircle2, Clock, Video } from 'lucide-react-native';
@@ -20,6 +22,9 @@ const PUBLISH_GROUPS = [
  * F066 (BottomSheet Đăng & hẹn giờ) & F066-S (Đã hẹn giờ / Đã đăng bài giảng thành công)
  */
 export default function PublishLessonScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonEditor />;
+}
+function DemoScreen() {
   const { classId, title, chapter, type } = useLocalSearchParams<{
     classId?: string;
     title?: string;

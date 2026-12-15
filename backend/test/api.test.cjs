@@ -164,3 +164,57 @@ test("enrollment serializes joins, scopes roster and respects archive", async ()
   await api("classes/join", { code }, a, 409);
   await api(path, { name: "oops" }, x, 409, "PATCH");
 });
+
+async function joined() {
+  const { x, a, y, b } = await actors(),
+    cls = await course(x, true);
+  const join = (access) => api("classes/join", { code: cls.code }, access);
+  const member = await join(a);
+  return {
+    x,
+    a,
+    y,
+    b,
+    cls,
+    root: "classes/" + cls.id,
+    join,
+    studentId: member.studentId,
+  };
+}
+test("visibility, notes, progress and archive", async () => {
+  const { x, a, b, root, join } = await joined();
+  const input = { title: "Topic", content: "Private class text" };
+  const future = new Date(Date.now() + 86400000).toISOString();
+  const hidden = await api(
+    root + "/announcements",
+    { ...input, publishAt: future },
+    x,
+  );
+  await api("announcements/" + hidden.id, null, a, 404);
+  const post = await api(root + "/announcements", input, x);
+  const link = "announcements/" + post.id;
+  await api(link, null, b, 404);
+  await api(link + "/comments", { content: "hello" }, a);
+  assert.equal((await api(link, null, x)).comments.length, 1);
+  const l = await api(
+    root + "/lessons",
+    { ...input, chapter: "First", order: 1, kind: "reading" },
+    x,
+  );
+  const path = "lessons/" + l.id;
+  await api(path, null, a, 404);
+  await api(path, { publishAt: future }, x, 200, "PATCH");
+  await api(path, null, a, 404);
+  await api(path, { publishAt: new Date().toISOString() }, x, 200, "PATCH");
+  await api(path, null, b, 404);
+  const n = await api(path + "/notes", { seconds: 2, content: "only A" }, a);
+  await api(path + "/progress", { completed: true }, a);
+  await join(b);
+  const other = await api(path, null, b);
+  assert.deepEqual(other.notes, []);
+  assert.deepEqual(other.progress, []);
+  await api("notes/" + n.id, null, b, 404, "DELETE");
+  assert.equal((await api(path, null, a)).progress[0].completed, true);
+  await api(root, { archived: true }, x, 200, "PATCH");
+  await api(link + "/comments", { content: "blocked" }, a, 409);
+});

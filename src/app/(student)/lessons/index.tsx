@@ -1,3 +1,5 @@
+import { Library } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Clock, MoreVertical, WifiOff } from 'lucide-react-native';
@@ -14,6 +16,9 @@ import { ClassLessonsContent } from '@/features/lessons';
  * F023 — Bài học của lớp khớp từng chi tiết Figma (nodes 759:17523 & 759:17567)
  */
 export default function LessonListScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Library />;
+}
+function DemoScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [lockedMode, setLockedMode] = useState(false);
 

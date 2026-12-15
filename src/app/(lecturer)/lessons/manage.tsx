@@ -1,3 +1,5 @@
+import { Library } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -79,6 +81,9 @@ const INITIAL_LESSONS: ManagedLesson[] = [
 const CLASS_TABS = ['Bảng tin', 'Bài giảng', 'Bài tập', 'Sinh viên'] as const;
 
 export default function LecturerLessonsManageScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Library />;
+}
+function DemoScreen() {
   const { classId } = useLocalSearchParams<{ classId?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);

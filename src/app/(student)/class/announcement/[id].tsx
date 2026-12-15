@@ -1,3 +1,5 @@
+import { AnnouncementView } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { useLocalSearchParams } from 'expo-router';
 import { FileText, Send } from 'lucide-react-native';
 import { useState } from 'react';
@@ -13,6 +15,9 @@ import { useAuthStore, useToastStore } from '@/store';
  * F017 — Chi tiết thông báo — Nội dung và bình luận
  */
 export default function AnnouncementDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AnnouncementView />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [draft, setDraft] = useState('');
 

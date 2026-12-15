@@ -32,21 +32,25 @@ model School {
 }
 
 model User {
-  id            String       @id @default(uuid())
-  email         String       @unique
+  notifications Notification[]
+  notes         Note[]
+  progress      Progress[]
+  comments      Comment[]
+  id            String         @id @default(uuid())
+  email         String         @unique
   fullName      String
   passwordHash  String
-  role          Role         @default(student)
-  verified      Boolean      @default(false)
+  role          Role           @default(student)
+  verified      Boolean        @default(false)
   schoolId      String?
-  school        School?      @relation(fields: [schoolId], references: [id])
+  school        School?        @relation(fields: [schoolId], references: [id])
   schoolRequest String?
   phone         String?
   studentCode   String?
   department    String?
-  push          Boolean      @default(false)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  push          Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   sessions      Session[]
   challenges    Challenge[]
   classes       Class[]
@@ -78,21 +82,23 @@ model Challenge {
 }
 
 model Class {
-  id           String       @id @default(uuid())
-  name         String
-  subject      String
-  semester     String
-  code         String       @unique
-  room         String       @default("")
-  scheduleText String       @default("")
-  lecturerId   String
-  lecturer     User         @relation(fields: [lecturerId], references: [id])
-  archived     Boolean      @default(false)
-  autoJoin     Boolean      @default(false)
-  chatDisabled Boolean      @default(false)
-  enrollments  Enrollment[]
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  chapters      Chapter[]
+  announcements Announcement[]
+  id            String         @id @default(uuid())
+  name          String
+  subject       String
+  semester      String
+  code          String         @unique
+  room          String         @default("")
+  scheduleText  String         @default("")
+  lecturerId    String
+  lecturer      User           @relation(fields: [lecturerId], references: [id])
+  archived      Boolean        @default(false)
+  autoJoin      Boolean        @default(false)
+  chatDisabled  Boolean        @default(false)
+  enrollments   Enrollment[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([lecturerId, archived])
 }
@@ -108,4 +114,97 @@ model Enrollment {
 
   @@id([classId, studentId])
   @@index([studentId, status])
+}
+
+model Announcement {
+  comments  Comment[]
+  classId   String
+  class     Class     @relation(fields: [classId], references: [id])
+  id        String    @id @default(uuid())
+  title     String
+  content   String
+  pinned    Boolean   @default(false)
+  publishAt DateTime
+  notified  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  @@index([classId, publishAt])
+}
+
+model Comment {
+  authorId       String
+  author         User         @relation(fields: [authorId], references: [id])
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id])
+  id             String       @id @default(uuid())
+  content        String
+  createdAt      DateTime     @default(now())
+
+  @@index([announcementId, createdAt])
+}
+
+model Chapter {
+  lessons Lesson[]
+  classId String
+  class   Class    @relation(fields: [classId], references: [id])
+  id      String   @id @default(uuid())
+  title   String
+
+  @@unique([classId, title])
+}
+
+model Lesson {
+  notes     Note[]
+  progress  Progress[]
+  chapterId String
+  chapter   Chapter    @relation(fields: [chapterId], references: [id])
+  id        String     @id @default(uuid())
+  title     String
+  content   String
+  kind      String
+  order     Int
+  publishAt DateTime?
+  notified  Boolean    @default(false)
+  updatedAt DateTime   @updatedAt
+
+  @@index([chapterId, publishAt])
+}
+
+model Progress {
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  seconds   Int      @default(0)
+  completed Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@id([studentId, lessonId])
+}
+
+model Note {
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id])
+  id        String   @id @default(uuid())
+  content   String
+  seconds   Int
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId, lessonId])
+}
+
+model Notification {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  id        String   @id @default(uuid())
+  event     String
+  title     String
+  path      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, event])
+  @@index([userId, createdAt])
 }
