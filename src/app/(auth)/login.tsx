@@ -39,7 +39,7 @@ export default function LoginScreen() {
       await acceptSession(response.data);
       showToast(`Chào mừng trở lại, ${user.fullName}!`, 'success');
       router.replace(
-        user.role === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME
+        !APP_CONFIG.useMockApi && !user.schoolId && !user.schoolRequest ? ROUTES.SHARED.EDIT_PROFILE : user.role === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME
       );
     } catch (err) {
       const message =

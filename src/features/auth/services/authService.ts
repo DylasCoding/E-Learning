@@ -50,9 +50,9 @@ export const authService = {
     };
   },
 
-  async register(payload: RegisterPayload): Promise<ApiResponse<AuthSession>> {
+  async register(payload: RegisterPayload): Promise<ApiResponse<AuthSession | {verificationRequired:boolean}>> {
     if (!APP_CONFIG.useMockApi) {
-      return apiClient.post<ApiResponse<AuthSession>>(API_ENDPOINTS.AUTH.REGISTER, payload);
+      return apiClient.post<ApiResponse<{verificationRequired:boolean}>>(API_ENDPOINTS.AUTH.REGISTER, payload);
     }
 
     await simulateNetwork();

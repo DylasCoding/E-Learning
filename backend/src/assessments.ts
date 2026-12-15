@@ -12,6 +12,7 @@ import { Prisma, Assignment, Attempt } from "@prisma/client";
 import { z } from "zod";
 import {
   Db,
+  withFiles,
   Tx,
   Actor,
   check,
@@ -28,6 +29,22 @@ import { access, person, scope } from "./classes";
 import { Me } from "./auth";
 import { notify } from "./content";
 
+const criterion = z
+  .strictObject({
+    title: name,
+    maximum: z.number().int().min(1).max(10),
+    earned: z.number().min(0).max(10),
+  })
+  .refine((c) => c.earned <= c.maximum);
+const rubric = z
+  .array(criterion)
+  .min(1)
+  .max(10)
+  .refine(
+    (rows) =>
+      rows.reduce((n, c) => n + c.maximum, 0) === 10 &&
+      new Set(rows.map((c) => c.title)).size === rows.length,
+  );
 const question = z
   .strictObject({
     prompt: name,
@@ -227,7 +244,20 @@ export class Assessments {
     });
     return {
       ...view(a),
-      submissions,
+      analysis:
+        teacher && a.kind === "quiz"
+          ? parse(questions, a.questions).map((q, i) => {
+              const completed = attempts.filter((t) => t.finishedAt);
+              return {
+                prompt: q.prompt,
+                finished: completed.length,
+                correct: completed.filter(
+                  (t) => score([q], [(t.answers as Answers)[i]]) === 10,
+                ).length,
+              };
+            })
+          : undefined,
+      submissions: await withFiles(this.db, "submission", submissions),
       submittedCount: new Set(submissions.map((s) => s.studentId)).size,
       attempts: attempts.map((t) => ({
         ...showAttempt(t, a, teacher),
@@ -305,13 +335,29 @@ export class Assessments {
     @Body() body: unknown,
   ) {
     const data = parse(
-      z.strictObject({
-        score: z.number().min(0).max(10),
-        feedback: z.string().trim().max(2000),
-      }),
+      z
+        .strictObject({
+          score: z.number().min(0).max(10).optional(),
+          rubric: rubric.optional(),
+          feedback: z.string().trim().max(2000),
+        })
+        .refine((v) => (v.score === undefined) === !!v.rubric),
       body,
     );
-    return this.gradeRevision(u, id, "draft", data);
+    const criteria = data.rubric;
+    const grade = criteria
+      ? {
+          score:
+            Math.round(criteria.reduce((n, c) => n + c.earned, 0) * 100) / 100,
+          feedback: [
+            ...criteria.map(
+              (c) => c.title + " · " + c.earned + "/" + c.maximum,
+            ),
+            data.feedback,
+          ].join("\n"),
+        }
+      : { score: data.score!, feedback: data.feedback };
+    return this.gradeRevision(u, id, "draft", grade);
   }
   @Post("submissions/:id/release") release(
     @Me() u: Actor,

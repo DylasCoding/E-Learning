@@ -43,7 +43,7 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       const response = await authService.register({ fullName, email, password });
-      if (APP_CONFIG.useMockApi) await setSession(response.data.user, response.data.tokens.accessToken, false);
+      if (APP_CONFIG.useMockApi && "user" in response.data) await setSession(response.data.user, response.data.tokens.accessToken, false);
       updateOnboardingDraft({ fullName: fullName.trim() });
       router.push({ pathname: ROUTES.AUTH.VERIFY_EMAIL, params: { email: email.trim() } });
     } catch (err) {

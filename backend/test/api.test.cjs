@@ -263,6 +263,23 @@ test("targeted essay, retry and graded revision", async () => {
   assert.deepEqual((await api(path, null, a)).submissions[0].grades, []);
   await api(target + "/release", {}, x);
   assert.equal((await api(path, null, a)).submissions[0].grades[0].score, 8);
+  const rubric = [
+    { title: "Content", earned: 4, maximum: 6 },
+    { title: "Form", earned: 3, maximum: 4 },
+  ];
+  await api(
+    target + "/grade",
+    { feedback: "", rubric: rubric.slice(0, 1) },
+    x,
+    400,
+  );
+  await api(target + "/grade", { ...grade, rubric }, x, 400);
+  await api(target + "/grade", { feedback: "Ready", rubric }, x);
+  assert.equal((await api(path, null, a)).submissions[0].grades[0].score, 8);
+  await api(target + "/release", {}, x);
+  const revision = (await api(path, null, a)).submissions[0].grades[0];
+  assert.equal(revision.score, 7);
+  assert.match(revision.feedback, /Content · 4\/6/);
   const late = await add({ dueAt: new Date(Date.now() - 10000).toISOString() });
   await api("assignments/" + late.id + "/submissions", body, a, 409);
   const repeated = await add({ resubmit: true });
@@ -593,6 +610,26 @@ test("authenticated realtime, persisted ack and scheduled delivery once", async 
         .length,
       1,
     );
+    student.disconnect();
+    await api(
+      "conversations/" + group.id + "/messages",
+      { content: "Missed", clientMessageId: randomUUID() },
+      x,
+    );
+    student.connect();
+    assert.equal(
+      await student.timeout(4000).emitWithAck("join", group.id),
+      true,
+    );
+    const history = await api(
+      "conversations/" + group.id + "/messages",
+      null,
+      a,
+    );
+    assert.deepEqual(
+      history.messages.map((m) => m.content),
+      ["Socket", "Missed"],
+    );
     const scheduled = await api(
       root + "/announcements",
       {
@@ -648,14 +685,20 @@ test("invalid origins, rate limiting and timezone boundaries", async () => {
   await api("auth/refresh", {}, null, 403, "POST", {
     origin: "https://other.invalid",
   });
-  const isolated=await createApp();
-  try{
-    await isolated.listen(0,"127.0.0.1");
-    for(let i=0;i<7;i++){
-      const res=await fetch(await isolated.getUrl()+"/v1/auth/resend",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:randomUUID()+"@test.invalid"})});
-      assert.equal(res.status,i<6?201:429)
+  const isolated = await createApp();
+  try {
+    await isolated.listen(0, "127.0.0.1");
+    for (let i = 0; i < 7; i++) {
+      const res = await fetch((await isolated.getUrl()) + "/v1/auth/resend", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: randomUUID() + "@test.invalid" }),
+      });
+      assert.equal(res.status, i < 6 ? 201 : 429);
     }
-  }finally{await isolated.close()}
+  } finally {
+    await isolated.close();
+  }
   const { period } = require("../dist/learning");
   const t = {
     title: "Jan",
@@ -670,4 +713,53 @@ test("invalid origins, rate limiting and timezone boundaries", async () => {
     period.safeParse({ ...t, endsAt: "2025-12-31T17:00:00Z" }).success,
     false,
   );
+});
+
+test("push uses generic payload, verifies receipt and deduplicates", async (t) => {
+  const { Delivery } = require("../dist/delivery");
+  const { a } = await actors();
+  const token = "ExpoPushToken[" + randomUUID() + "]";
+  await api("devices", { token }, a);
+  const user = await api("users/me", { push: true }, a, 200, "PATCH");
+  const notice = await db.notification.create({
+    data: {
+      userId: user.id,
+      title: "Sensitive 8/10",
+      path: "/notifications",
+      event: randomUUID(),
+    },
+  });
+  const service = app.get(Delivery);
+  let sends = 0,
+    receipts = 0;
+  const mock = t.mock.method(globalThis, "fetch", async (endpoint, options) => {
+    if (endpoint.endsWith("/send")) {
+      sends++;
+      assert.ok(!options.body.includes("Sensitive"));
+      assert.equal(JSON.parse(options.body)[0].to, token);
+      return Response.json({ data: [{ status: "ok", id: "receipt" }] });
+    }
+    receipts++;
+    return Response.json({ data: { receipt: { status: "ok" } } });
+  });
+  try {
+    await service.push();
+    await service.push();
+    const where = { notificationId: notice.id, token };
+    assert.equal(
+      await db.delivery.count({ where: { ...where, state: "receipt" } }),
+      1,
+    );
+    await db.delivery.updateMany({ where, data: { nextAt: new Date() } });
+    await service.push();
+    assert.equal(
+      await db.delivery.count({ where: { ...where, state: "done" } }),
+      1,
+    );
+    assert.deepEqual([sends, receipts], [1, 1]);
+  } finally {
+    mock.mock.restore();
+    await api("users/me", { push: false }, a, 200, "PATCH");
+    await db.device.deleteMany({ where: { token } });
+  }
 });

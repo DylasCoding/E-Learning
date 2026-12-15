@@ -18,6 +18,28 @@ export class Db extends PrismaClient implements OnModuleDestroy {
 }
 export type Tx = Prisma.TransactionClient;
 export type Actor = { id: string; role: Role; sessionId: string };
+export async function withFiles<T extends { id: string }>(
+  db: Tx,
+  kind: "submission" | "leave",
+  rows: T[],
+) {
+  const files = await db.attachment.findMany({
+    where: { kind, status: "ready", resourceId: { in: rows.map((r) => r.id) } },
+    select: {
+      resourceId: true,
+      id: true,
+      mime: true,
+      size: true,
+      ownerId: true,
+    },
+  });
+  const groups = new Map<string, typeof files>();
+  for (const f of files) {
+    if (!groups.has(f.resourceId)) groups.set(f.resourceId, []);
+    groups.get(f.resourceId)!.push(f);
+  }
+  return rows.map((r) => ({ ...r, files: groups.get(r.id) ?? [] }));
+}
 export const name = z.string().trim().min(1).max(160);
 export const text = z.string().trim().min(1).max(10000);
 export const id = z.uuid();

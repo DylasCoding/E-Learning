@@ -50,11 +50,11 @@ const profile = z.strictObject({
   fullName: name.optional(),
   schoolId: id.optional(),
   schoolRequest: name.optional(),
-  studentCode: name.optional(),
-  department: name.optional(),
+  studentCode: z.union([name, z.literal("")]).optional(),
+  department: z.union([name, z.literal("")]).optional(),
   phone: z
     .string()
-    .regex(/^[+0-9 ()-]{7,25}$/)
+    .regex(/^(?:[+0-9 ()-]{7,25})?$/)
     .optional(),
   push: z.boolean().optional(),
 });
@@ -372,7 +372,18 @@ export class AuthController {
     return this.db.school.findMany({ orderBy: { name: "asc" }, take: 100 });
   }
   @Patch("users/me") async update(@Me() u: Actor, @Body() body: unknown) {
-    const data = parse(profile, body);
+    const input = parse(
+      profile.refine((p) => !(p.schoolId && p.schoolRequest)),
+      body,
+    );
+    const data = {
+      ...input,
+      ...(input.schoolId
+        ? { schoolRequest: null }
+        : input.schoolRequest
+          ? { schoolId: null }
+          : {}),
+    };
     return safe(
       await this.db.user.update({
         where: { id: u.id },

@@ -22,20 +22,31 @@ export class HttpClientError extends Error implements ApiError {
   }
 }
 
-let identity:()=>string|undefined=()=>undefined;
+let identity: () => string | undefined = () => undefined;
 let current: () => string | null = () => null;
 let renew: () => Promise<string | null> = async () => null;
-export function configureSessionTransport(read: typeof current, refresh: typeof renew, account: typeof identity) {
-  identity=account;
+export function configureSessionTransport(
+  read: typeof current,
+  refresh: typeof renew,
+  account: typeof identity,
+) {
+  identity = account;
   current = read;
   renew = refresh;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
-  const { body, binary, headers, timeoutMs = APP_CONFIG.requestTimeoutMs, token = current(), ...rest } = options;
+  const {
+    body,
+    binary,
+    headers,
+    timeoutMs = APP_CONFIG.requestTimeoutMs,
+    token = current(),
+    ...rest
+  } = options;
 
   if (!APP_CONFIG.apiBaseUrl) throw new HttpClientError({ status: 0, message: 'Chưa cấu hình API.' });
-  const actor=identity();
+  const actor = identity();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -52,16 +63,22 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
-    if(token && actor!==identity()) throw new HttpClientError({status:401,message:'Phiên đăng nhập đã đổi.'});
-    if (response.ok && binary) return await response.arrayBuffer() as T;
+    if (token && actor !== identity())
+      throw new HttpClientError({ status: 401, message: 'Phiên đăng nhập đã đổi.' });
+    if (response.ok && binary) return (await response.arrayBuffer()) as T;
     const contentType = response.headers.get('content-type') ?? '';
     const payload = contentType.includes('application/json')
       ? await response.json()
       : await response.text();
 
-    if (response.status === 401 && token && !retried && !['/auth/login','/auth/refresh','/auth/logout','/auth/register'].includes(path)) {
+    if (
+      response.status === 401 &&
+      token &&
+      !retried &&
+      !['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register'].includes(path)
+    ) {
       const next = token === current() ? await renew() : current();
-      if (next && actor===identity()) return request<T>(path, { ...options, token: next }, true);
+      if (next && actor === identity()) return request<T>(path, { ...options, token: next }, true);
     }
     if (!response.ok) {
       const errorPayload =

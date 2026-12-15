@@ -5,6 +5,7 @@ import { Me } from "./auth";
 import {
   Actor,
   Db,
+  withFiles,
   Tx,
   found,
   name,
@@ -189,7 +190,7 @@ export class Learning {
   ) {
     await access(this.db, u, classId);
     const where = { studentId: u.role === "student" ? u.id : undefined };
-    return this.db.meeting.findMany({
+    const meetings = await this.db.meeting.findMany({
       where: { classId },
       include: {
         attendance: { where },
@@ -198,6 +199,15 @@ export class Learning {
       orderBy: { startsAt: "desc" },
       ...parse(z.strictObject(page), q),
     });
+    const leaves = await withFiles(
+      this.db,
+      "leave",
+      meetings.flatMap((m) => m.leaves),
+    );
+    return meetings.map((m) => ({
+      ...m,
+      leaves: leaves.filter((l) => l.meetingId === m.id),
+    }));
   }
   @Post("sessions/:id/attendance") attendance(
     @Me() u: Actor,

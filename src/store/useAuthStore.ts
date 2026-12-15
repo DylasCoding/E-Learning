@@ -80,13 +80,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   hydrate: async () => {
     if (!APP_CONFIG.useMockApi) {
-      set({restoreError:false,offlineId:undefined});
+      set({ restoreError: false, offlineId: undefined });
       try {
         await refreshSession();
         set({ hydrated: true, hasSeenIntro: true });
-       } catch {
-        const offlineId = !web && await SecureStore.getItemAsync(key) ? await SecureStore.getItemAsync('lessonOwner') : null;
-        set({restoreError:true,offlineId:offlineId??undefined});
+      } catch {
+        const offlineId =
+          !web && (await SecureStore.getItemAsync(key))
+            ? await SecureStore.getItemAsync('lessonOwner')
+            : null;
+        set({ restoreError: true, offlineId: offlineId ?? undefined });
       }
       return;
     }
@@ -145,10 +148,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       email: user?.email ?? (role === 'student' ? 'anhnm.23itb@vku.udn.vn' : 'baotq@vku.udn.vn'),
       fullName:
         profilePatch?.fullName ??
-        (onboardingDraft.fullName || user?.fullName || (role === 'student' ? 'Nguyễn Minh Anh' : 'ThS. Trần Quốc Bảo')),
+        (onboardingDraft.fullName ||
+          user?.fullName ||
+          (role === 'student' ? 'Nguyễn Minh Anh' : 'ThS. Trần Quốc Bảo')),
       role,
       avatarUrl: profilePatch?.avatarUrl ?? onboardingDraft.avatarUri ?? user?.avatarUrl,
-      school: profilePatch?.school ?? (onboardingDraft.school || user?.school || 'Trường ĐH CNTT & TT Việt - Hàn (VKU)'),
+      school:
+        profilePatch?.school ??
+        (onboardingDraft.school || user?.school || 'Trường ĐH CNTT & TT Việt - Hàn (VKU)'),
       studentCode: profilePatch?.studentCode ?? (onboardingDraft.studentCode || user?.studentCode),
       department: profilePatch?.department ?? (onboardingDraft.department || user?.department),
       phone: profilePatch?.phone ?? (onboardingDraft.phone || user?.phone),
@@ -215,7 +222,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     if (!APP_CONFIG.useMockApi) {
       await pending;
-      await apiClient.post('/auth/logout', await refreshBody(), {token:null});
+      await apiClient.post('/auth/logout', await refreshBody(), { token: null });
       await clearCredentials();
     }
     const next: PersistedSession = {
@@ -231,10 +238,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 useAuthStore.subscribe(({ user }, previous) => {
   if (previous.user?.id === user?.id) return;
-  if(previous.user && !APP_CONFIG.useMockApi) cleanLessons(previous.user.id);
+  if (previous.user && !APP_CONFIG.useMockApi) {
+    try {
+      cleanLessons(previous.user.id);
+    } catch {
+      console.warn('offline_cleanup_failed');
+    }
+  }
   queryClient.clear();
   useAssignmentFlowStore.setState({ essayDrafts: {}, capturedPages: [], lastQuizResult: null });
-  if (APP_CONFIG.useMockApi && user?.role === 'student') useMockDbStore.getState().selectStudent(user.id);
+  if (APP_CONFIG.useMockApi && user?.role === 'student')
+    useMockDbStore.getState().selectStudent(user.id);
 });
 
 const web = Platform.OS === 'web';
@@ -244,7 +258,13 @@ async function refreshBody() {
 }
 
 export async function clearCredentials() {
-  useAuthStore.setState({offlineId:undefined,user:null,accessToken:null,hasCompletedOnboarding:false,onboardingDraft:INITIAL_DRAFT});
+  useAuthStore.setState({
+    offlineId: undefined,
+    user: null,
+    accessToken: null,
+    hasCompletedOnboarding: false,
+    onboardingDraft: INITIAL_DRAFT,
+  });
   if (!web) {
     await SecureStore.deleteItemAsync(key);
     await SecureStore.deleteItemAsync('lessonOwner');
@@ -255,17 +275,19 @@ export async function acceptSession(session: AuthSession) {
   if (!web && !APP_CONFIG.useMockApi) {
     if (!session.tokens.refreshToken) throw new Error('Missing session');
     await SecureStore.setItemAsync(key, session.tokens.refreshToken);
-    await SecureStore.setItemAsync('lessonOwner',session.user.id);
+    await SecureStore.setItemAsync('lessonOwner', session.user.id);
   }
   await useAuthStore.getState().setSession(session.user, session.tokens.accessToken, true);
 }
 
-let pending: Promise<string|null> | undefined;
+let pending: Promise<string | null> | undefined;
 async function rotate() {
   const body = await refreshBody();
   if (!web && !body.refreshToken) return null;
   try {
-    const { data } = await apiClient.post<ApiResponse<AuthSession>>('/auth/refresh', body, {token:null});
+    const { data } = await apiClient.post<ApiResponse<AuthSession>>('/auth/refresh', body, {
+      token: null,
+    });
     const previous = useAuthStore.getState().user;
     await acceptSession(data);
     return previous && previous.id !== data.user.id ? null : data.tokens.accessToken;
@@ -276,7 +298,13 @@ async function rotate() {
   }
 }
 function refreshSession() {
-  pending ??= rotate().finally(() => {pending=undefined});
+  pending ??= rotate().finally(() => {
+    pending = undefined;
+  });
   return pending;
 }
-configureSessionTransport(() => useAuthStore.getState().accessToken, refreshSession,()=>useAuthStore.getState().user?.id);
+configureSessionTransport(
+  () => useAuthStore.getState().accessToken,
+  refreshSession,
+  () => useAuthStore.getState().user?.id,
+);

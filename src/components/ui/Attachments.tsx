@@ -1,137 +1,293 @@
-import {useState,useRef,useEffect} from 'react'
-import {Platform,Text,View} from 'react-native'
-import {Image} from 'expo-image'
-import * as DocumentPicker from 'expo-document-picker'
-import * as Picker from 'expo-image-picker'
-import * as Crypto from 'expo-crypto'
-import * as Sharing from 'expo-sharing'
-import {File,Paths,Directory} from 'expo-file-system'
-import {useVideoPlayer,VideoView} from 'expo-video'
-import {useMutation} from '@tanstack/react-query'
-import {Button} from './Button'
-import {apiClient} from '@/services/api'
-import {useResource,useWrite} from '@/services/api/resources'
-import {APP_CONFIG} from '@/constants/config'
-import {useAuthStore} from '@/store/useAuthStore'
-import type {ApiResponse} from '@/types'
-import {queryClient,errorMessage} from '@/services/api/query'
-import {Action,Hint,Result} from '@/components/layout/Resource'
+import { useState, useRef, useEffect } from 'react';
+import { Platform, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Picker from 'expo-image-picker';
+import * as Crypto from 'expo-crypto';
+import * as Sharing from 'expo-sharing';
+import { File, Paths, Directory } from 'expo-file-system';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useMutation } from '@tanstack/react-query';
+import { Button } from './Button';
+import { apiClient } from '@/services/api';
+import { useResource, useWrite } from '@/services/api/resources';
+import { APP_CONFIG } from '@/constants/config';
+import { useAuthStore } from '@/store/useAuthStore';
+import type { ApiResponse } from '@/types';
+import { queryClient, errorMessage } from '@/services/api/query';
+import { Action, Hint, Result } from '@/components/layout/Resource';
 
-export type Meta={id:string;mime:string;size:number;ownerId:string}
-type Props={kind:'lesson'|'message'|'leave'|'submission';id:string;editable:boolean;title?:string;seconds?:number;files?:Meta[]}
-const web=Platform.OS==='web'
-function mediaHeaders(){return {Authorization:'Bearer '+useAuthStore.getState().accessToken}}
-export async function ticket(id:string){
- const result=await apiClient.post<ApiResponse<{path:string}>>('/files/'+id+'/ticket',{})
- return APP_CONFIG.apiBaseUrl+result.data.path
+export type Meta = { id: string; mime: string; size: number; ownerId: string };
+type Props = {
+  kind: 'lesson' | 'message' | 'leave' | 'submission';
+  id: string;
+  editable: boolean;
+  title?: string;
+  seconds?: number;
+  files?: Meta[];
+};
+const web = Platform.OS === 'web';
+function mediaHeaders() {
+  return { Authorization: 'Bearer ' + useAuthStore.getState().accessToken };
 }
-function Player({uri,lesson,seconds=0,retry}:{uri:string;lesson?:string;seconds?:number;retry?:()=>void}){
- const [error,set]=useState(false)
- const player=useVideoPlayer(!web&&uri.startsWith('http')?{uri,headers:mediaHeaders()}:uri)
- const student=useAuthStore(s=>s.user?.role==='student')
- useEffect(()=>{
- const sub=player.addListener('statusChange',event=>{
- if(event.status==='error')set(true)
- if(event.status==='readyToPlay'&&seconds&&player.currentTime<1)player.currentTime=seconds
- })
- const timer=setInterval(()=>{if(student&&lesson&&player.playing)void apiClient.post('/lessons/'+lesson+'/progress',{seconds:Math.floor(player.currentTime)}).catch(()=>set(true))},15000)
- return ()=>{sub.remove();clearInterval(timer)}
- },[player,lesson,student,seconds])
- return <><VideoView player={player} style={{width:'100%',aspectRatio:16/9}} nativeControls fullscreenOptions={{enable:true}}/>{error&&<Button label="Lỗi phát hoặc đồng bộ · Thử lại" onPress={retry}/>}</>
+export async function ticket(id: string) {
+  const result = await apiClient.post<ApiResponse<{ path: string }>>('/files/' + id + '/ticket', {});
+  return APP_CONFIG.apiBaseUrl + result.data.path;
 }
-export function LocalFile({uri,mime}:{uri:string;mime:string}){
- if(mime==='video/mp4')return <Player uri={uri}/>
- if(mime.startsWith('image/'))return <Image source={{uri}} contentFit="contain" style={{height:240,width:'100%'}}/>
- return <Button label="Mở PDF" onPress={()=>void Sharing.shareAsync(uri,{mimeType:mime})}/>
+function Player({
+  uri,
+  lesson,
+  seconds = 0,
+  retry,
+}: {
+  uri: string;
+  lesson?: string;
+  seconds?: number;
+  retry?: () => void;
+}) {
+  const [error, set] = useState(false);
+  const player = useVideoPlayer(!web && uri.startsWith('http') ? { uri, headers: mediaHeaders() } : uri);
+  const student = useAuthStore((s) => s.user?.role === 'student');
+  useEffect(() => {
+    const sub = player.addListener('statusChange', (event) => {
+      if (event.status === 'error') set(true);
+      if (event.status === 'readyToPlay' && seconds && player.currentTime < 1)
+        player.currentTime = seconds;
+    });
+    const timer = setInterval(() => {
+      if (student && lesson && player.playing)
+        void apiClient
+          .post('/lessons/' + lesson + '/progress', { seconds: Math.floor(player.currentTime) })
+          .catch(() => set(true));
+    }, 15000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [player, lesson, student, seconds]);
+  return (
+    <>
+      <VideoView
+        player={player}
+        style={{ width: '100%', aspectRatio: 16 / 9 }}
+        nativeControls
+        fullscreenOptions={{ enable: true }}
+      />
+      {error && <Button label="Lỗi phát hoặc đồng bộ · Thử lại" onPress={retry} />}
+    </>
+  );
 }
-function Attachment({item,parent}:{item:Meta;parent:Props}){
- const uid=useAuthStore(s=>s.user?.id)
- const [progress,set]=useState(0)
- const abort=useRef<AbortController|null>(null)
- const [uri,open]=useState('')
- useEffect(()=>()=>{if(web&&uri)URL.revokeObjectURL(uri)},[uri])
- const remove=useWrite('/files/'+item.id,undefined,'delete')
- const show=useMutation({mutationFn:async()=>{
- const path=await ticket(item.id)
- if(web){
- const response=await fetch(path,{headers:mediaHeaders()})
- if(!response.ok||useAuthStore.getState().user?.id!==uid)throw Error()
- open(URL.createObjectURL(await response.blob()))
- }else if(item.mime==='application/pdf'){
- const f=await File.downloadFileAsync(path,new File(Paths.cache,item.id+'.pdf'),{idempotent:true,headers:mediaHeaders()})
- try{await Sharing.shareAsync(f.uri,{mimeType:item.mime})}finally{if(f.exists)f.delete()}
- }else open(path)
- }})
- const save=useMutation({mutationFn:async()=>{
- if(!uid||Paths.availableDiskSpace<item.size+1048576)throw Error()
- const dir=new Directory(Paths.document,'learning-'+uid)
- dir.create({intermediates:true,idempotent:true})
- const file=new File(dir,item.id+'.'+item.mime.split('/')[1])
- abort.current=new AbortController()
- try{
- await File.downloadFileAsync(await ticket(item.id),file,{idempotent:true,headers:mediaHeaders(),signal:abort.current.signal,onProgress:e=>set(Math.round(100*e.bytesWritten/item.size))})
- if(file.size!==item.size||uid!==useAuthStore.getState().user?.id)throw Error()
- new File(dir,item.id+'.json').write(JSON.stringify({title:parent.title,lessonId:parent.id,mime:item.mime,uri:file.uri,expires:Date.now()+7*86400000}))
- }catch(e){if(file.exists)file.delete();throw e}
- }})
- return <View className="gap-2">
- <Button label={item.mime+' · '+Math.ceil(item.size/1024)+' KB'} variant="soft" loading={show.isPending} onPress={()=>show.mutate()}/>
- {show.isError&&<Hint>{errorMessage(show.error)}</Hint>}
- {uri&&(item.mime==='video/mp4'?<Player key={uri} uri={uri} lesson={parent.id} seconds={parent.seconds} retry={()=>show.mutate()}/>:item.mime==='application/pdf'?<iframe title="PDF" src={uri} style={{width:'100%',height:460}}/>:<Image source={{uri,headers:web?undefined:mediaHeaders()}} style={{width:'100%',height:220}} contentFit="contain" cachePolicy="none"/>)}
- {!web&&parent.kind==='lesson'&&!parent.editable&&<><Button variant="ghost" label={save.isPending?'Hủy · '+progress+'%':save.isSuccess?'Đã tải xuống':'Tải ngoại tuyến'} onPress={()=>save.isPending?abort.current?.abort():save.mutate()}/>{save.isError&&<Hint>Không thể tải. Kiểm tra kết nối và dung lượng.</Hint>}</>}
- {uid===item.ownerId&&parent.editable&&<Action task={remove} label="Xóa tệp" soft/>}
- </View>
+export function LocalFile({ uri, mime }: { uri: string; mime: string }) {
+  if (mime === 'video/mp4') return <Player uri={uri} />;
+  if (mime.startsWith('image/'))
+    return <Image source={{ uri }} contentFit="contain" style={{ height: 240, width: '100%' }} />;
+  return <Button label="Mở PDF" onPress={() => void Sharing.shareAsync(uri, { mimeType: mime })} />;
 }
-export function Attachments(props:Props){
- const {kind,id,editable}=props
- const query=useResource<Meta[]>('/files/'+kind+'/'+id+'/list',!props.files)
- const [progress,set]=useState(0)
- const [canRetry,retry]=useState(false)
- const active=useRef<XMLHttpRequest|null>(null)
- const pending=useRef<{form:FormData;requestId:string}|null>(null)
- const upload=useMutation({mutationFn:async(camera:boolean|null)=>{
- set(0)
- if(camera!==null){
- pending.current=null;retry(false)
- const form=new FormData()
- if(camera){
- if(!(await Picker.requestCameraPermissionsAsync()).granted)throw Error('permission')
- const photo=await Picker.launchCameraAsync({allowsEditing:true,quality:0.85,mediaTypes:['images']})
- if(photo.canceled)return
- const a=photo.assets[0]
- form.append('file',{uri:a.uri,name:'photo.jpg',type:a.mimeType||'image/jpeg'} as unknown as Blob)
- }else{
- const doc=await DocumentPicker.getDocumentAsync({type:kind==='lesson'?['image/png','image/jpeg','application/pdf','video/mp4']:['image/png','image/jpeg','application/pdf'],copyToCacheDirectory:true})
- if(doc.canceled)return
- const a=doc.assets[0]
- if((a.size??0)>32*1024*1024)throw Error('size')
- form.append('file',a.file??({uri:a.uri,name:a.name,type:a.mimeType} as unknown as Blob))
- }
- pending.current={form,requestId:Crypto.randomUUID()};retry(true)
- }
- if(!pending.current)return
- const {form,requestId}=pending.current
- const result=await apiClient.post<ApiResponse<{id:string}>>('/files',{kind,resourceId:id,requestId})
- await new Promise<void>((resolve,reject)=>{
- const xhr=new XMLHttpRequest()
- active.current=xhr
- xhr.open('POST',APP_CONFIG.apiBaseUrl+'/files/'+result.data.id+'/bytes')
- xhr.setRequestHeader('Authorization','Bearer '+useAuthStore.getState().accessToken)
- xhr.upload.onprogress=e=>{if(e.lengthComputable)set(Math.round(100*e.loaded/e.total))}
- xhr.timeout=120000
- xhr.onerror=xhr.onabort=xhr.ontimeout=()=>reject(Error())
- xhr.onload=()=>xhr.status===201?resolve():reject(Error())
- xhr.send(form)
- })
- pending.current=null;retry(false)
- await queryClient.invalidateQueries({queryKey:[]})
- }})
- return <View className="gap-2">
- <Result query={props.files?{...query,data:props.files,error:null}:query} empty="">{files=>files.map(f=><Attachment key={f.id} item={f} parent={props}/>)}</Result>
- {editable&&<>{upload.isPending?<Button label={'Hủy tải lên · '+progress+'%'} onPress={()=>active.current?.abort()}/>:<>
- <Button label="Đính kèm tệp" variant="soft" onPress={()=>upload.mutate(false)}/>
- {!web&&<Button label="Chụp ảnh" variant="ghost" onPress={()=>upload.mutate(true)}/>}</>}
- {upload.isError&&<><Text>Kiểm tra quyền, kết nối và định dạng tệp (tối đa 32 MB).</Text>{canRetry&&<Button label="Thử lại" onPress={()=>upload.mutate(null)}/>}</>}
- </>}
- </View>
+function Attachment({ item, parent }: { item: Meta; parent: Props }) {
+  const uid = useAuthStore((s) => s.user?.id);
+  const [progress, set] = useState(0);
+  const abort = useRef<AbortController | null>(null);
+  const [uri, open] = useState('');
+  useEffect(
+    () => () => {
+      if (web && uri) URL.revokeObjectURL(uri);
+    },
+    [uri],
+  );
+  const remove = useWrite('/files/' + item.id, undefined, 'delete');
+  const show = useMutation({
+    mutationFn: async () => {
+      const path = await ticket(item.id);
+      if (web) {
+        const response = await fetch(path, { headers: mediaHeaders() });
+        if (!response.ok || useAuthStore.getState().user?.id !== uid) throw Error();
+        open(URL.createObjectURL(await response.blob()));
+      } else if (item.mime === 'application/pdf') {
+        const f = await File.downloadFileAsync(path, new File(Paths.cache, item.id + '.pdf'), {
+          idempotent: true,
+          headers: mediaHeaders(),
+        });
+        try {
+          await Sharing.shareAsync(f.uri, { mimeType: item.mime });
+        } finally {
+          if (f.exists) f.delete();
+        }
+      } else open(path);
+    },
+  });
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!uid || Paths.availableDiskSpace < item.size + 1048576) throw Error();
+      const dir = new Directory(Paths.document, 'learning-' + uid);
+      dir.create({ intermediates: true, idempotent: true });
+      const file = new File(dir, item.id + '.' + item.mime.split('/')[1]);
+      abort.current = new AbortController();
+      try {
+        await File.downloadFileAsync(await ticket(item.id), file, {
+          idempotent: true,
+          headers: mediaHeaders(),
+          signal: abort.current.signal,
+          onProgress: (e) => set(Math.round((100 * e.bytesWritten) / item.size)),
+        });
+        if (file.size !== item.size || uid !== useAuthStore.getState().user?.id) throw Error();
+        new File(dir, item.id + '.json').write(
+          JSON.stringify({
+            title: parent.title,
+            lessonId: parent.id,
+            mime: item.mime,
+            uri: file.uri,
+            expires: Date.now() + 7 * 86400000,
+          }),
+        );
+      } catch (e) {
+        if (file.exists) file.delete();
+        throw e;
+      }
+    },
+  });
+  return (
+    <View className="gap-2">
+      <Button
+        label={item.mime + ' · ' + Math.ceil(item.size / 1024) + ' KB'}
+        variant="soft"
+        loading={show.isPending}
+        onPress={() => show.mutate()}
+      />
+      {show.isError && <Hint>{errorMessage(show.error)}</Hint>}
+      {uri &&
+        (item.mime === 'video/mp4' ? (
+          <Player
+            key={uri}
+            uri={uri}
+            lesson={parent.id}
+            seconds={parent.seconds}
+            retry={() => show.mutate()}
+          />
+        ) : item.mime === 'application/pdf' ? (
+          <iframe title="PDF" src={uri} style={{ width: '100%', height: 460 }} />
+        ) : (
+          <Image
+            source={{ uri, headers: web ? undefined : mediaHeaders() }}
+            style={{ width: '100%', height: 220 }}
+            contentFit="contain"
+            cachePolicy="none"
+          />
+        ))}
+      {!web && parent.kind === 'lesson' && !parent.editable && (
+        <>
+          <Button
+            variant="ghost"
+            label={
+              save.isPending
+                ? 'Hủy · ' + progress + '%'
+                : save.isSuccess
+                  ? 'Đã tải xuống'
+                  : 'Tải ngoại tuyến'
+            }
+            onPress={() => (save.isPending ? abort.current?.abort() : save.mutate())}
+          />
+          {save.isError && <Hint>Không thể tải. Kiểm tra kết nối và dung lượng.</Hint>}
+        </>
+      )}
+      {uid === item.ownerId && parent.editable && <Action task={remove} label="Xóa tệp" soft />}
+    </View>
+  );
+}
+export function Attachments(props: Props) {
+  const { kind, id, editable } = props;
+  const query = useResource<Meta[]>('/files/' + kind + '/' + id + '/list', !props.files);
+  const [progress, set] = useState(0);
+  const [canRetry, retry] = useState(false);
+  const active = useRef<XMLHttpRequest | null>(null);
+  const pending = useRef<{ form: FormData; requestId: string } | null>(null);
+  const upload = useMutation({
+    mutationFn: async (camera: boolean | null) => {
+      set(0);
+      if (camera !== null) {
+        pending.current = null;
+        retry(false);
+        const form = new FormData();
+        if (camera) {
+          if (!(await Picker.requestCameraPermissionsAsync()).granted) throw Error('permission');
+          const photo = await Picker.launchCameraAsync({
+            allowsEditing: true,
+            quality: 0.85,
+            mediaTypes: ['images'],
+          });
+          if (photo.canceled) return;
+          const a = photo.assets[0];
+          form.append('file', {
+            uri: a.uri,
+            name: 'photo.jpg',
+            type: a.mimeType || 'image/jpeg',
+          } as unknown as Blob);
+        } else {
+          const doc = await DocumentPicker.getDocumentAsync({
+            type:
+              kind === 'lesson'
+                ? ['image/png', 'image/jpeg', 'application/pdf', 'video/mp4']
+                : ['image/png', 'image/jpeg', 'application/pdf'],
+            copyToCacheDirectory: true,
+          });
+          if (doc.canceled) return;
+          const a = doc.assets[0];
+          if ((a.size ?? 0) > 32 * 1024 * 1024) throw Error('size');
+          form.append(
+            'file',
+            a.file ?? ({ uri: a.uri, name: a.name, type: a.mimeType } as unknown as Blob),
+          );
+        }
+        pending.current = { form, requestId: Crypto.randomUUID() };
+        retry(true);
+      }
+      if (!pending.current) return;
+      const { form, requestId } = pending.current;
+      const result = await apiClient.post<ApiResponse<{ id: string }>>('/files', {
+        kind,
+        resourceId: id,
+        requestId,
+      });
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        active.current = xhr;
+        xhr.open('POST', APP_CONFIG.apiBaseUrl + '/files/' + result.data.id + '/bytes');
+        xhr.setRequestHeader('Authorization', 'Bearer ' + useAuthStore.getState().accessToken);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) set(Math.round((100 * e.loaded) / e.total));
+        };
+        xhr.timeout = 120000;
+        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(Error());
+        xhr.onload = () => (xhr.status === 201 ? resolve() : reject(Error()));
+        xhr.send(form);
+      });
+      pending.current = null;
+      retry(false);
+      await queryClient.invalidateQueries({ queryKey: [] });
+    },
+  });
+  return (
+    <View className="gap-2">
+      <Result query={props.files ? { ...query, data: props.files, error: null } : query} empty="">
+        {(files) => files.map((f) => <Attachment key={f.id} item={f} parent={props} />)}
+      </Result>
+      {editable && (
+        <>
+          {upload.isPending ? (
+            <Button label={'Hủy tải lên · ' + progress + '%'} onPress={() => active.current?.abort()} />
+          ) : (
+            <>
+              <Button label="Đính kèm tệp" variant="soft" onPress={() => upload.mutate(false)} />
+              {!web && <Button label="Chụp ảnh" variant="ghost" onPress={() => upload.mutate(true)} />}
+            </>
+          )}
+          {upload.isError && (
+            <>
+              <Text>Kiểm tra quyền, kết nối và định dạng tệp (tối đa 32 MB).</Text>
+              {canRetry && <Button label="Thử lại" onPress={() => upload.mutate(null)} />}
+            </>
+          )}
+        </>
+      )}
+    </View>
+  );
 }
