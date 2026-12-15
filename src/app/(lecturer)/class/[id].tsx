@@ -1,3 +1,5 @@
+import { ClassSpace } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -31,6 +33,9 @@ const CLASS_TABS: { key: ClassTab; label: string }[] = [
 ];
 
 export default function LecturerClassDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassSpace />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const announcements = useMockDbStore((s) => s.announcements);

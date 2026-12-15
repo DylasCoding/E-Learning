@@ -1,3 +1,5 @@
+import { Students } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CloudUpload } from 'lucide-react-native';
@@ -43,6 +45,9 @@ const ERROR_ROWS: PreviewRow[] = [
 ];
 
 export default function LecturerAddStudentsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Students />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);

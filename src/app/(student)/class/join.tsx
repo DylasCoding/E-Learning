@@ -1,3 +1,5 @@
+import { Join } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, CheckCircle2, Clock, QrCode, Users, XCircle } from 'lucide-react-native';
@@ -17,6 +19,9 @@ type JoinResultState = 'idle' | 'invalid' | 'pending' | 'rejected' | 'joined';
  * F015 & F015-R — Tham gia lớp bằng mã (Xem trước · Mã sai · Chờ duyệt · Bị từ chối · Đã tham gia)
  */
 export default function JoinClassScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Join />;
+}
+function DemoScreen() {
   const params = useLocalSearchParams<{ code?: string }>();
   const [code, setCode] = useState(params.code ?? 'AI2026');
   const [resultState, setResultState] = useState<JoinResultState>('idle');

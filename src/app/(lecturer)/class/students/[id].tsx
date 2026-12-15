@@ -1,3 +1,5 @@
+import { Students } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -17,6 +19,9 @@ const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
 export default function LecturerStudentsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Students />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);

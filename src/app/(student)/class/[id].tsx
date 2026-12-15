@@ -1,3 +1,5 @@
+import { ClassSpace , MOCK_CLASS_MEMBERS } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -26,7 +28,6 @@ import {
 } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_MEMBERS } from '@/features/classes';
 import { ClassLessonsContent } from '@/features/lessons';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
@@ -38,6 +39,9 @@ type ClassTab = 'feed' | 'lessons' | 'assignments' | 'members';
  * F016 (Bảng tin lớp) · F018 (Thành viên lớp) · F022 (Modal rời lớp)
  */
 export default function StudentClassDetailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassSpace />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [activeTab, setActiveTab] = useState<ClassTab>('feed');
   const [menuOpen, setMenuOpen] = useState(false);

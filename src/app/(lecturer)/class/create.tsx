@@ -1,3 +1,5 @@
+import { ClassForm } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Calendar, Check, ChevronDown, Clock, CloudUpload } from 'lucide-react-native';
@@ -26,6 +28,9 @@ interface ScheduleRow {
 }
 
 export default function LecturerCreateClassScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassForm />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const createClass = useMockDbStore((s) => s.createClass);
   const showToast = useToastStore((s) => s.show);

@@ -1,3 +1,5 @@
+import { ClassForm } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Archive } from 'lucide-react-native';
@@ -12,6 +14,9 @@ import { useToastStore } from '@/store';
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 
 export default function LecturerClassSettingsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassForm />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const updateClass = useMockDbStore((s) => s.updateClass);

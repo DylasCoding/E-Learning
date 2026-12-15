@@ -1,3 +1,5 @@
+import { ClassList } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { GraduationCap, Sparkles, X } from 'lucide-react-native';
@@ -49,6 +51,9 @@ function ProgressRing({ progress = 0.25 }: { progress?: number }) {
 }
 
 export default function LecturerHomeScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList home />;
+}
+function DemoScreen() {
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);

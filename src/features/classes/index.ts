@@ -7,3 +7,6 @@ export {
   type ClassMemberItem,
   type ClassSessionDetail,
 } from './data/classData';
+
+export * from './services';
+export * from './components/Classes';

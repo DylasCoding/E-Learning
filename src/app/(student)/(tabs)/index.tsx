@@ -1,3 +1,5 @@
+import { ClassList } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +17,9 @@ import { useAuthStore, useDevScenarioStore } from '@/store';
  * F013 — Trang chủ sinh viên khớp từng chi tiết Figma node 759:18382
  */
 export default function StudentHomeScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList home />;
+}
+function DemoScreen() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);

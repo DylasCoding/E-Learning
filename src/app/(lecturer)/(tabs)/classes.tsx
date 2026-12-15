@@ -1,3 +1,5 @@
+import { ClassList } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, FolderOpen, Search } from 'lucide-react-native';
@@ -16,6 +18,9 @@ const FILTER_BOX_ICON = require('../../../../assets/figma/icon-filter-box.svg');
 const SUGGESTION_BOX_ICON = require('../../../../assets/figma/icon-suggestion-box.svg');
 
 export default function LecturerClassesScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList />;
+}
+function DemoScreen() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const user = useAuthStore((s) => s.user);
   const classes = useMockDbStore((s) => s.classes);

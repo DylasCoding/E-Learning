@@ -125,3 +125,42 @@ test("provisioned identities have distinct roles and safe profiles", async () =>
     assert.ok(!me.passwordHash);
   }
 });
+
+const people = {};
+async function actors() {
+  if (!people.x)
+    for (const n of ["x", "a", "y", "b"]) people[n] = await sign(n);
+  return people;
+}
+async function course(x, autoJoin = false) {
+  return api(
+    "classes",
+    { name: randomUUID(), subject: "Web", semester: "2026", autoJoin },
+    x,
+  );
+}
+test("enrollment serializes joins, scopes roster and respects archive", async () => {
+  const { x, a, y, b } = await actors();
+  const { id, code } = await course(x);
+  const path = "classes/" + id;
+  await api(path + "/enrollments", null, y, 404);
+  await api(path, { archived: true }, y, 404, "PATCH");
+  const join = () => api("classes/join", { code }, a);
+  const [one, two] = await Promise.all([join(), join()]);
+  assert.equal(one.status, "pending");
+  assert.deepEqual(one, two);
+  await api(path, null, a, 404);
+  const decision = { studentId: one.studentId, status: "active" };
+  await api(path + "/decision", decision, y, 404);
+  await api(path + "/decision", decision, x);
+  await api(path + "/decision", decision, x, 409);
+  assert.equal((await api(path, null, a))._count.enrollments, 1);
+  await api(path + "/enrollments", null, b, 404);
+  await api(path + "/leave", {}, a);
+  await api(path, null, a, 404);
+  await api(path + "/invite", { email: "b@test.invalid" }, x);
+  assert.equal((await api("classes/join", { code }, b)).status, "active");
+  await api(path, { archived: true }, x, 200, "PATCH");
+  await api("classes/join", { code }, a, 409);
+  await api(path, { name: "oops" }, x, 409, "PATCH");
+});

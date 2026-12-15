@@ -1,3 +1,5 @@
+import { ClassSpace } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
@@ -13,6 +15,9 @@ const CHECK_SUCCESS_ICON = require('../../../../assets/figma/icon-check-success.
 const QR_CODE_SVG = require('../../../../assets/figma/qr-code.svg');
 
 export default function LecturerCreateClassSuccessScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassSpace />;
+}
+function DemoScreen() {
   const { id, name, code } = useLocalSearchParams<{
     id?: string;
     name?: string;

@@ -1,3 +1,5 @@
+import { ClassList } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Archive, BookOpen, MoreVertical } from 'lucide-react-native';
@@ -20,6 +22,9 @@ const COVER_IMAGES = [
  * F014 — Danh sách lớp của tôi khớp Figma node 759:18501
  */
 export default function StudentClassesScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList />;
+}
+function DemoScreen() {
   const [tab, setTab] = useState<'active' | 'archived'>('active');
   const classes = useMockDbStore((s) => s.classes);
   const assignments = useMockDbStore((s) => s.assignments);
