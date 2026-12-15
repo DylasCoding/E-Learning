@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  lecturer
+}
+
+enum Membership {
+  pending
+  active
+  rejected
+  left
+  invited
+}
+
+enum Purpose {
+  verify
+  reset
+}
+
+model School {
+  id    String @id @default(uuid())
+  name  String @unique
+  users User[]
+}
+
+model User {
+  id            String       @id @default(uuid())
+  email         String       @unique
+  fullName      String
+  passwordHash  String
+  role          Role         @default(student)
+  verified      Boolean      @default(false)
+  schoolId      String?
+  school        School?      @relation(fields: [schoolId], references: [id])
+  schoolRequest String?
+  phone         String?
+  studentCode   String?
+  department    String?
+  push          Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  challenges    Challenge[]
+  classes       Class[]
+  memberships   Enrollment[]
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  digest    String    @unique
+  family    String
+  expires   DateTime
+  revoked   DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([family])
+  @@index([userId])
+}
+
+model Challenge {
+  digest  String   @id
+  userId  String
+  user    User     @relation(fields: [userId], references: [id])
+  purpose Purpose
+  expires DateTime
+
+  @@index([userId, purpose])
+}
+
+model Class {
+  id           String       @id @default(uuid())
+  name         String
+  subject      String
+  semester     String
+  code         String       @unique
+  room         String       @default("")
+  scheduleText String       @default("")
+  lecturerId   String
+  lecturer     User         @relation(fields: [lecturerId], references: [id])
+  archived     Boolean      @default(false)
+  autoJoin     Boolean      @default(false)
+  chatDisabled Boolean      @default(false)
+  enrollments  Enrollment[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([lecturerId, archived])
+}
+
+model Enrollment {
+  classId   String
+  class     Class      @relation(fields: [classId], references: [id])
+  studentId String
+  student   User       @relation(fields: [studentId], references: [id])
+  status    Membership
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@id([classId, studentId])
+  @@index([studentId, status])
+}

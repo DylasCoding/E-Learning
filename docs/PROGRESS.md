@@ -11,3 +11,6 @@ Fixed mock password/token matching and session reconciliation, layout guards, as
 
 ## P9.3 · architecture
 See ADR 001, DOMAIN_MODEL and API_CONTRACT. Auth login pilot uses TanStack mutation through existing service. Demo is development opt-in, role switch hidden in real mode. npm test 4/4, npx tsc --noEmit, npm run lint and npx expo export --platform web exit 0. Import-order warning corrected by npx expo lint --fix. Next P10.1. Real UI pending API integration.
+
+## P10.1 · foundation
+NestJS 11, Prisma 6.19, PostgreSQL 18. Separate ignored local .env and .env.test on loopback port 55649, random credentials, disposable cluster in backend/.local/pg. With .env.test exported, npx prisma format, generate, migrate diff --from-empty and npm run migrate applied 001_foundation. Reviewed uniqueness/FKs. Backend npm run build, npm run lint, npm run seed twice and npm test exit 0 (2 tests, hash, health, Swagger and seeded users). Docker compose not exercised yet. Next P10.2.
