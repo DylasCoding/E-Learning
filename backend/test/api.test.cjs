@@ -628,6 +628,44 @@ test("private chat, group restrictions, Q&A, calendar and notifications", async 
   await api(questions, null, a, 404);
 });
 
+test("published class files respect owner, schedule and membership", async () => {
+  const { root, x, a, b } = await joined();
+  const post = { title: "Welcome", content: "Materials", reminder: "Prepare questions" };
+  const visible = await api(root + "/announcements", post, x);
+  const later = await api(root + "/announcements", {
+    ...post, publishAt: new Date(Date.now() + 86400000).toISOString(),
+  }, x);
+  assert.equal((await api("announcements/" + visible.id, null, a)).reminder, post.reminder);
+  const period = {
+    title: "Session", startsAt: new Date().toISOString(),
+    endsAt: new Date(Date.now() + 3600000).toISOString(), agenda: "Review",
+  };
+  await api(root + "/sessions", { ...period, meetingUrl: "https://meet.google.com.example.org/test" }, x, 400);
+  const meeting = await api(root + "/sessions", { ...period, meetingUrl: "https://meet.google.com/abc-defg-hij" }, x);
+  assert.equal((await api("sessions/" + meeting.id, null, a)).agenda, period.agenda);
+  await api("sessions/" + meeting.id, null, b, 404);
+  for (const [kind, item] of [["announcement", visible], ["announcement", later], ["meeting", meeting]]) {
+    const payload = { kind, resourceId: item.id, requestId: randomUUID() };
+    const list = "files/" + kind + "/" + item.id + "/list";
+    await api("files", payload, a, item === later ? 404 : 403);
+    const file = await api("files", payload, x);
+    const data = new FormData();
+    data.append("file", new Blob([fs.readFileSync("../assets/images/favicon.png")], {type:"image/png"}), "class.png");
+    const uploaded = await fetch(url + "/v1/files/" + file.id + "/bytes", {
+      method: "POST", body: data, headers: {authorization: "Bearer " + x},
+    });
+    assert.equal(uploaded.status, 201);
+    assert.equal((await api(list, null, x))[0].filename, "class.png");
+    await api(list, null, b, 404);
+    await api("files/" + file.id + "/ticket", {}, b, 404);
+    await api(list, null, a, item === later ? 404 : 200);
+    await api("files/" + file.id + "/ticket", {}, a, item === later ? 404 : 201);
+  }
+  await api(root + "/leave", {}, a);
+  await api("files/meeting/" + meeting.id + "/list", null, a, 404);
+  await api("files/announcement/" + visible.id + "/list", null, a, 404);
+});
+
 test("private object intent, sniff, retry, range, ticket and revocation", async () => {
   const { root, x, a, b } = await joined();
   const lesson = await api(

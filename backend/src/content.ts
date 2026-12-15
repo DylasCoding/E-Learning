@@ -28,6 +28,7 @@ const announcement = z.strictObject({
   title: name,
   content: text,
   pinned: z.boolean().default(false),
+  reminder: text.optional(),
   publishAt: date.optional(),
 });
 const lesson = z.strictObject({
@@ -136,7 +137,7 @@ export class Content {
       await this.db.announcement.findFirst({
         where: { id, class: scope(u), ...visible(u) },
         include: {
-          class: { select: { lecturer: { select: person } } },
+          class: { select: { name: true, lecturer: { select: person } } },
           comments: {
             include: { author: { select: person } },
             orderBy: { createdAt: "asc" },

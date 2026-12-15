@@ -10,12 +10,19 @@ import { useResource, useWrite } from '@/services/api/resources';
 import { useClasses, useRoster } from '@/features/classes';
 
 type Meeting = {
+  files: Meta[];
   id: string;
   title: string;
   startsAt: string;
   endsAt: string;
   attendance: { studentId: string; status: string }[];
-  leaves: { files: Meta[]; id: string; reason: string; student: { fullName: string }; status: string }[];
+  leaves: {
+    files: Meta[];
+    id: string;
+    reason: string;
+    student: { fullName: string };
+    status: string;
+  }[];
 };
 export type ReportData = {
   className: string;
@@ -45,7 +52,13 @@ const labels: Record<string, string> = {
   cancelled: 'Đã hủy',
 };
 const local = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
-export function LearningView({ report = false, risk = false }: { report?: boolean; risk?: boolean }) {
+export function LearningView({
+  report = false,
+  risk = false,
+}: {
+  report?: boolean;
+  risk?: boolean;
+}) {
   const params = useLocalSearchParams<{ classId?: string; id?: string }>();
   const [id, set] = useState(params.classId || params.id || '');
   const classes = useClasses();
@@ -54,7 +67,9 @@ export function LearningView({ report = false, risk = false }: { report?: boolea
     <Page title={report ? (teacher ? 'Báo cáo lớp' : 'Kết quả học tập') : 'Điểm danh và nghỉ học'}>
       {!id ? (
         <Result query={classes}>
-          {(rows) => rows.map((c) => <Button key={c.id} label={c.name} onPress={() => set(c.id)} />)}
+          {(rows) =>
+            rows.map((c) => <Button key={c.id} label={c.name} onPress={() => set(c.id)} />)
+          }
         </Result>
       ) : report ? (
         <Report id={id} risk={risk} teacher={teacher} />
@@ -70,13 +85,24 @@ function Sessions({ id, teacher }: { id: string; teacher: boolean }) {
   const [title, t] = useState(''),
     [start, s] = useState(''),
     [end, e] = useState('');
-  const create = useWrite(path, () => t(''));
+  const [agenda, describe] = useState('');
+  const [link, setLink] = useState('');
+  const create = useWrite(path, () => {
+    t('');
+    describe('');
+    setLink('');
+  });
   return (
     <>
       {teacher && (
         <Card className="gap-3">
           <Heading>Tạo buổi học</Heading>
-          <TextField label="Tên buổi học" placeholder="Tên buổi học" value={title} onChangeText={t} />
+          <TextField
+            label="Tên buổi học"
+            placeholder="Tên buổi học"
+            value={title}
+            onChangeText={t}
+          />
           <TextField
             label="Bắt đầu (giờ Việt Nam)"
             placeholder="YYYY-MM-DDTHH:mm"
@@ -84,10 +110,24 @@ function Sessions({ id, teacher }: { id: string; teacher: boolean }) {
             onChangeText={s}
           />
           <TextField label="Kết thúc" placeholder="YYYY-MM-DDTHH:mm" value={end} onChangeText={e} />
+          <TextField label="Nội dung buổi học" multiline value={agenda} onChangeText={describe} />
+          <TextField
+            label="Google Meet"
+            autoCapitalize="none"
+            placeholder="https://meet.google.com/..."
+            value={link}
+            onChangeText={setLink}
+          />
           <Action
             label="Tạo buổi học"
             task={create}
-            body={{ title, startsAt: start + ':00+07:00', endsAt: end + ':00+07:00' }}
+            body={{
+              title,
+              agenda: agenda.trim() || undefined,
+              meetingUrl: link.trim() || undefined,
+              startsAt: start + ':00+07:00',
+              endsAt: end + ':00+07:00',
+            }}
           />
         </Card>
       )}
@@ -104,7 +144,8 @@ function MeetingCard({ m, id, teacher }: { m: Meeting; id: string; teacher: bool
   const save = useWrite('/sessions/' + m.id + '/attendance', () => set({}));
   const leave = useWrite('/sessions/' + m.id + '/leave', () => r(''));
   const statuses = ['present', 'late', 'absent', 'excused'];
-  const status = (sid: string) => marks[sid] ?? m.attendance.find((a) => a.studentId === sid)?.status;
+  const status = (sid: string) =>
+    marks[sid] ?? m.attendance.find((a) => a.studentId === sid)?.status;
   return (
     <Card className="gap-3">
       <Heading>{m.title}</Heading>
@@ -112,37 +153,48 @@ function MeetingCard({ m, id, teacher }: { m: Meeting; id: string; teacher: bool
         {local(m.startsAt)} – {local(m.endsAt)}
       </Hint>
       {teacher ? (
-        <Result query={roster}>
-          {(members) => (
-            <>
-              {members.map(({ studentId: s, student }) => (
-                <Button
-                  variant="soft"
-                  label={student.fullName + ' · ' + (labels[status(s) ?? ''] ?? 'Chưa chọn')}
-                  key={s}
-                  onPress={() =>
-                    set({ ...marks, [s]: statuses[(statuses.indexOf(status(s) ?? '') + 1) % 4] })
-                  }
+        <>
+          <Attachments kind="meeting" id={m.id} files={m.files} editable />
+          <Result query={roster}>
+            {(members) => (
+              <>
+                {members.map(({ studentId: s, student }) => (
+                  <Button
+                    variant="soft"
+                    label={student.fullName + ' · ' + (labels[status(s) ?? ''] ?? 'Chưa chọn')}
+                    key={s}
+                    onPress={() =>
+                      set({ ...marks, [s]: statuses[(statuses.indexOf(status(s) ?? '') + 1) % 4] })
+                    }
+                  />
+                ))}
+                <Action
+                  label="Lưu điểm danh"
+                  task={save}
+                  disabled={!Object.keys(marks).length}
+                  body={{
+                    records: Object.entries(marks).map(([studentId, status]) => ({
+                      studentId,
+                      status,
+                    })),
+                  }}
                 />
-              ))}
-              <Action
-                label="Lưu điểm danh"
-                task={save}
-                disabled={!Object.keys(marks).length}
-                body={{
-                  records: Object.entries(marks).map(([studentId, status]) => ({ studentId, status })),
-                }}
-              />
-              {save.isSuccess && <Hint>Đã lưu điểm danh</Hint>}
-            </>
-          )}
-        </Result>
+                {save.isSuccess && <Hint>Đã lưu điểm danh</Hint>}
+              </>
+            )}
+          </Result>
+        </>
       ) : (
         <>
           <Heading>{labels[m.attendance[0]?.status] ?? 'Chưa điểm danh'}</Heading>
           {!m.leaves.some((l) => l.status !== 'cancelled') && (
             <>
-              <TextField label="Lý do nghỉ" placeholder="Lý do nghỉ" value={reason} onChangeText={r} />
+              <TextField
+                label="Lý do nghỉ"
+                placeholder="Lý do nghỉ"
+                value={reason}
+                onChangeText={r}
+              />
               <Action label="Gửi đơn xin nghỉ" task={leave} body={{ reason }} />
             </>
           )}
@@ -224,9 +276,9 @@ function Report({ id, risk, teacher }: { id: string; risk: boolean; teacher: boo
             <Heading>{data.className}</Heading>
             <Hint>
               Đã nộp {data.submitted}/{data.expected}
-              {data.expected > 0 && ' (' + Math.round((100 * data.submitted) / data.expected) + '%)'}
-              {' · Phân bố điểm '}(&lt;5 / 5–&lt;8 / ≥8) ·{' '}
-              {data.distribution.join(' / ')}
+              {data.expected > 0 &&
+                ' (' + Math.round((100 * data.submitted) / data.expected) + '%)'}
+              {' · Phân bố điểm '}(&lt;5 / 5–&lt;8 / ≥8) · {data.distribution.join(' / ')}
             </Hint>
             {!data.rows.some((v) => !risk || v.atRisk) && <Hint>Chưa có dữ liệu</Hint>}
             {data.rows

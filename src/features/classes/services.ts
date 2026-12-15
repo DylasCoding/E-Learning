@@ -36,7 +36,9 @@ export type MeetingSummary = {
   title: string;
   startsAt: string;
   endsAt: string;
-  class: { name: string; room: string; lecturer: { fullName: string } };
+  meetingUrl?: string | null;
+  agenda?: string | null;
+  class: { name: string; room: string; lecturer: { fullName: string; department?: string | null } };
 };
 type Home = {
   classCount: number;

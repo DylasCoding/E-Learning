@@ -88,18 +88,20 @@ export function PostForm() {
     [content, c] = useState(''),
     [at, set] = useState(''),
     [pinned, pin] = useState(false);
+  const [reminder, remind] = useState('');
   const task = useWrite('/classes/' + id + '/announcements', () => router.back());
   return (
     <Page title="Đăng thông báo">
       <TextField label="Tiêu đề" placeholder="Tiêu đề" value={title} onChangeText={t} />
       <TextField label="Nội dung" placeholder="Nội dung" multiline value={content} onChangeText={c} />
+      <TextField label="Lưu ý khi vào lớp" value={reminder} onChangeText={remind} multiline />
       <Hint>Ghim lên đầu bảng tin</Hint>
       <Switch value={pinned} onValueChange={pin} />
       <Schedule value={at} change={set} />
       <Action
         label="Đăng"
         task={task}
-        body={{ title, content, pinned, publishAt: iso(at) }}
+        body={{ title, content, reminder: reminder.trim() || undefined, pinned, publishAt: iso(at) }}
         disabled={!!at && !iso(at)}
       />
     </Page>
@@ -115,6 +117,7 @@ function Comments({ id }: { id: string }) {
         <>
           <Heading>{p.title}</Heading>
           <Text>{p.content}</Text>
+          <Attachments kind="announcement" id={id} editable />
           <Heading>Bình luận</Heading>
           {p.comments.map((m) => (
             <Card key={m.id}>

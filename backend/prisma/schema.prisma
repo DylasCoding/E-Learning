@@ -26,8 +26,8 @@ enum Purpose {
 }
 
 model School {
-  id    String @id @default(uuid())
-  name  String @unique
+  id    String  @id @default(uuid())
+  name  String  @unique
   city  String?
   level String?
   users User[]
@@ -142,6 +142,7 @@ model Enrollment {
 }
 
 model Announcement {
+  reminder  String?
   comments  Comment[]
   classId   String
   class     Class     @relation(fields: [classId], references: [id])
@@ -419,6 +420,8 @@ model Event {
 }
 
 model Meeting {
+  agenda     String?
+  meetingUrl String?
   leaves     Leave[]
   attendance Attendance[]
   classId    String
@@ -456,6 +459,7 @@ model Leave {
 }
 
 model Attachment {
+  filename   String?
   ownerId    String
   owner      User     @relation(fields: [ownerId], references: [id])
   id         String   @id @default(uuid())

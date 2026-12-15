@@ -22,11 +22,11 @@ const CLASS_COVER = require('@/assets/figma/class-cover-1.png');
  * F014 — Danh sách lớp của tôi khớp Figma node 759:18501
  */
 export default function StudentClassesScreen() {
-  const { archived } = useLocalSearchParams<{ archived?: string }>();
-  return <ClassCatalog key={archived} initiallyArchived={archived === 'true'} />;
+  const { archived, left } = useLocalSearchParams<{ archived?: string; left?: string }>();
+  return <ClassCatalog key={archived} initiallyArchived={archived === 'true'} afterLeave={left === 'true'} />;
 }
 
-function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
+function ClassCatalog({ initiallyArchived, afterLeave }: { initiallyArchived: boolean; afterLeave: boolean }) {
   const demo = APP_CONFIG.useMockApi;
   const [tab, setTab] = useState<'active' | 'archived'>(initiallyArchived ? 'archived' : 'active');
   const [skip, setSkip] = useState(0);
@@ -148,7 +148,7 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
             </Card>
           ) : (
             <View className="gap-[20px]">
-              {visibleClasses.map((cls) => {
+              {visibleClasses.map((cls, index) => {
                 const { todoCount } = cls;
 
                 return (
@@ -162,7 +162,7 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
                     }
                     className="gap-3 rounded-[20px] bg-surface p-4 active:opacity-90">
                     <Image
-                      source={CLASS_COVER}
+                      source={afterLeave && tab === 'active' && index === 1 ? require('@/assets/figma/class-cover-2.png') : CLASS_COVER}
                       style={{ width: '100%', height: 104, borderRadius: 12 }}
                       contentFit="cover"
                     />

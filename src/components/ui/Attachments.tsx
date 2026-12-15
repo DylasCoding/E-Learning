@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Paperclip } from 'lucide-react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Picker from 'expo-image-picker';
@@ -18,9 +19,9 @@ import type { ApiResponse } from '@/types';
 import { queryClient, errorMessage } from '@/services/api/query';
 import { Action, Hint, Result } from '@/components/layout/Resource';
 
-export type Meta = { id: string; mime: string; size: number; ownerId: string };
+export type Meta = { filename?: string | null; id: string; mime: string; size: number; ownerId: string };
 type Props = {
-  kind: 'lesson' | 'message' | 'leave' | 'submission';
+  kind: 'lesson' | 'message' | 'leave' | 'submission' | 'announcement' | 'meeting';
   id: string;
   editable: boolean;
   title?: string;
@@ -143,6 +144,19 @@ export async function saveLessonFile(
     throw e;
   }
 }
+export function ClassFiles({ kind, id }: { kind: 'announcement' | 'meeting'; id: string }) {
+  const query = useResource<Meta[]>('/files/' + kind + '/' + id + '/list');
+  if (query.data?.length === 0 && !query.error) return null;
+  return <Result query={query}>{(files) => <>
+    <Text className="text-[18px] font-semibold leading-[22px] text-ink-primary">
+      {kind === 'announcement' ? 'Tệp đính kèm · ' + files.length : 'Tài liệu chuẩn bị'}
+    </Text>
+    <View className="gap-3 rounded-[20px] bg-surface p-4">
+      {files.map((item) => <Attachment key={item.id} item={item} parent={{ kind, id, editable: false }} />)}
+    </View>
+  </>}</Result>;
+}
+
 function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   const uid = useAuthStore((s) => s.user?.id);
   const [progress, set] = useState(0);
@@ -184,12 +198,26 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   });
   return (
     <View className="gap-2">
-      <Button
+      {!parent.editable && (parent.kind === 'announcement' || parent.kind === 'meeting') ? (
+        <Pressable accessibilityRole="button" disabled={show.isPending} onPress={() => show.mutate()}
+          className="flex-row items-center gap-3">
+          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
+            <Paperclip size={20} color="#64748b" />
+          </View>
+          <View className="flex-1 gap-1">
+            <Text className="text-[14px] font-semibold leading-5 text-ink-primary">{item.filename || item.mime}</Text>
+            <Text className="text-[12px] leading-[17px] text-ink-secondary">
+              {Math.ceil(item.size / 1024)} KB · {show.isPending ? 'Đang tải…' : 'Xem tệp ↓'}
+            </Text>
+          </View>
+          <Text className="text-primary">›</Text>
+        </Pressable>
+      ) : <Button
         label={item.mime + ' · ' + Math.ceil(item.size / 1024) + ' KB'}
         variant="soft"
         loading={show.isPending}
         onPress={() => show.mutate()}
-      />
+      />}
       {show.isError && <Hint>{errorMessage(show.error)}</Hint>}
       {uri &&
         (item.mime === 'video/mp4' ? (

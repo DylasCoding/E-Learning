@@ -43,10 +43,19 @@ import { room } from "./community";
 import { loadLesson } from "./content";
 import { eligible } from "./assessments";
 const target = z.strictObject({
-  kind: z.enum(["lesson", "submission", "message", "leave", "avatar"]),
+  kind: z.enum([
+    "lesson",
+    "submission",
+    "message",
+    "leave",
+    "avatar",
+    "announcement",
+    "meeting",
+  ]),
   resourceId: id,
 });
 const meta = {
+  filename: true,
   id: true,
   mime: true,
   size: true,
@@ -107,6 +116,23 @@ export class Files {
     if (kind === "avatar") {
       found(id === u.id ? u : null);
       return;
+    }
+    if (kind === "announcement" || kind === "meeting") {
+      const resource =
+        kind === "meeting"
+          ? await this.db.meeting.findUnique({
+              where: { id },
+              select: { classId: true },
+            })
+          : await this.db.announcement.findFirst({
+              where: {
+                id,
+                publishAt:
+                  u.role === "student" ? { lte: new Date() } : undefined,
+              },
+              select: { classId: true },
+            });
+      return access(this.db, u, found(resource).classId, write, write);
     }
     if (kind === "lesson") {
       const lesson = await loadLesson(this.db, u, id);
@@ -220,7 +246,16 @@ export class Files {
       await this.allowed(u, a, true);
       return await this.db.attachment.update({
         where: { id, status: "writing" },
-        data: { status: "ready", mime, size: file.size },
+        data: {
+          status: "ready",
+          mime,
+          size: file.size,
+          filename: ["announcement", "meeting"].includes(a.kind)
+            ? file.originalname
+                .replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, "_")
+                .slice(-140)
+            : null,
+        },
         select: meta,
       });
     } catch (e) {

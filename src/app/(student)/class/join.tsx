@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ClassHeader, ClassPerson } from '@/features/classes/components/StudentBoard';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge, Button, TextField } from '@/components/ui';
@@ -110,13 +110,13 @@ function JoinForm({ initialCode }: { initialCode: string }) {
   const approved = previewClass?.autoJoin || previewClass?.enrollmentStatus === 'invited';
 
   return (
-    <ScreenContainer bottomSafeArea>
+    <ScreenContainer bottomSafeArea style={Platform.OS === 'web' && !rejected ? { paddingBottom: 28 } : undefined}>
       <ClassHeader title="Tham gia lớp" options={rejected ? undefined : () => router.push(ROUTES.STUDENT_CLASS.JOIN_QR)} />
       <ScrollView
         className="flex-1 px-[20px] pt-[16px]"
         contentContainerStyle={{ paddingBottom: 44, gap: 20 }}
         keyboardShouldPersistTaps="handled">
-        <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">
+        <Text className={rejected ? "text-[24px] font-bold leading-[30px] tracking-[-0.6px] text-ink-primary" : "text-[26px] font-semibold leading-[38px] text-ink-primary"}>
           {rejected ? 'Yêu cầu chưa được chấp nhận' : 'Vào lớp, bắt đầu học.'}
         </Text>
         <Text className="text-[14px] leading-[20px] text-ink-secondary">
@@ -167,11 +167,11 @@ function JoinForm({ initialCode }: { initialCode: string }) {
           <View className="gap-[12px] rounded-[20px] bg-surface p-[16px]">
             <Image source={require('@/assets/figma/class-cover-1.png')}
               style={{ width: '100%', height: 148, borderRadius: 20 }} contentFit="cover" />
-            <Text className="text-[18px] leading-[26px] font-semibold text-ink-primary">{previewClass.name}</Text>
+            <Text className="text-[18px] leading-[22px] font-semibold text-ink-primary">{previewClass.name}</Text>
             <View className="flex-row items-center gap-[12px]">
               {!rejected && <ClassPerson />}
-              <View className="flex-1 gap-[4px]">
-                <Text className="text-[14px] leading-[20px] font-semibold text-ink-primary">{previewClass.lecturerName}</Text>
+              <View className={rejected ? 'flex-1 gap-3' : 'flex-1 gap-[4px]'}>
+                <Text className={rejected ? 'text-[14px] leading-[20px] text-ink-secondary' : 'text-[14px] leading-[20px] font-semibold text-ink-primary'}>GV {previewClass.lecturerName}</Text>
                 <Text className="text-[12px] leading-[17px] text-ink-secondary">
                   {previewClass.studentCount} sinh viên · {previewClass.semester}
                   {rejected && '\nMã lớp: ' + normalized}
@@ -179,7 +179,7 @@ function JoinForm({ initialCode }: { initialCode: string }) {
               </View>
               {!rejected && <Text className="text-primary">›</Text>}
             </View>
-            <Badge className="py-[6px]" textClassName="leading-[13px]"
+            <Badge className="py-[6px]" textClassName={rejected ? "leading-[17px]" : "leading-[13px]"}
               label={rejected ? 'Yêu cầu bị từ chối' : joined ? 'Bạn đã tham gia lớp này'
                 : pending ? 'Đang chờ giảng viên duyệt' : approved ? 'Lớp mở tham gia ngay' : 'Lớp yêu cầu giảng viên phê duyệt'}
               tone={rejected ? 'danger' : joined ? 'success' : pending ? 'warning' : 'primary'} />
@@ -192,12 +192,10 @@ function JoinForm({ initialCode }: { initialCode: string }) {
             <Button label="Về lớp của tôi" onPress={() => router.replace(ROUTES.STUDENT_TABS.CLASSES)} />
           </View>
         ) : rejected ? <>
-          <View className="gap-2 rounded-[12px] bg-primary-soft p-4">
-            <Text className="text-[14px] font-semibold text-ink-primary">Bạn có thể làm gì?</Text>
-            <Text className="text-[12px] leading-[17px] text-ink-secondary">Liên hệ {previewClass?.lecturerName ?? 'giảng viên'} để được hướng dẫn tham gia lớp, hoặc kiểm tra và thử một mã lớp khác.</Text>
+          <View className="gap-1 rounded-[12px] bg-primary-soft p-[14px]">
+            <Text className="text-[14px] leading-5 font-semibold text-ink-primary">Bạn có thể làm gì?</Text>
+            <Text className="text-[12px] leading-[17px] text-ink-secondary">Liên hệ GV {previewClass?.lecturerName ?? 'giảng viên'} để được hướng dẫn tham gia lớp, hoặc kiểm tra và thử một mã lớp khác.</Text>
           </View>
-          <Button label="Thử mã lớp khác" onPress={resetCode} />
-          <Button label="Về lớp của tôi" variant="outline" onPress={() => router.replace(ROUTES.STUDENT_TABS.CLASSES)} />
         </> : resultState === 'invalid' ? <>
           <View className="gap-[12px] rounded-[20px] bg-surface p-[16px]">
             <Text className="text-[14px] font-semibold leading-[20px] text-ink-primary">Không tìm thấy lớp</Text>
@@ -219,6 +217,10 @@ function JoinForm({ initialCode }: { initialCode: string }) {
           <Text accessibilityRole="alert" className="text-danger">{errorMessage(join.error)}</Text>
         )}
       </ScrollView>
+      {rejected && <View style={{ paddingBottom: Platform.OS === 'web' ? 44 : 16 }} className="gap-[10px] px-5 pt-4">
+        <Button label="Thử mã lớp khác" onPress={resetCode} />
+        <Button label="Về lớp của tôi" variant="outline" onPress={() => router.replace(ROUTES.STUDENT_TABS.CLASSES)} />
+      </View>}
     </ScreenContainer>
   );
 }

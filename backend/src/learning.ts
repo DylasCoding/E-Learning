@@ -216,7 +216,7 @@ export class Learning {
               id: true,
               name: true,
               room: true,
-              lecturer: { select: person },
+              lecturer: { select: { ...person, department: true } },
             },
           },
         },
@@ -293,7 +293,7 @@ export class Learning {
               id: true,
               name: true,
               room: true,
-              lecturer: { select: person },
+              lecturer: { select: { ...person, department: true } },
             },
           },
         },
@@ -404,7 +404,18 @@ export class Learning {
     @Param("id") classId: string,
     @Body() body: unknown,
   ) {
-    const data = parse(period, body);
+    const data = parse(
+      period.safeExtend({
+        agenda: text.optional(),
+        meetingUrl: z
+          .string()
+          .trim()
+          .max(256)
+          .regex(/^https:\/\/meet\.google\.com\/[a-z0-9-]+$/i)
+          .optional(),
+      }),
+      body,
+    );
     return this.db.$transaction(async (tx) => {
       await access(tx, u, classId, true, true);
       return tx.meeting.create({ data: { ...data, classId } });
@@ -431,7 +442,8 @@ export class Learning {
       "leave",
       meetings.flatMap((m) => m.leaves),
     );
-    return meetings.map((m) => ({
+    const materials = await withFiles(this.db, "meeting", meetings);
+    return materials.map((m) => ({
       ...m,
       leaves: leaves.filter((l) => l.meetingId === m.id),
     }));

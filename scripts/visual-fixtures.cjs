@@ -1,4 +1,4 @@
-// Real PostgreSQL records for repeatable layout comparisons. No API responses are intercepted.
+// Real PostgreSQL records for repeatable layout comparisons. Delayed requests still use real API responses.
 const assert = require('node:assert/strict');
 const { resolve } = require('node:path');
 const { mkdirSync } = require('node:fs');
@@ -63,6 +63,7 @@ async function fixtures(db) {
       verified: true,
       passwordHash,
       schoolId: school.id,
+      ...(tag === 'teacher' ? { department: 'UI/UX' } : {}),
       ...(tag === 'student' ? { academicYear: 4, department: 'Thiết kế UX/UI · 23ITB' } : {}),
     };
     return db.user.upsert({ where: { email }, create: data, update: data });
@@ -107,6 +108,18 @@ async function fixtures(db) {
     courses.push(course);
   }
   const classId = courses[0].id;
+  const rejected = await person('rejected', 'Minh Anh');
+  for (const [user, status] of [
+    [student, 'active'],
+    [rejected, 'rejected'],
+  ]) {
+    const key = { classId, studentId: user.id };
+    await db.enrollment.upsert({
+      where: { classId_studentId: key },
+      update: { status },
+      create: { ...key, status },
+    });
+  }
   const post = 'Chuẩn bị cho buổi học tối nay';
   if (!(await db.announcement.findFirst({ where: { classId, title: post } }))) {
     await db.announcement.create({
@@ -126,6 +139,35 @@ async function fixtures(db) {
         },
       },
     });
+  }
+  const announcement = await db.announcement.findFirstOrThrow({ where: { classId, title: post } });
+  await db.announcement.update({
+    where: { id: announcement.id },
+    data: {
+      content:
+        'Chào cả lớp! Buổi học hôm nay diễn ra lúc 18:00–19:30 trên Google Meet.\n\nChúng ta sẽ thực hành 5 bước: thấu cảm, xác định vấn đề, lên ý tưởng, tạo mẫu và kiểm thử. Các em đọc trước slide trang 1–6, chọn một ứng dụng quen thuộc và chuẩn bị 3 câu hỏi phỏng vấn.',
+      reminder: 'Vào trước 5 phút, dùng tên thật và bật micro khi phát biểu.',
+    },
+  });
+  const sessions = [];
+  for (const [i, minutes] of [120, -10, -110].entries()) {
+    const id = 'a765ea14-5da2-41ce-a9b6-9c630000000' + i;
+    const existing = await db.meeting.findUnique({ where: { id } });
+    if (existing) assert.equal(existing.classId, classId);
+    const start = Date.now() + minutes * 60000;
+    const data = {
+      classId,
+      title,
+      // Synthetic display value. The browser test never opens an external meeting.
+      meetingUrl: 'https://meet.google.com/net-hoc',
+      startsAt: new Date(start),
+      endsAt: new Date(start + 5400000),
+      agenda:
+        'Từ thấu cảm đến ý tưởng\n18:00 · Ôn lại nghiên cứu người dùng\n18:15 · Thực hành 5 bước tư duy thiết kế\n19:00 · Thảo luận nhóm và nhận xét\n19:20 · Hỏi đáp, hướng dẫn bài tập',
+    };
+    sessions.push(
+      await db.meeting.upsert({ where: { id }, create: { id, ...data }, update: data }),
+    );
   }
   async function task(label, closed = false) {
     const prior = await db.assignment.findFirst({ where: { classId, title: label } });
@@ -166,7 +208,17 @@ async function fixtures(db) {
     create: { ...key, ...state },
     update: state,
   });
-  return { lecturer, student, empty, closed, attempt };
+  return {
+    lecturer,
+    student,
+    empty,
+    rejected,
+    closed,
+    attempt,
+    sessions,
+    announcement,
+    course: courses[0],
+  };
 }
 
 async function main() {
@@ -191,7 +243,12 @@ async function main() {
     page.on('pageerror', (e) => errors.push(e.message));
     const exact = (t) =>
       page.getByText(t, { exact: true }).and(page.locator(':not([inert] *)')).last();
-    const button = (name) => page.getByRole('button', { name, exact: true }).last().click();
+    const button = (name) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .and(page.locator(':not([inert] *)'))
+        .last()
+        .click();
     async function capture(id, heading) {
       if (heading) await exact(heading).waitFor();
       await page.evaluate(async () => {
@@ -213,7 +270,94 @@ async function main() {
         .first()
         .waitFor({ state: 'hidden' });
     }
+    async function duringLoad(pattern, start, id, label) {
+      let release;
+      const pending = new Promise((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        pattern,
+        async (route) => {
+          await pending;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      try {
+        await start();
+        await capture(id, label);
+      } finally {
+        release();
+      }
+    }
+    const codeField = page.getByRole('textbox', { name: 'Mã lớp', exact: true });
+    const enterCode = (code) => codeField.fill(code);
+    const materialIds = await app.get(Db).attachment.findMany({
+      where: {
+        kind: 'meeting',
+        status: 'ready',
+        resourceId: { in: fixture.sessions.map((m) => m.id) },
+      },
+      select: { resourceId: true },
+    });
+    const postFile = await app.get(Db).attachment.findFirst({
+      where: { kind: 'announcement', resourceId: fixture.announcement.id, status: 'ready' },
+    });
+    if (!postFile || new Set(materialIds.map((m) => m.resourceId)).size < fixture.sessions.length) {
+      await login(fixture.lecturer);
+      const PDFDocument = backend('pdfkit');
+      const pdf = new PDFDocument();
+      const chunks = [];
+      pdf.on('data', (data) => chunks.push(data));
+      const done = new Promise((resolve) => pdf.on('end', resolve));
+      pdf.text('Design thinking - preparation');
+      pdf.end();
+      await done;
+      async function attach(index) {
+        const pick = page.waitForEvent('filechooser');
+        await page.getByRole('button', { name: 'Đính kèm tệp', exact: true }).nth(index).click();
+        const upload = page.waitForResponse(
+          (r) => r.request().method() === 'POST' && r.url().endsWith('/bytes'),
+        );
+        await (
+          await pick
+        ).setFiles({
+          name: 'Tu_duy_thiet_ke.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.concat(chunks),
+        });
+        assert.equal((await upload).status(), 201);
+      }
+      if (!postFile) {
+        await page.goto(base + '/class/' + fixture.course.id);
+        await exact('Đã ghim · ' + fixture.announcement.title).click();
+        await attach(0);
+        await page
+          .getByText(/^application\/pdf · /)
+          .first()
+          .waitFor();
+      }
+      await page.goto(base + '/class/attendance/' + fixture.course.id);
+      for (const [index, meeting] of fixture.sessions.entries()) {
+        if (materialIds.some((m) => m.resourceId === meeting.id)) continue;
+        // Upload buttons turn into cancel actions while saving. Wait for all three rows.
+        await page.getByRole('button', { name: 'Đính kèm tệp', exact: true })
+          .nth(fixture.sessions.length - 1).waitFor();
+        await attach(index);
+        assert.ok(await app.get(Db).attachment.findFirst({
+          where: { kind: 'meeting', status: 'ready', resourceId: meeting.id },
+        }));
+      }
+      await page.context().clearCookies();
+    }
     await login(fixture.student);
+    await duringLoad(
+      '**/v1/home',
+      () => page.goto(base + '/'),
+      'F013-loading',
+      'Đang tải lịch học của bạn',
+    );
+    await capture('F013', 'THỜI GIAN HỌC HÔM NAY');
     await page.goto(base + '/profile');
     await capture('F094', 'Năm 4 · Thiết kế UX/UI · 23ITB');
     await page.goto(base + '/classes');
@@ -222,10 +366,44 @@ async function main() {
     await exact('Đã lưu trữ (1)').click();
     await capture('F014-archived', 'Xem tài liệu đã lưu →');
     await exact('Đang học (3)').click();
-    await exact(name).click();
+    await duringLoad(
+      '**/v1/classes/*/announcements?*',
+      () => exact(name).click(),
+      'F016-loading',
+      'Đang tải bài đăng',
+    );
     await capture('F016', 'Chuẩn bị cho buổi học tối nay');
     await exact('Thành viên').click();
     await capture('F018', 'Bạn · Sinh viên');
+    await page.goto(base + '/class/announcement/' + fixture.announcement.id);
+    await exact('Lưu ý khi vào lớp').waitFor();
+    await capture('F017', 'Tu_duy_thiet_ke.pdf');
+    await exact('Tu_duy_thiet_ke.pdf').click();
+    await page.locator('iframe[title="PDF"]').waitFor();
+    for (const [i, label] of ['Sắp diễn ra', 'Đang diễn ra', 'Đã kết thúc'].entries()) {
+      await page.goto(base + '/class/session/' + fixture.sessions[i].id);
+      await exact(label).waitFor();
+      await exact('Tu_duy_thiet_ke.pdf').waitFor();
+      if (i < 2) {
+        const join = page.getByRole('button', { name: /^Vào lớp online/ });
+        assert.equal(await join.isEnabled(), i === 1);
+      }
+      await capture(['F020', 'F020-live', 'F020-ended'][i], 'Từ thấu cảm đến ý tưởng');
+      await exact(i === 2 ? 'Xem lại bài học →' : 'Bài học của lớp').waitFor();
+    }
+    await page.goto(base + '/class/join');
+    await enterCode('UI');
+    await button('Quét mã QR');
+    await capture('F015-qr', 'Đưa mã QR vào giữa khung');
+    await button('Nhập mã thủ công');
+    assert.equal(await codeField.inputValue(), 'UI');
+    await enterCode('UIX000');
+    await capture('F015-invalid', 'Không tìm thấy lớp');
+    await button('Kiểm tra lại mã');
+    await enterCode(fixture.course.code);
+    await capture('F015-joined', 'Bạn đã tham gia lớp này');
+    await button('Vào lớp học ngay');
+    await exact('Chuẩn bị cho buổi học tối nay').waitFor();
     await page.goto(base + '/assignments/quiz/' + fixture.closed.id);
     await capture('F037-closed', 'Bài kiểm tra đã đóng');
     await page.goto(base + '/assignments/quiz/take/' + fixture.attempt.id);
@@ -249,6 +427,24 @@ async function main() {
       .first()
       .waitFor({ state: 'hidden' });
     await capture('F041', '18 / 20 câu');
+    await page.goto(base + '/class/' + fixture.course.id);
+    await exact('Chuẩn bị cho buổi học tối nay').waitFor();
+    await button('Tùy chọn lớp học');
+    await capture('F022', 'Rời lớp học này?');
+    await button('Rời lớp');
+    await exact('Đang học (2)').waitFor();
+    await page
+      .getByText(/^Đã rời khỏi lớp /)
+      .first()
+      .waitFor({ state: 'hidden' });
+    await capture('F014-left', 'Figma từ con số 0');
+    await page.context().clearCookies();
+    await login(fixture.rejected);
+    await page.goto(base + '/class/join');
+    await enterCode(fixture.course.code);
+    await capture('F015-rejected', 'Yêu cầu bị từ chối');
+    await button('Thử mã lớp khác');
+    assert.equal(await codeField.inputValue(), '');
     await page.context().clearCookies();
     await login(fixture.lecturer);
     await page.goto(base + '/guide');
@@ -286,6 +482,11 @@ async function main() {
     await capture('F008-lecturer', 'Ảnh, QR & tệp');
     await page.context().clearCookies();
     await login(fixture.empty);
+    await capture('F013-empty', 'Bạn chưa tham gia lớp nào');
+    await button('Đóng hướng dẫn');
+    assert.equal(await exact('Bắt đầu ngay hôm nay').count(), 0);
+    await button('+ Tham gia lớp');
+    await exact('Vào lớp, bắt đầu học.').waitFor();
     await page.goto(base + '/classes');
     await capture('F014-empty', 'Chưa có lớp học');
     assert.deepEqual(errors, []);

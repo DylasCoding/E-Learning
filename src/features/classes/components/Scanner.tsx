@@ -1,16 +1,17 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { QrCode } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { AppHeader, Button, Card } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { ClassHeader } from './StudentBoard';
 import { ROUTES } from '@/constants/routes';
-import { NetHocColors } from '@/constants/theme';
 
 function manual() {
-  router.replace(ROUTES.STUDENT_CLASS.JOIN);
+  router.dismissTo(ROUTES.STUDENT_CLASS.JOIN);
 }
 
 function CameraFrame() {
@@ -20,7 +21,7 @@ function CameraFrame() {
 
   return (
     <>
-      <View className="h-64 w-64 items-center justify-center overflow-hidden rounded-[24px] border-2 border-primary bg-slate-900/70">
+      <View className="h-[490px] items-center justify-center overflow-hidden rounded-[16px] bg-[#595959]">
         {permission?.granted ? (
           <CameraView
             style={{ width: '100%', height: '100%' }}
@@ -33,51 +34,74 @@ function CameraFrame() {
                 return;
               }
               handled.current = true;
-              router.replace({ pathname: ROUTES.STUDENT_CLASS.JOIN, params: { code: data } });
+              router.dismissTo({ pathname: ROUTES.STUDENT_CLASS.JOIN, params: { code: data } });
             }}
           />
         ) : (
-          <QrCode size={96} color={NetHocColors.primarySoft} strokeWidth={1.5} />
+          <QrCode size={150} color="#ffffff" strokeWidth={1.5} />
         )}
+        <View className="absolute bottom-4 left-4 right-4 gap-2">
+          {problem || permission?.status === 'denied' ? (
+            <Text
+              accessibilityRole="alert"
+              className="rounded-lg bg-surface p-3 text-[12px] text-danger"
+            >
+              {problem || 'Không có quyền camera. Kiểm tra quyền trong cài đặt.'}
+            </Text>
+          ) : null}
+          {!permission?.granted && permission?.canAskAgain !== false && (
+            <Button
+              label="Cho phép sử dụng camera"
+              size="md"
+              onPress={() =>
+                void request().catch(() => setProblem('Không thể yêu cầu quyền camera.'))
+              }
+            />
+          )}
+        </View>
       </View>
-      <Card className="w-full gap-2.5 border-slate-800 bg-slate-900">
-        {problem || permission?.status === 'denied' ? (
-          <Text accessibilityRole="alert" className="text-[12px] text-slate-300">
-            {problem || 'Không có quyền camera. Kiểm tra quyền trong cài đặt.'}
-          </Text>
-        ) : null}
-        {!permission?.granted && permission?.canAskAgain !== false && (
-          <Button
-            label="Cho phép sử dụng camera"
-            size="md"
-            onPress={() => void request().catch(() => setProblem('Không thể yêu cầu quyền camera.'))}
-          />
-        )}
-        <Button label="Nhập mã thủ công" variant="secondary" size="md" onPress={manual} />
-      </Card>
     </>
   );
 }
 
 export function Scanner() {
   return (
-    <ScreenContainer className="bg-[#0f172a]">
-      <AppHeader title="Quét mã QR lớp học" className="border-slate-800 bg-slate-800" titleClassName="text-white" />
-      <View className="flex-1 items-center justify-between px-6 py-8">
-        <Text className="text-center text-[14px] leading-[21px] text-slate-300">
-          Đưa mã QR do giảng viên chiếu trên màn hình vào khung vuông bên dưới.
-        </Text>
+    <ScreenContainer bottomSafeArea>
+      <ClassHeader title="Quét mã QR lớp học" />
+      <ScrollView
+        contentContainerStyle={{
+          gap: 20,
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: 20,
+        }}
+      >
+        <View className="min-h-[86px] gap-[5px] rounded-[12px] bg-primary-soft p-[14px]">
+          <Text className="text-[14px] font-semibold leading-[19px] text-ink-primary">
+            Đưa mã QR vào giữa khung
+          </Text>
+          <Text className="text-[12px] leading-[17px] text-ink-secondary">
+            Mã QR do giảng viên chia sẻ trong lớp hoặc qua tin nhắn.
+          </Text>
+        </View>
         {Platform.OS === 'web' ? (
-          <>
-            <View className="h-64 w-64 items-center justify-center rounded-[24px] border-2 border-primary bg-slate-900/70">
-              <QrCode size={96} color={NetHocColors.primarySoft} strokeWidth={1.5} />
-              <Text className="mt-4 text-[12px] text-slate-300">Nhập mã lớp trên trình duyệt</Text>
+          <View className="h-[490px] items-center justify-center rounded-[16px] bg-[#595959]">
+            <View className="h-[398px] w-[80%] items-center justify-center gap-4 rounded-lg bg-[#636363]">
+              <View className="h-[200px] w-[200px] items-center justify-center rounded-xl bg-white">
+                <Image
+                  source={require('@/assets/figma/join-qr-guide.svg')}
+                  style={{ width: 168, height: 168 }}
+                />
+              </View>
+              <Text className="text-[12px] text-white">Nhập mã lớp trên trình duyệt</Text>
             </View>
-            <Card className="w-full border-slate-800 bg-slate-900">
-              <Button label="Nhập mã thủ công" variant="secondary" size="md" onPress={manual} />
-            </Card>
-          </>
-        ) : <CameraFrame />}
+          </View>
+        ) : (
+          <CameraFrame />
+        )}
+      </ScrollView>
+      <View style={{ paddingBottom: Platform.OS === 'web' ? 44 : 16 }} className="px-5 pt-4">
+        <Button label="Nhập mã thủ công" textClassName="font-normal" onPress={manual} />
       </View>
     </ScreenContainer>
   );

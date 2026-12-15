@@ -1,13 +1,13 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenContainer } from '@/components/layout';
 import { TabItems } from '@/components/layout/NetHocTabBar';
 import { go, Hint, Result } from '@/components/layout/Resource';
-import { Button, SkeletonCard } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { ROUTES as R } from '@/constants/routes';
 import { errorMessage } from '@/services/api/query';
 import { useResource, useWrite } from '@/services/api/resources';
@@ -53,6 +53,24 @@ export function ClassSearch({ title, name, placeholder, value, change }: {
   </>;
 }
 
+export function ClassLoading({ title }: { title: string }) {
+  return <View className="gap-[20px]">
+    <View className="min-h-[96px] flex-row items-center gap-3 rounded-[20px] bg-surface px-5">
+      <ActivityIndicator size={28} color="#2563eb" />
+      <View className="flex-1 gap-1">
+        <Text className="text-[14px] font-medium leading-5 text-ink-primary">{title}</Text>
+        <Text className="text-[12px] leading-[17px] text-ink-secondary">Vui lòng đợi trong giây lát...</Text>
+      </View>
+    </View>
+    {[140, 180, 140].map((height, i) =>
+      <View key={i} style={{ height }} className="gap-[14px] rounded-[20px] bg-surface p-4">
+        <View className="h-4 w-2/3 rounded-full bg-border" />
+        <View className="h-3 w-11/12 rounded-full bg-slate-100" />
+        <View className="h-3 w-4/5 rounded-full bg-slate-100" />
+      </View>)}
+  </View>;
+}
+
 export function EmptyClassCard({ title, body, action, open }: {
   title: string; body: string; action: string; open: () => void;
 }) {
@@ -90,7 +108,7 @@ export function StudentBoard() {
   const leave = useWrite('/classes/' + id + '/leave', () => {
     setConfirm(false);
     useToastStore.getState().show('Đã rời khỏi lớp ' + course.data?.name, 'info');
-    router.replace(R.STUDENT_TABS.CLASSES);
+    router.replace({ pathname: R.STUDENT_TABS.CLASSES, params: { left: 'true' } });
   });
   const close = () => { if (!leave.isPending) setConfirm(false); };
   const lessons = () => go(R.STUDENT_LESSONS.LIST, undefined, { classId: id });
@@ -104,7 +122,7 @@ export function StudentBoard() {
         <Image source={confirm ? require('@/assets/figma/lecturer-class-cover.png') : require('@/assets/figma/class-cover-1.png')}
           style={{ width: '100%', height: 148, borderRadius: 20 }} contentFit="cover" />
         <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">{c.name}</Text>
-        <Text className="text-[14px] leading-[20px] text-ink-secondary">{c.lecturer.fullName} · {c._count.enrollments} sinh viên</Text>
+        <Text className="text-[14px] leading-[20px] text-ink-secondary">GV {c.lecturer.fullName} · {c._count.enrollments} sinh viên</Text>
         <View className="flex-row">
           {[
             { label: 'Bảng tin', open: () => void posts.refetch() },
@@ -118,7 +136,7 @@ export function StudentBoard() {
             </Pressable>
           ))}
         </View>
-        {posts.isLoading ? <SkeletonCard /> : posts.data?.length === 0 && !posts.error ? (
+        {posts.isLoading ? <ClassLoading title="Đang tải bài đăng" /> : posts.data?.length === 0 && !posts.error ? (
           <EmptyClassCard title="Bảng tin đang chờ bạn" action="Xem bài học" open={lessons}
             body="Thông báo và chia sẻ của giảng viên sẽ xuất hiện tại đây. Bạn vẫn có thể xem các bài học của lớp." />
         ) : <Result query={posts}>{(rows) => rows.map((post) => (
