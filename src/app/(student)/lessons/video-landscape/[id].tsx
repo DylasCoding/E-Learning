@@ -3,9 +3,9 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { apiClient } from '@/services/api/client';
-import { ticket, type Meta } from '@/components/ui/Attachments';
+import type { Meta } from '@/components/ui/Attachments';
 import { useResource } from '@/services/api/resources';
-import { useAuthStore } from '@/store/useAuthStore';
+import { changeSpeed, useLessonMedia } from '@/features/lessons/useLessonMedia';
 import { Button } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
 import { ArrowLeft, LockKeyhole, UnlockKeyhole, Minimize, Minimize2, Pause, Play, RotateCcw, RotateCw } from 'lucide-react-native';
@@ -102,14 +102,12 @@ function DemoScreen() {
 }
 
 function LandscapeMedia() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, at } = useLocalSearchParams<{ id?: string; at?: string }>();
+  const resumeAt = at && /^\d{1,5}$/.test(at) ? Number(at) : undefined;
   const lesson = useResource<{ title: string; progress: { seconds: number }[] }>('/lessons/' + id, !!id);
   const files = useResource<Meta[]>('/files/lesson/' + id + '/list', !!id);
   const videoId = files.data?.find((file) => file.mime === 'video/mp4')?.id;
-  const owner = useAuthStore((s) => s.user?.id);
-  const [media, setMedia] = useState<{ id: string; uri: string; token: string | null }>();
-  const [error, setError] = useState(false);
-  const [attempt, reload] = useState(0);
+  const { media, error, retry: reload } = useLessonMedia(videoId);
   useFocusEffect(useCallback(() => {
     if (Platform.OS === 'web') return;
     let active = true;
@@ -125,40 +123,8 @@ function LandscapeMedia() {
       if (previous !== undefined) void ScreenOrientation.lockAsync(previous).catch(() => {});
     };
   }, []));
-  useEffect(() => {
-    if (!videoId || !owner) return;
-    const cancel = new AbortController();
-    let objectUrl: string | undefined;
-    void (async () => {
-      const url = await ticket(videoId);
-      const session = useAuthStore.getState();
-      if (!session.accessToken || session.user?.id !== owner || cancel.signal.aborted) return;
-      const token = session.accessToken;
-      if (Platform.OS === 'web') {
-        const response = await fetch(url, {
-          headers: { Authorization: 'Bearer ' + token },
-          signal: cancel.signal,
-        });
-        if (!response.ok) throw Error();
-        objectUrl = URL.createObjectURL(await response.blob());
-        if (cancel.signal.aborted || useAuthStore.getState().user?.id !== owner) {
-          URL.revokeObjectURL(objectUrl);
-          return;
-        }
-      }
-      if (!cancel.signal.aborted) setMedia({ id: videoId, uri: objectUrl ?? url, token });
-    })().catch(() => {
-      if (!cancel.signal.aborted) setError(true);
-    });
-    return () => {
-      cancel.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [attempt, owner, videoId]);
   const retry = () => {
-    setError(false);
-    setMedia(undefined);
-    reload((n) => n + 1);
+    reload();
     if (lesson.error) void lesson.refetch();
     if (files.error) void files.refetch();
   };
@@ -168,7 +134,7 @@ function LandscapeMedia() {
       key={media.uri}
       media={media}
       title={lesson.data.title}
-      resume={lesson.data.progress[0]?.seconds ?? 0}
+      resume={resumeAt ?? lesson.data.progress[0]?.seconds ?? 0}
       lessonId={id}
       close={close}
       retry={retry}
@@ -184,11 +150,6 @@ function LandscapeMedia() {
       <Button label="Thu nhỏ" variant="secondary" onPress={close} />
     </SafeAreaView>
   );
-}
-
-function changeSpeed(player: VideoPlayer) {
-  const speeds = [1, 1.25, 1.5, 2, 0.75];
-  player.playbackRate = speeds[(speeds.indexOf(player.playbackRate) + 1) % speeds.length];
 }
 
 function changeSubtitles(player: VideoPlayer) {

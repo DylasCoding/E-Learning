@@ -286,14 +286,35 @@ test("visibility, notes, progress and archive", async () => {
   );
   const path = "lessons/" + l.id;
   await api(path, null, a, 404);
+  const outline = root + "/lessons?outline=true";
+  assert.deepEqual(await api(outline, null, a), { rows: [], completed: 0, total: 0 });
   await api(path, { publishAt: future }, x, 200, "PATCH");
   await api(path, null, a, 404);
+  await api(outline, null, b, 404);
+  assert.deepEqual(await api(root + "/lessons", null, a), []);
+  const { rows: [locked], total, completed } = await api(outline, null, a);
+  assert.equal(total, 1);
+  assert.equal(completed, 0);
+  assert.deepEqual(locked, { order: 1, unlockAt: future, chapter: { id: l.chapterId }, progress: [] });
   await api(path, { publishAt: new Date().toISOString() }, x, 200, "PATCH");
   await api(path, null, b, 404);
+  const next = await api(root + "/lessons", {
+    ...input, chapter: "First", order: 2, kind: "video", publishAt: future,
+  }, x);
+  assert.equal((await api(path, null, a)).next, null);
+  await api("lessons/" + next.id, { publishAt: new Date().toISOString() }, x, 200, "PATCH");
+  assert.equal((await api(path, null, a)).next.id, next.id);
+  assert.equal((await api("lessons/" + next.id, null, a)).previous.id, l.id);
+  await api(path + "/notes", { seconds: 2, content: "a".repeat(1001) }, a, 400);
   const n = await api(path + "/notes", { seconds: 2, content: "only A" }, a);
   await api(path + "/progress", { completed: true }, a);
   await join(b);
   const other = await api(path, null, b);
+  const page = await api(outline + "&skip=1&take=1", null, a);
+  assert.equal(page.total, 2);
+  assert.equal(page.rows[0].id, next.id);
+  assert.equal(page.completed, 1);
+  assert.equal((await api(outline, null, b)).completed, 0);
   assert.deepEqual(other.notes, []);
   assert.deepEqual(other.progress, []);
   await api("notes/" + n.id, null, b, 404, "DELETE");

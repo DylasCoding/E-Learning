@@ -167,7 +167,7 @@ export class Delivery implements OnModuleDestroy {
               l.chapter.classId,
               "lesson:" + l.id,
               l.title,
-              "/lessons/reading/" + l.id,
+              "/lessons/" + l.kind + "/" + l.id,
             );
         });
       for (const a of await db.attempt.findMany({

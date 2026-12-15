@@ -1,15 +1,22 @@
+import { Image } from 'expo-image';
+import { useLessonMedia } from '@/features/lessons/useLessonMedia';
+import { ScreenContainer } from '@/components/layout';
+import { ClassHeader } from './StudentBoard';
+import { PdfDocument } from '@/features/lessons/components/PdfDocument';
+import { PortraitPlayer } from '@/features/lessons/components/PortraitPlayer';
+import { LessonCompleteModal } from '@/features/lessons/components/LessonCompleteModal';
 import { saveReading } from '@/services/storage/lessons';
 import { useMutation } from '@tanstack/react-query';
-import { Platform , Text, Switch } from 'react-native';
-import { Attachments } from '@/components/ui/Attachments';
+import { Platform, Pressable, ScrollView, Text, Switch, View } from 'react-native';
+import { Attachments, type Meta } from '@/components/ui/Attachments';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Badge, Button, Card, TextField } from '@/components/ui';
 import { Page, Heading, Hint, Result, Action, go } from '@/components/layout/Resource';
 import { ROUTES as R } from '@/constants/routes';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useResource, useWrite } from '@/services/api/resources';
-import { useClasses } from '../services';
+import { useClass, useClasses } from '../services';
 
 type Post = {
   id: string;
@@ -19,7 +26,10 @@ type Post = {
   publishAt: string;
   comments: { id: string; content: string; author: { fullName: string } }[];
 };
+type Neighbor = { id: string; kind: string };
 type Lesson = {
+  previous: Neighbor | null;
+  next: Neighbor | null;
   updatedAt: string;
   id: string;
   title: string;
@@ -93,7 +103,13 @@ export function PostForm() {
   return (
     <Page title="Đăng thông báo">
       <TextField label="Tiêu đề" placeholder="Tiêu đề" value={title} onChangeText={t} />
-      <TextField label="Nội dung" placeholder="Nội dung" multiline value={content} onChangeText={c} />
+      <TextField
+        label="Nội dung"
+        placeholder="Nội dung"
+        multiline
+        value={content}
+        onChangeText={c}
+      />
       <TextField label="Lưu ý khi vào lớp" value={reminder} onChangeText={remind} multiline />
       <Hint>Ghim lên đầu bảng tin</Hint>
       <Switch value={pinned} onValueChange={pin} />
@@ -101,7 +117,13 @@ export function PostForm() {
       <Action
         label="Đăng"
         task={task}
-        body={{ title, content, reminder: reminder.trim() || undefined, pinned, publishAt: iso(at) }}
+        body={{
+          title,
+          content,
+          reminder: reminder.trim() || undefined,
+          pinned,
+          publishAt: iso(at),
+        }}
         disabled={!!at && !iso(at)}
       />
     </Page>
@@ -207,6 +229,7 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
     [content, c] = useState(lesson?.content ?? ''),
     [at, set] = useState(''),
     [order, o] = useState(String(lesson?.order ?? 1));
+  const [kind, setKind] = useState(lesson?.kind ?? 'reading');
   const task = useWrite(
     lesson ? '/lessons/' + lesson.id : '/classes/' + classId + '/lessons',
     () => router.back(),
@@ -216,7 +239,7 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
     title,
     content,
     chapter: lesson ? undefined : chapter,
-    kind: lesson?.kind ?? 'reading',
+    kind,
     order: Number(order),
   };
   return (
@@ -228,9 +251,30 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
         value={chapter}
         onChangeText={ch}
       />
+      <Hint>Loại bài học</Hint>
+      <View className="flex-row gap-2">
+        {Object.entries({ reading: 'Bài đọc', video: 'Video', pdf: 'PDF' }).map(
+          ([value, label]) => (
+            <View key={value} className="flex-1">
+              <Button
+                size="sm"
+                label={label}
+                variant={kind === value ? 'primary' : 'outline'}
+                onPress={() => setKind(value)}
+              />
+            </View>
+          ),
+        )}
+      </View>
       <TextField label="Thứ tự" value={order} keyboardType="number-pad" onChangeText={o} />
       <TextField label="Tên bài học" placeholder="Tên bài học" value={title} onChangeText={t} />
-      <TextField label="Nội dung" placeholder="Nội dung" multiline value={content} onChangeText={c} />
+      <TextField
+        label="Nội dung"
+        placeholder="Nội dung"
+        multiline
+        value={content}
+        onChangeText={c}
+      />
       <Schedule value={at} change={set} />
       <Action
         label={at ? 'Hẹn giờ' : 'Đăng bài'}
@@ -248,100 +292,358 @@ export function LessonEditor() {
   return (
     <Page title="Soạn bài giảng">
       {id ? (
-        <Result query={query}>{(l) => <LessonForm classId={l.chapter.classId} lesson={l} />}</Result>
+        <Result query={query}>
+          {(l) => <LessonForm classId={l.chapter.classId} lesson={l} />}
+        </Result>
       ) : (
         <LessonForm classId={classId} />
       )}
     </Page>
   );
 }
+function openLesson(lesson: Neighbor) {
+  const path =
+    lesson.kind === 'pdf'
+      ? R.STUDENT_LESSONS.PDF
+      : lesson.kind === 'video'
+        ? R.STUDENT_LESSONS.VIDEO
+        : R.STUDENT_LESSONS.READING;
+  go(path, lesson.id, {}, true);
+}
+
 export function Reading({ format = 'default' }: { format?: 'default' | 'reading' | 'pdf' }) {
-  const { id, fileId } = useLocalSearchParams<{ id: string; fileId?: string }>();
+  const { id, fileId, at } = useLocalSearchParams<{ id: string; fileId?: string; at?: string }>();
   const teacher = useTeacher();
-  const path = '/lessons/' + id;
-  const query = useResource<Lesson>(path, !!id);
-  const finish = useWrite(path + '/progress');
-  const uid = useAuthStore((s) => s.user?.id);
-  const cache = useMutation({
-    mutationFn: async (lesson: Lesson) => {
-      if (uid && useAuthStore.getState().user?.id === uid) saveReading(uid, lesson);
-      else throw Error();
-    },
-  });
-  const complete = query.data?.progress[0]?.completed;
-  const reading = format === 'reading';
-  const pdf = format === 'pdf';
+  const query = useResource<Lesson>('/lessons/' + id, !!id);
+  if (teacher)
+    return (
+      <Page title="Xem trước">
+        <Result query={query}>
+          {(l) => (
+            <>
+              <Hint>
+                {l.chapter.title} · Bài {l.order}
+              </Hint>
+              <Heading>{l.title}</Heading>
+              <Text className="text-[16px] leading-7 text-ink-primary">{l.content}</Text>
+              <Attachments kind="lesson" id={l.id} title={l.title} editable />
+              <Button
+                label="Hỏi đáp"
+                variant="soft"
+                onPress={() => go(R.SHARED.QA_LIST, undefined, { lessonId: id })}
+              />
+              <Button label="Chỉnh sửa" onPress={() => go(R.LECTURER_LESSONS.CREATE, id)} />
+            </>
+          )}
+        </Result>
+      </Page>
+    );
   return (
-    <Page
-      title={teacher ? 'Xem trước' : reading ? 'Bài học dạng đọc' : pdf ? 'Tài liệu bài học' : 'Bài học'}
-      right={reading && query.data ? <Badge label={complete ? 'Đã học' : 'Đang đọc'} tone={complete ? 'success' : 'primary'} /> : undefined}
-    >
+    <ScreenContainer bottomSafeArea>
       <Result query={query}>
         {(l) => (
-          <>
-            {reading || pdf ? (
-              <>
-                <Text className="text-[12px] font-semibold text-primary">{l.chapter.title}</Text>
-                <Text className="text-[22px] font-bold leading-[30px] text-ink-primary">{l.title}</Text>
-                {reading && <Card className="gap-3.5">
-                  <Text className="text-[14px] leading-[23px] text-ink-secondary">{l.content}</Text>
-                </Card>}
-              </>
-            ) : (
-              <>
-                <Hint>{l.chapter.title} · Bài {l.order}</Hint>
-                <Heading>{l.title}</Heading>
-                <Text className="text-[16px] leading-7 text-ink-primary">{l.content}</Text>
-              </>
-            )}
-            {!teacher && Platform.OS !== 'web' && (
-              <>
-                <Button
-                  variant="soft"
-                  label={cache.isSuccess ? 'Đã lưu bài đọc' : 'Lưu bài đọc ngoại tuyến'}
-                  loading={cache.isPending}
-                  onPress={() => cache.mutate(l)}
-                />
-                {cache.isError && <Hint>Không thể lưu. Kiểm tra dung lượng và thử lại.</Hint>}
-              </>
-            )}
-            <Attachments
-              kind="lesson"
-              id={l.id}
-              title={l.title}
-              seconds={l.progress[0]?.seconds}
-              editable={teacher}
-              selectedFile={fileId}
-              mediaType={pdf ? 'application/pdf' : undefined}
-            />
-            {!teacher && l.kind === 'video' && (
-              <Button label="Toàn màn hình" variant="soft" onPress={() => go(R.STUDENT_LESSONS.VIDEO_LANDSCAPE, id)} />
-            )}
-            <Button
-              label="Hỏi đáp"
-              variant="soft"
-              onPress={() => go(R.SHARED.QA_LIST, undefined, { lessonId: id })}
-            />
-            {teacher ? (
-              <Button label="Chỉnh sửa" onPress={() => go(R.LECTURER_LESSONS.CREATE, id)} />
-            ) : (
-              <>
-                <Action
-                  label={l.progress[0]?.completed ? 'Đã học' : 'Đánh dấu đã học'}
-                  task={finish}
-                  body={{ completed: true }}
-                  disabled={l.progress[0]?.completed}
-                />
-                <Button
-                  variant="soft"
-                  label="Ghi chú cá nhân"
-                  onPress={() => go(R.STUDENT_LESSONS.NOTES, id)}
-                />
-              </>
-            )}
-          </>
+          <StudentLesson
+            key={l.id + (at ?? '')}
+            offset={at && /^\d{1,5}$/.test(at) ? Number(at) : undefined}
+            lesson={l}
+            format={format === 'default' ? 'video' : format}
+            fileId={fileId}
+          />
         )}
       </Result>
-    </Page>
+    </ScreenContainer>
+  );
+}
+
+function StudentLesson({
+  lesson: l,
+  offset,
+  format,
+  fileId,
+}: {
+  lesson: Lesson;
+  offset?: number;
+  format: string;
+  fileId?: string;
+}) {
+  const course = useClass(l.chapter.classId);
+  const uid = useAuthStore((s) => s.user?.id);
+  const [size, changeSize] = useState(16);
+  const [finished, showFinished] = useState(false);
+  const finish = useWrite('/lessons/' + l.id + '/progress', () => showFinished(true));
+  const cache = useMutation({
+    mutationFn: async () => {
+      if (!uid || useAuthStore.getState().user?.id !== uid) throw Error();
+      saveReading(uid, l);
+    },
+  });
+  const reading = format === 'reading';
+  const pdf = format === 'pdf';
+  const video = !reading && !pdf;
+  const complete = l.progress[0]?.completed || finish.isSuccess;
+  const title = String(l.order).padStart(2, '0') + '. ' + l.title;
+  const files = useResource<Meta[]>('/files/lesson/' + l.id + '/list', pdf || reading);
+  const illustration = useLessonMedia(
+    reading ? files.data?.find((item) => item.mime.startsWith('image/'))?.id : undefined,
+  );
+  const [duration, setDuration] = useState(0);
+  const position = useRef<number | undefined>(undefined);
+  const notes = () =>
+    go(
+      R.STUDENT_LESSONS.NOTES,
+      l.id,
+      video && position.current !== undefined ? { at: String(position.current) } : {},
+    );
+  const qa = () => go(R.SHARED.QA_LIST, undefined, { lessonId: l.id });
+  const materials = () => go(R.STUDENT_CLASS.MATERIALS, l.chapter.classId);
+  const list = () => go(R.STUDENT_LESSONS.LIST, undefined, { classId: l.chapter.classId }, true);
+  const next = l.next;
+  const previous = l.previous;
+  const paragraphs = l.content.split(/\n\s*\n/);
+  return (
+    <>
+      <ClassHeader
+        title={
+          reading
+            ? 'Bài học đang đọc'
+            : pdf
+              ? 'Trình xem tài liệu'
+              : (course.data?.name ?? 'Bài học')
+        }
+        options={materials}
+      />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          gap: 20,
+          paddingBottom: 44,
+        }}
+      >
+        {video && (
+          <PortraitPlayer
+            id={l.id}
+            position={position}
+            onDuration={setDuration}
+            resume={offset ?? l.progress[0]?.seconds ?? 0}
+          />
+        )}
+        {!pdf && (
+          <Text className="text-[12px] uppercase leading-[17px] text-primary">
+            {l.chapter.title}
+            {reading && ' · Bài đọc'}
+          </Text>
+        )}
+        {pdf ? (
+          <Result query={files}>
+            {(items) => {
+              const file = items.find(
+                (item) => item.mime === 'application/pdf' && (!fileId || item.id === fileId),
+              );
+              return file ? (
+                <PdfDocument
+                  key={file.id}
+                  title={l.title}
+                  file={file}
+                  author={course.data?.lecturer.fullName}
+                />
+              ) : (
+                <Hint>Chưa có tài liệu phù hợp.</Hint>
+              );
+            }}
+          </Result>
+        ) : (
+          <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">{title}</Text>
+        )}
+        {course.error ? (
+          <Result query={course}>{() => null}</Result>
+        ) : (
+          !pdf && (
+            <Text className="text-[14px] leading-5 text-ink-secondary">
+              {reading
+                ? course.data?.name
+                : course.data &&
+                  'GV ' +
+                    course.data.lecturer.fullName +
+                    ' · Video' +
+                    (duration ? ' ' + Math.ceil(duration / 60) + ' phút' : '')}
+            </Text>
+          )
+        )}
+        {reading && (
+          <View className="min-h-[46px] flex-row items-center justify-between rounded-xl bg-surface px-3">
+            <Hint>Cỡ chữ</Hint>
+            <Pressable
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Giảm cỡ chữ"
+              disabled={size <= 12}
+              onPress={() => changeSize(size - 2)}
+            >
+              <Text className="text-[14px] text-primary">A−</Text>
+            </Pressable>
+            <Text className="text-[14px] font-semibold text-ink-primary">{size}</Text>
+            <Pressable
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Tăng cỡ chữ"
+              disabled={size >= 28}
+              onPress={() => changeSize(size + 2)}
+            >
+              <Text className="text-[18px] text-primary">A+</Text>
+            </Pressable>
+          </View>
+        )}
+        {complete && <Badge label="✓ Đã học · Tiến độ đã được lưu" tone="success" />}
+        {video && (
+          <>
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <Button
+                  label="← Bài trước"
+                  variant="outline"
+                  disabled={!previous}
+                  onPress={() => previous && openLesson(previous)}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  label="Bài sau →"
+                  variant="outline"
+                  disabled={!next}
+                  onPress={() => next && openLesson(next)}
+                />
+              </View>
+            </View>
+            <View className="flex-row">
+              {['Mô tả', 'Ghi chú', 'Hỏi đáp', 'Tài liệu'].map((label, i) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  onPress={[undefined, notes, qa, materials][i]}
+                  className={
+                    i
+                      ? 'h-[39px] flex-1 items-center justify-center border-b border-border'
+                      : 'h-[39px] flex-1 items-center justify-center border-b-[3px] border-primary'
+                  }
+                >
+                  <Text
+                    className={
+                      i
+                        ? 'text-[12px] text-ink-secondary'
+                        : 'text-[12px] font-semibold text-primary'
+                    }
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View className="gap-3 rounded-[20px] bg-surface p-4">
+              {paragraphs.map((part, i) => (
+                <Text
+                  key={i}
+                  className={
+                    paragraphs.length > 1 && i === 0
+                      ? 'text-[18px] font-semibold leading-[22px] text-ink-primary'
+                      : 'text-[14px] leading-5 text-ink-primary'
+                  }
+                >
+                  {part}
+                </Text>
+              ))}
+            </View>
+          </>
+        )}
+        {reading &&
+          paragraphs.map((part, i) => {
+            const caption = i === 2 && illustration.media && part.length < 90;
+            const callout = part.startsWith('> ');
+            const heading = !caption && !callout && part.length < 65 && paragraphs.length > 1;
+            return (
+              <View
+                key={i}
+                className={callout ? 'gap-3 rounded-[20px] bg-primary-soft p-4' : 'gap-5'}
+              >
+                <Text
+                  style={{
+                    fontSize: caption ? Math.max(12, size - 4) : heading ? size + 2 : size,
+                    lineHeight: caption ? size + 1 : Math.round(size * 1.45),
+                  }}
+                  className={
+                    caption
+                      ? 'text-ink-secondary'
+                      : heading || callout
+                        ? 'font-semibold text-ink-primary'
+                        : 'text-ink-primary'
+                  }
+                >
+                  {callout ? part.slice(2) : part}
+                </Text>
+                {i === Math.min(1, paragraphs.length - 1) &&
+                  (illustration.media ? (
+                    <Image
+                      accessibilityLabel="Hình minh họa bài đọc"
+                      source={{
+                        uri: illustration.media.uri,
+                        headers:
+                          Platform.OS === 'web'
+                            ? undefined
+                            : { Authorization: 'Bearer ' + illustration.media.token },
+                      }}
+                      style={{ width: '100%', height: 164, borderRadius: 20 }}
+                      cachePolicy="none"
+                      contentFit="cover"
+                    />
+                  ) : illustration.error ? (
+                    <Button
+                      variant="ghost"
+                      label="Tải lại hình minh họa"
+                      onPress={illustration.retry}
+                    />
+                  ) : null)}
+              </View>
+            );
+          })}
+        {(!pdf || Platform.OS !== 'web' || (files.data?.length ?? 0) > 1) && (
+          <Attachments
+            kind="lesson"
+            id={l.id}
+            title={l.title}
+            seconds={l.progress[0]?.seconds}
+            editable={false}
+            selectedFile={fileId}
+            mediaType={pdf ? 'application/pdf' : undefined}
+          />
+        )}
+        {reading && Platform.OS !== 'web' && (
+          <>
+            <Button
+              variant="soft"
+              label={cache.isSuccess ? 'Đã lưu bài đọc' : 'Lưu bài đọc ngoại tuyến'}
+              loading={cache.isPending}
+              onPress={() => cache.mutate()}
+            />
+            {cache.isError && <Hint>Không thể lưu. Kiểm tra dung lượng và thử lại.</Hint>}
+          </>
+        )}
+        {!video && <Button label="Hỏi đáp" variant="soft" onPress={qa} />}
+        <Action
+          label={complete ? 'Đã học' : 'Đánh dấu đã học'}
+          task={finish}
+          body={{ completed: true }}
+          disabled={complete}
+        />
+        {!video && <Button variant="soft" label="Ghi chú cá nhân" onPress={notes} />}
+      </ScrollView>
+      <LessonCompleteModal
+        visible={finished}
+        lessonTitle={l.title}
+        onDismiss={() => showFinished(false)}
+        onNextLesson={next ? () => openLesson(next) : undefined}
+        onBackToList={list}
+      />
+    </>
   );
 }

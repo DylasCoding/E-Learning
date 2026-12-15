@@ -129,7 +129,7 @@ function ExportScreen({ classId, initialFrom, initialTo }: {
       } else {
         const temp = new File(Paths.cache, file.fileName);
         try {
-          temp.write(new Uint8Array(file.bytes));
+          await temp.write(new Uint8Array(file.bytes));
           await Sharing.shareAsync(temp.uri, { mimeType: file.mime });
         } finally {
           if (temp.exists) temp.delete();

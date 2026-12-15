@@ -5,13 +5,24 @@ import { APP_CONFIG } from '@/constants/config';
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '@/services/api/client';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useLocalSearchParams } from 'expo-router';
-import { Clock, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { NotebookPen } from 'lucide-react-native';
+import { ClassHeader } from '@/features/classes/components/StudentBoard';
+import { useClass } from '@/features/classes/services';
+import { ROUTES } from '@/constants/routes';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { AppHeader, Badge, Button, Card, EmptyState, SkeletonCard } from '@/components/ui';
+import { Badge, Button, EmptyState, SkeletonCard } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
@@ -37,17 +48,36 @@ function Notes({ lessonId }: { lessonId: string }) {
   const [content, setContent] = useState('');
   const path = '/lessons/' + lessonId;
   const lesson = useResource<{
+    title: string;
+    order: number;
+    kind: string;
+    chapter: { classId: string };
     progress: { seconds: number }[];
     notes: { id: string; content: string; seconds: number; updatedAt: string }[];
   }>(path, !demo && !!lessonId);
+  const course = useClass(lesson.data?.chapter.classId ?? '');
+  const video = demo || lesson.data?.kind === 'video';
+  const { at } = useLocalSearchParams<{ at?: string }>();
+  const current = demo
+    ? 100
+    : video && at && /^\d{1,5}$/.test(at) && Number(at) <= 86400
+      ? Number(at)
+      : (lesson.data?.progress[0]?.seconds ?? 0);
+  const heading = lesson.data
+    ? String(lesson.data.order).padStart(2, '0') + '. ' + lesson.data.title
+    : '';
   const stamp = (seconds: number) =>
     [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   const timestamp = stamp(seconds);
-  const lessonNotes = demo ? notes.filter((n) => n.lessonId === lessonId) : (lesson.data?.notes ?? []).map((n) => ({
-    ...n,
-    timestampLabel: stamp(n.seconds),
-    updatedAt: new Date(n.updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
-  }));
+  const lessonNotes = demo
+    ? notes.filter((n) => n.lessonId === lessonId)
+    : (lesson.data?.notes ?? []).map((n) => ({
+        ...n,
+        timestampLabel: stamp(n.seconds),
+        updatedAt: new Date(n.updatedAt).toLocaleDateString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }),
+      }));
   const finishSave = () => {
     setEditorOpen(false);
     setEditingId(null);
@@ -71,7 +101,7 @@ function Notes({ lessonId }: { lessonId: string }) {
   const startNew = () => {
     save.reset();
     setEditingId(null);
-    setSeconds(demo ? 100 : (lesson.data?.progress[0]?.seconds ?? 0));
+    setSeconds(current);
     setContent('');
     setEditorOpen(true);
   };
@@ -96,118 +126,194 @@ function Notes({ lessonId }: { lessonId: string }) {
     }
   };
 
-  return (
-    <ScreenContainer className="bg-background">
-      <AppHeader
-        title="Ghi chú cá nhân"
-        subtitle={`${lessonNotes.length} ghi chú`}
-        rightSlot={
-          <Pressable
-            accessibilityRole="button"
-            disabled={!demo && !lesson.data}
-            onPress={startNew}
-            className="flex-row items-center gap-1 rounded-[10px] bg-primary px-3 py-1.5">
-            <Plus size={15} color={NetHocColors.white} />
-            <Text className="text-[12px] font-semibold text-white">Thêm</Text>
-          </Pressable>
-        }
-      />
+  const closeEditor = () => {
+    if (save.isPending) return;
+    save.reset();
+    setEditorOpen(false);
+    setEditingId(null);
+  };
+  const jump = (time: string) => {
+    const [m, s] = time.split(':').map(Number);
+    router.dismissTo({
+      pathname: ROUTES.STUDENT_LESSONS.VIDEO,
+      params: { id: lessonId, at: String(m * 60 + s) },
+    });
+  };
 
-      <ScrollView
-        className="flex-1 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: 32, gap: 14 }}>
-        {editorOpen ? (
-          <Card className="gap-3 border-primary">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-[14px] font-bold text-ink-primary">
-                {editingId ? `Đang sửa ghi chú tại ${timestamp}` : `Ghi chú mới tại ${timestamp}`}
+  if (editorOpen)
+    return (
+      <ScreenContainer bottomSafeArea>
+        <ClassHeader title={editingId ? 'Sửa ghi chú' : 'Thêm ghi chú'} back={closeEditor} />
+        <KeyboardAvoidingView
+          className="flex-1"
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: 20,
+              paddingTop: 16,
+              gap: 20,
+              paddingBottom: 20,
+            }}
+          >
+            <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">
+              Một ý tưởng rõ hơn.
+            </Text>
+            <Text className="text-[14px] leading-5 text-ink-secondary">{heading}</Text>
+            <Badge label={(video ? 'Mốc video · ' : '') + timestamp} tone="primary" />
+            <View className="gap-[6px]">
+              <Text className="text-[13px] font-semibold leading-[18px] text-ink-primary">
+                Nội dung ghi chú
               </Text>
-              <Badge label={timestamp} tone="primary" />
+              <TextInput
+                multiline
+                textAlignVertical="top"
+                value={content}
+                onChangeText={setContent}
+                editable={!save.isPending}
+                maxLength={1000}
+                placeholder="Ghi lại ý chính hoặc câu hỏi cần xem lại..."
+                placeholderTextColor={NetHocColors.textMuted}
+                className="min-h-[232px] rounded-xl border-2 border-primary bg-surface p-[14px] text-[14px] leading-5 text-ink-primary"
+              />
+              <Text className="text-[12px] leading-[17px] text-ink-secondary">
+                {content.length} / 1.000 ký tự
+              </Text>
             </View>
-
-            <TextInput
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              value={content}
-              onChangeText={setContent}
-              placeholder="Ghi lại ý chính hoặc câu hỏi cần xem lại..."
-              placeholderTextColor={NetHocColors.textMuted}
-              className="min-h-[100px] rounded-[12px] border border-border bg-background p-3 text-[14px] text-ink-primary"
-            />
-
-            <View className="flex-row gap-2.5">
-              <View className="flex-1">
-                <Button
-                  disabled={save.isPending}
-                  label="Hủy"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => setEditorOpen(false)}
-                />
-              </View>
-              <View className="flex-1">
-                <Button label="Lưu ghi chú" size="sm" loading={save.isPending} onPress={handleSave} />
-              </View>
+            <View className="rounded-[20px] bg-primary-soft p-4">
+              <Text className="text-[14px] leading-5 text-ink-secondary">
+                Thay đổi chỉ được lưu khi bạn chọn “{editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'}”.
+              </Text>
             </View>
-          </Card>
-        ) : null}
-
-        {save.error || remove.error ? (
-          <Text accessibilityRole="alert" className="text-danger">{errorMessage(save.error ?? remove.error)}</Text>
-        ) : null}
-        {!lessonId ? <Text>Không tìm thấy bài học.</Text>
-          : !demo && lesson.error ? <Result query={lesson}>{() => null}</Result>
-          : !demo && lesson.isLoading ? <SkeletonCard />
-          : lessonNotes.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon={<NotebookPen size={28} color={NetHocColors.primary} />}
-              title="Chưa có ghi chú nào"
-              description="Thêm ghi chú theo mốc thời gian video để dễ ôn tập lại trước kỳ thi."
-              actionLabel="Tạo ghi chú đầu tiên"
-              onAction={startNew}
+            {save.error && (
+              <Text accessibilityRole="alert" className="text-danger">
+                {errorMessage(save.error)}
+              </Text>
+            )}
+          </ScrollView>
+          <View
+            className="gap-3 px-5 pt-4"
+            style={{ paddingBottom: Platform.OS === 'web' ? 48 : 16 }}
+          >
+            <Button
+              label={editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'}
+              loading={save.isPending}
+              onPress={handleSave}
             />
-          </Card>
+            <Button
+              label="Hủy chỉnh sửa"
+              disabled={save.isPending}
+              variant="outline"
+              onPress={closeEditor}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </ScreenContainer>
+    );
+
+  return (
+    <ScreenContainer bottomSafeArea>
+      <ClassHeader title="Ghi chú cá nhân" options={demo || lesson.data ? startNew : undefined} />
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          gap: 20,
+          paddingBottom: 44,
+        }}
+      >
+        {!lessonId ? (
+          <Text>Không tìm thấy bài học.</Text>
+        ) : !demo && lesson.error ? (
+          <Result query={lesson}>{() => null}</Result>
+        ) : !demo && lesson.isLoading ? (
+          <SkeletonCard />
         ) : (
-          lessonNotes.map((note) => (
-            <Card key={note.id} className="gap-2.5">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1">
-                  <Clock size={12} color={NetHocColors.primary} />
-                  <Text className="text-[12px] font-semibold text-primary">
-                    {note.timestampLabel}
-                  </Text>
-                </View>
-
-                <View className="flex-row items-center gap-2">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Sửa ghi chú"
-                    disabled={save.isPending || remove.isPending}
-                    onPress={() => startEdit(note.id, note.timestampLabel, note.content)}
-                    hitSlop={8}>
-                    <Pencil size={16} color={NetHocColors.primary} />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Xóa ghi chú"
-                    disabled={save.isPending || remove.isPending}
-                    onPress={() => {
-                      if (!demo) return remove.mutate(note.id);
-                      deleteNote(note.id);
-                      showToast('Đã xóa ghi chú', 'info');
-                    }}
-                    hitSlop={8}>
-                    <Trash2 size={16} color={NetHocColors.error} />
-                  </Pressable>
-                </View>
-              </View>
-
-              <Text className="text-[14px] leading-[21px] text-ink-primary">{note.content}</Text>
-              <Text className="text-[11px] text-ink-muted">Cập nhật: {note.updatedAt}</Text>
-            </Card>
-          ))
+          <>
+            <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">
+              Ý tưởng của riêng bạn.
+            </Text>
+            <Text className="text-[14px] leading-5 text-ink-secondary">
+              {[heading, course.data?.name].filter(Boolean).join(' · ')}
+            </Text>
+            <View className="gap-3 rounded-[20px] bg-primary-soft p-4">
+              <Text className="text-[12px] font-semibold leading-[17px] text-ink-primary">
+                CHỈ BẠN XEM ĐƯỢC
+              </Text>
+              <Text className="text-[14px] leading-5 text-ink-secondary">
+                Ghi chú được lưu theo {video ? 'video' : 'bài học'}, không chia sẻ với lớp hoặc
+                giảng viên.
+              </Text>
+            </View>
+            {remove.error && (
+              <Text accessibilityRole="alert" className="text-danger">
+                {errorMessage(remove.error)}
+              </Text>
+            )}
+            {!lessonNotes.length ? (
+              <EmptyState
+                icon={<NotebookPen size={28} color={NetHocColors.primary} />}
+                title="Chưa có ghi chú nào"
+                description="Thêm ghi chú để dễ ôn tập lại trước kỳ thi."
+                actionLabel="Tạo ghi chú đầu tiên"
+                onAction={startNew}
+              />
+            ) : (
+              <>
+                <Button
+                  label={video ? '+ Ghi chú tại ' + stamp(current) : '+ Thêm ghi chú'}
+                  onPress={startNew}
+                />
+                {lessonNotes.map((note) => (
+                  <View key={note.id} className="gap-3 rounded-[20px] bg-surface p-4">
+                    <View className="flex-row items-center justify-between">
+                      <Pressable disabled={!video} onPress={() => jump(note.timestampLabel)}>
+                        <Badge label={(video ? '▶ ' : '') + note.timestampLabel} tone="primary" />
+                      </Pressable>
+                      <View className="flex-row gap-2">
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Sửa ghi chú"
+                          disabled={remove.isPending}
+                          onPress={() => startEdit(note.id, note.timestampLabel, note.content)}
+                          hitSlop={6}
+                        >
+                          <Text className="text-[12px] text-primary">Sửa</Text>
+                        </Pressable>
+                        <Text className="text-primary">·</Text>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Xóa ghi chú"
+                          disabled={remove.isPending}
+                          hitSlop={6}
+                          onPress={() => {
+                            if (!demo) return remove.mutate(note.id);
+                            deleteNote(note.id);
+                            showToast('Đã xóa ghi chú', 'info');
+                          }}
+                        >
+                          <Text className="text-[12px] text-primary">Xóa</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                    <Text className="text-[14px] leading-5 text-ink-primary">{note.content}</Text>
+                    <Text className="text-[11px] leading-4 text-ink-secondary">
+                      {note.updatedAt}
+                      {video && ' · Chạm mốc thời gian để tua video'}
+                    </Text>
+                  </View>
+                ))}
+              </>
+            )}
+            <Button
+              label={video ? 'Quay lại video' : 'Quay lại bài học'}
+              variant="outline"
+              onPress={() =>
+                router.canGoBack() ? router.back() : router.replace(ROUTES.STUDENT_LESSONS.LIST)
+              }
+            />
+          </>
         )}
       </ScrollView>
     </ScreenContainer>

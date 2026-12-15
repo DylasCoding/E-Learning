@@ -1,13 +1,16 @@
 import { useClass, useClasses } from '@/features/classes/services';
-import { PublishedClassLessons, type ClassLesson } from '@/features/lessons/components/ClassLessonsContent';
+import {
+  PublishedClassLessons,
+  type ClassLesson,
+} from '@/features/lessons/components/ClassLessonsContent';
 import { go, Hint, Result } from '@/components/layout/Resource';
 import { useResource } from '@/services/api/resources';
 import { APP_CONFIG } from '@/constants/config';
-import { Image } from 'expo-image';
+import { ClassHeader, StudentClassTabs } from '@/features/classes/components/StudentBoard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Clock, MoreVertical, WifiOff } from 'lucide-react-native';
+import { Clock, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { BottomSheet, Button } from '@/components/ui';
@@ -28,78 +31,83 @@ function LessonCatalog({ classId }: { classId: string }) {
   const [skip, setSkip] = useState(0);
   const classes = useClasses('', 0, undefined, !demo && !classId);
   const selected = useClass(classId);
-  const lessons = useResource<ClassLesson[]>('/classes/' + classId + '/lessons?skip=' + skip, !demo && !!classId, 30000);
-  const report = useResource<{ rows: { completed: number; lessons: number }[] }>(
-    '/classes/' + classId + '/report?take=1', !demo && !!classId,
+  const lessons = useResource<{ rows: ClassLesson[]; total: number; completed: number }>(
+    '/classes/' + classId + '/lessons?outline=true&skip=' + skip,
+    !demo && !!classId,
+    30000,
   );
-  const count = report.data?.rows[0];
   const [menuOpen, setMenuOpen] = useState(false);
   const [lockedMode, setLockedMode] = useState(false);
 
   return (
     <ScreenContainer className="bg-background">
-      {/* Borderless top header matching Figma F023 */}
-      <View className="h-12 flex-row items-center justify-between px-5">
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            className="h-9 w-9 items-start justify-center">
-            <Image
-              source={require('@/assets/figma/icon-back.svg')}
-              style={{ width: 22, height: 22 }}
-              contentFit="contain"
-            />
-          </Pressable>
-          <Text className="text-[16px] font-bold text-ink-primary">Bài học của lớp</Text>
-        </View>
-
-        <Pressable
-          onPress={() => setMenuOpen(true)}
-          hitSlop={10}
-          className="h-9 w-9 items-center justify-center">
-          <MoreVertical size={20} color={NetHocColors.textMuted} />
-        </Pressable>
-      </View>
-
+      <ClassHeader title="Bài học của lớp" options={() => setMenuOpen(true)} />
       <ScrollView
-        className="flex-1 px-5 pt-2"
-        contentContainerStyle={{ paddingBottom: 32, gap: 18 }}
-        showsVerticalScrollIndicator={false}>
-        <View className="gap-1.5">
-          <Text className="text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
-            {demo ? 'Thiết kế giao diện UX01' : selected.data?.name ?? 'Bài học của lớp'}
+        className="flex-1"
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: 32,
+          gap: 20,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="gap-5">
+          <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">
+            {demo ? 'Thiết kế giao diện UX01' : (selected.data?.name ?? 'Bài học của lớp')}
           </Text>
-          <Text className="text-[14px] text-ink-secondary">
-            {demo ? 'ThS. Trần Quốc Bảo · 12 bài học' : selected.data && [
-              selected.data.lecturer.fullName, count && count.lessons + ' bài học',
-            ].filter(Boolean).join(' · ')}
+          <Text className="text-[14px] leading-5 text-ink-secondary">
+            {demo
+              ? 'ThS. Trần Quốc Bảo · 12 bài học'
+              : selected.data &&
+                [
+                  'GV ' + selected.data.lecturer.fullName,
+                  lessons.data && lessons.data.total + ' bài học',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </Text>
         </View>
 
-        {demo ? <ClassLessonsContent lockedMode={lockedMode} />
-          : !classId ? <Result query={classes} empty="Chưa có lớp học">
-            {(rows) => rows.map((c) => (
-              <Button key={c.id} label={c.name} onPress={() => go(ROUTES.STUDENT_LESSONS.LIST, undefined, { classId: c.id }, true)} />
-            ))}
-          </Result> : <>
-            <Result query={lessons} empty="Chưa có bài học">
-              {(rows) => <PublishedClassLessons
-                lessons={rows}
-                completed={count?.completed ?? rows.filter((lesson) => lesson.progress[0]?.completed).length}
-                total={count?.lessons ?? rows.length}
-              />}
+        {demo ? (
+          <ClassLessonsContent lockedMode={lockedMode} />
+        ) : !classId ? (
+          <Result query={classes} empty="Chưa có lớp học">
+            {(rows) =>
+              rows.map((c) => (
+                <Button
+                  key={c.id}
+                  label={c.name}
+                  onPress={() =>
+                    go(ROUTES.STUDENT_LESSONS.LIST, undefined, { classId: c.id }, true)
+                  }
+                />
+              ))
+            }
+          </Result>
+        ) : (
+          <>
+            <Result query={lessons}>
+              {({ rows, completed, total }) =>
+                rows.length ? (
+                  <PublishedClassLessons lessons={rows} completed={completed} total={total} />
+                ) : (
+                  <Hint>Chưa có bài học</Hint>
+                )
+              }
             </Result>
-            {report.error && <Hint>Không thể tải tổng tiến độ. Hãy thử lại.</Hint>}
-            {skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}
-            {lessons.data?.length === 50 && <Button variant="ghost" label="Trang sau" onPress={() => setSkip(skip + 50)} />}
-          </>}
+            {skip > 0 && (
+              <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />
+            )}
+            {lessons.data && lessons.data.total > skip + 50 && (
+              <Button variant="ghost" label="Trang sau" onPress={() => setSkip(skip + 50)} />
+            )}
+          </>
+        )}
       </ScrollView>
 
-      <BottomSheet
-        visible={menuOpen}
-        title="Tùy chọn bài học"
-        onClose={() => setMenuOpen(false)}>
+      <StudentClassTabs />
+      <BottomSheet visible={menuOpen} title="Tùy chọn bài học" onClose={() => setMenuOpen(false)}>
         <View className="gap-2.5">
           <Button
             label="Bài học đã tải (Offline)"
@@ -111,20 +119,22 @@ function LessonCatalog({ classId }: { classId: string }) {
               router.push(ROUTES.STUDENT_LESSONS.OFFLINE);
             }}
           />
-          {demo && <Button
-            label={
-              lockedMode
-                ? 'Chế độ F023: Bài 08 đang mở (Mặc định)'
-                : 'Chế độ F023: Bài 08 chưa mở (Hẹn giờ đăng)'
-            }
-            variant="secondary"
-            size="md"
-            leftIcon={<Clock size={18} color={NetHocColors.primary} />}
-            onPress={() => {
-              setLockedMode((m) => !m);
-              setMenuOpen(false);
-            }}
-          />}
+          {demo && (
+            <Button
+              label={
+                lockedMode
+                  ? 'Chế độ F023: Bài 08 đang mở (Mặc định)'
+                  : 'Chế độ F023: Bài 08 chưa mở (Hẹn giờ đăng)'
+              }
+              variant="secondary"
+              size="md"
+              leftIcon={<Clock size={18} color={NetHocColors.primary} />}
+              onPress={() => {
+                setLockedMode((m) => !m);
+                setMenuOpen(false);
+              }}
+            />
+          )}
         </View>
       </BottomSheet>
     </ScreenContainer>

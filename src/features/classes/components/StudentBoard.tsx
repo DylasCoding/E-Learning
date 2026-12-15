@@ -23,11 +23,11 @@ type Post = {
   _count: { comments: number };
 };
 
-export function ClassHeader({ title, options }: { title: string; options?: () => void }) {
+export function ClassHeader({ title, options, back }: { title: string; options?: () => void; back?: () => void }) {
   return (
     <View className="h-[56px] flex-row items-center gap-[12px] px-[20px]">
       <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={10}
-        onPress={() => router.canGoBack() ? router.back() : router.replace(R.STUDENT_TABS.CLASSES)}>
+        onPress={back ?? (() => router.canGoBack() ? router.back() : router.replace(R.STUDENT_TABS.CLASSES))}>
         <Image source={require('@/assets/figma/icon-back.svg')} style={{ width: 24, height: 24 }} />
       </Pressable>
       <Text className="flex-1 text-[14px] font-semibold text-ink-primary">{title}</Text>
@@ -98,12 +98,17 @@ const tabs = [
   ['profile', 'Cá nhân', R.STUDENT_TABS.PROFILE],
 ] as const;
 
+export function StudentClassTabs() {
+  const insets = useSafeAreaInsets();
+  return <TabItems stacked bottom={Platform.OS === 'web' ? 28 : insets.bottom} active={1}
+      items={tabs.map(([name, label, path]) => ({ name, label, navigate: () => router.replace(path) }))} />;
+}
+
 export function StudentBoard() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const course = useClass(id);
   const [skip, setSkip] = useState(0);
   const [confirm, setConfirm] = useState(false);
-  const insets = useSafeAreaInsets();
   const posts = useResource<Post[]>('/classes/' + id + '/announcements?skip=' + skip, !!id, 30000);
   const leave = useWrite('/classes/' + id + '/leave', () => {
     setConfirm(false);
@@ -167,8 +172,7 @@ export function StudentBoard() {
         </View>
       </>}</Result>
     </ScrollView>
-    <TabItems stacked bottom={Platform.OS === 'web' ? 28 : insets.bottom} active={1}
-      items={tabs.map(([name, label, path]) => ({ name, label, navigate: () => router.replace(path) }))} />
+    <StudentClassTabs />
     <Modal visible={confirm} transparent animationType="fade" onRequestClose={close}>
       <View className="flex-1 items-center justify-center bg-[#0f172a]/50 px-[20px]">
         <View className="w-full max-w-[350px] gap-[16px] rounded-[16px] bg-surface p-[24px]">

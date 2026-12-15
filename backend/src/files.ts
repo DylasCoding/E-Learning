@@ -250,7 +250,7 @@ export class Files {
           status: "ready",
           mime,
           size: file.size,
-          filename: ["announcement", "meeting"].includes(a.kind)
+          filename: ["announcement", "meeting", "lesson"].includes(a.kind)
             ? file.originalname
                 .replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, "_")
                 .slice(-140)

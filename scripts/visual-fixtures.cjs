@@ -169,6 +169,57 @@ async function fixtures(db) {
       await db.meeting.upsert({ where: { id }, create: { id, ...data }, update: data }),
     );
   }
+  const lessons = [];
+  for (let order = 1; order <= 24; order++) {
+    const unit = order <= 5 ? 'Chương 1 · Nền tảng UI/UX' : 'Chương 2 · Tư duy thiết kế';
+    const chapter = await db.chapter.upsert({
+      where: { classId_title: { classId, title: unit } },
+      update: {},
+      create: { classId, title: unit },
+    });
+    const key = { chapterId: chapter.id, order };
+    const prior = await db.lesson.findFirst({ where: key });
+    const data = {
+      ...key,
+      title:
+        { 6: 'Thấu cảm với người dùng', 7: title, 8: 'Xác định vấn đề', 9: 'Tu_duy_thiet_ke' }[
+          order
+        ] ?? 'Bài ' + order,
+      kind: order === 7 ? 'video' : order === 9 ? 'pdf' : 'reading',
+      content:
+        order === 7
+          ? 'Thiết kế từ góc nhìn người dùng\n\nKhám phá 5 bước của tư duy thiết kế qua ví dụ ứng dụng đặt đồ ăn. Sau bài học, bạn có thể tìm đúng vấn đề trước khi đề xuất giải pháp.\n\n00:00 · Giới thiệu     01:40 · Thấu cảm\n05:20 · Xác định vấn đề     08:30 · Ý tưởng.'
+          : 'Đặt đúng câu hỏi trước khi tìm lời giải\n\nMột vấn đề tốt xuất phát từ nhu cầu thật của người dùng, không phải từ giả định của người thiết kế. Hãy tổng hợp những điều bạn quan sát và nghe được trong buổi phỏng vấn.\n\nQuan sát hành động để hiểu nhu cầu thực tế.\n\nViết tuyên bố vấn đề\n\n> Người dùng + Nhu cầu + Lý do.\n\nMinh cần chọn món nhanh vì giờ nghỉ trưa ngắn.',
+      publishAt: new Date('2026-10-14T08:00:00+07:00'),
+      notified: true,
+    };
+    const row = prior
+      ? await db.lesson.update({ where: { id: prior.id }, data })
+      : await db.lesson.create({ data });
+    lessons.push(row);
+    if (order <= 8) {
+      const pair = { lessonId: row.id, studentId: student.id };
+      const progress = { seconds: order === 7 ? 100 : 0, completed: order <= 6 };
+      await db.progress.upsert({
+        where: { studentId_lessonId: pair },
+        create: { ...pair, ...progress },
+        update: progress,
+      });
+    }
+  }
+  for (const [seconds, content] of [
+    [100, 'Thấu cảm: hỏi về trải nghiệm thực tế, không hỏi người dùng muốn tính năng gì.'],
+    [
+      320,
+      'Tuyên bố vấn đề gồm người dùng, nhu cầu và lý do. Tìm nguyên nhân thay vì chỉ nhìn biểu hiện.',
+    ],
+  ]) {
+    const key = { studentId: student.id, lessonId: lessons[6].id, seconds };
+    const note = await db.note.findFirst({ where: key });
+    const data = { ...key, content, updatedAt: new Date('2026-10-14T01:00:00Z') };
+    if (note) await db.note.update({ where: { id: note.id }, data });
+    else await db.note.create({ data });
+  }
   async function task(label, closed = false) {
     const prior = await db.assignment.findFirst({ where: { classId, title: label } });
     const data = {
@@ -216,6 +267,7 @@ async function fixtures(db) {
     closed,
     attempt,
     sessions,
+    lessons,
     announcement,
     course: courses[0],
   };
@@ -303,17 +355,99 @@ async function main() {
     const postFile = await app.get(Db).attachment.findFirst({
       where: { kind: 'announcement', resourceId: fixture.announcement.id, status: 'ready' },
     });
-    if (!postFile || new Set(materialIds.map((m) => m.resourceId)).size < fixture.sessions.length) {
+    const videoLesson = fixture.lessons[6];
+    const reading = fixture.lessons[7];
+    const pdfLesson = fixture.lessons[8];
+    const fileReady = (resourceId) =>
+      app.get(Db).attachment.findFirst({ where: { resourceId, kind: 'lesson', status: 'ready' } });
+    const needsVideo = !(await app.get(Db).attachment.findFirst({
+      where: {
+        kind: 'lesson',
+        resourceId: videoLesson.id,
+        status: 'ready',
+        mime: 'video/mp4',
+        size: require('node:fs').statSync('test/portrait-lesson.mp4').size,
+      },
+    }));
+    const needsImage = !(await fileReady(reading.id));
+    const needsPdf = !(await app.get(Db).attachment.findFirst({
+      where: {
+        kind: 'lesson',
+        resourceId: pdfLesson.id,
+        status: 'ready',
+        mime: 'application/pdf',
+        size: { gt: 10000 },
+      },
+    }));
+    if (
+      needsImage ||
+      needsVideo ||
+      needsPdf ||
+      !postFile ||
+      new Set(materialIds.map((m) => m.resourceId)).size < fixture.sessions.length
+    ) {
       await login(fixture.lecturer);
       const PDFDocument = backend('pdfkit');
-      const pdf = new PDFDocument();
+      const pdf = new PDFDocument({ size: [350, 530], margin: 0 });
+      for (const [id, weight] of [
+        ['regular', '400Regular'],
+        ['bold', '600SemiBold'],
+      ])
+        pdf.registerFont(
+          id,
+          resolve('node_modules/@expo-google-fonts/inter/' + weight + '/Inter_' + weight + '.ttf'),
+        );
       const chunks = [];
       pdf.on('data', (data) => chunks.push(data));
       const done = new Promise((resolve) => pdf.on('end', resolve));
-      pdf.text('Design thinking - preparation');
+      for (let n = 1; n <= 12; n++) {
+        if (n > 1) pdf.addPage();
+        pdf.font('bold').fontSize(10).fillColor('#2563eb').text('NÉT HỌC · THIẾT KẾ UI/UX', 24, 22);
+        pdf
+          .fontSize(24)
+          .fillColor('#0f172a')
+          .text(n === 3 ? '5 bước tư duy thiết kế' : 'Tư duy thiết kế', 24, 56);
+        pdf
+          .font('regular')
+          .fontSize(12)
+          .fillColor('#64748b')
+          .text('Bắt đầu từ con người, kết thúc bằng giá trị.', 24, 113);
+        if (n === 3)
+          [
+            ['Thấu cảm', 'Quan sát và lắng nghe người dùng.'],
+            ['Xác định', 'Chọn nhu cầu và viết vấn đề.'],
+            ['Lên ý tưởng', 'Khám phá nhiều hướng giải quyết.'],
+            ['Tạo mẫu', 'Biến ý tưởng thành mô hình thử.'],
+            ['Kiểm thử', 'Học từ phản hồi và cải tiến.'],
+          ].forEach(([label, body], i) => {
+            const y = 156 + i * 62;
+            pdf.circle(41, y + 17, 17).fill('#dbeafe');
+            pdf
+              .font('bold')
+              .fontSize(12)
+              .fillColor('#2563eb')
+              .text('0' + (i + 1), 33, y + 9);
+            pdf
+              .fontSize(14)
+              .fillColor('#0f172a')
+              .text(label, 70, y - 2);
+            pdf
+              .font('regular')
+              .fontSize(12)
+              .fillColor('#64748b')
+              .text(body, 70, y + 20);
+          });
+        pdf.moveTo(24, 470).lineTo(326, 470).stroke('#e2e8f0');
+        pdf
+          .font('regular')
+          .fontSize(10)
+          .fillColor('#64748b')
+          .text('Lý Quỳnh Trần · Tư duy thiết kế', 24, 492);
+        pdf.text(String(n).padStart(2, '0'), 278, 492);
+      }
       pdf.end();
       await done;
-      async function attach(index) {
+      async function attach(index, kind = 'pdf') {
         const pick = page.waitForEvent('filechooser');
         await page.getByRole('button', { name: 'Đính kèm tệp', exact: true }).nth(index).click();
         const upload = page.waitForResponse(
@@ -321,12 +455,33 @@ async function main() {
         );
         await (
           await pick
-        ).setFiles({
-          name: 'Tu_duy_thiet_ke.pdf',
-          mimeType: 'application/pdf',
-          buffer: Buffer.concat(chunks),
-        });
+        ).setFiles(
+          kind === 'reading'
+            ? {
+                name: 'lesson-thumb.jpg',
+                mimeType: 'image/jpeg',
+                buffer: require('node:fs').readFileSync('assets/figma/lesson-thumb.png'),
+              }
+            : kind === 'video'
+              ? 'test/portrait-lesson.mp4'
+              : {
+                  name: 'Tu_duy_thiet_ke.pdf',
+                  mimeType: 'application/pdf',
+                  buffer: Buffer.concat(chunks),
+                },
+        );
         assert.equal((await upload).status(), 201);
+      }
+      for (const [lesson, missing] of [
+        [videoLesson, needsVideo],
+        [pdfLesson, needsPdf],
+        [reading, needsImage],
+      ]) {
+        if (!missing) continue;
+        await page.goto(base + '/lessons/preview?id=' + lesson.id);
+        await exact(lesson.title).waitFor();
+        await attach(0, lesson.kind);
+        assert.ok(await fileReady(lesson.id));
       }
       if (!postFile) {
         await page.goto(base + '/class/' + fixture.course.id);
@@ -341,12 +496,16 @@ async function main() {
       for (const [index, meeting] of fixture.sessions.entries()) {
         if (materialIds.some((m) => m.resourceId === meeting.id)) continue;
         // Upload buttons turn into cancel actions while saving. Wait for all three rows.
-        await page.getByRole('button', { name: 'Đính kèm tệp', exact: true })
-          .nth(fixture.sessions.length - 1).waitFor();
+        await page
+          .getByRole('button', { name: 'Đính kèm tệp', exact: true })
+          .nth(fixture.sessions.length - 1)
+          .waitFor();
         await attach(index);
-        assert.ok(await app.get(Db).attachment.findFirst({
-          where: { kind: 'meeting', status: 'ready', resourceId: meeting.id },
-        }));
+        assert.ok(
+          await app.get(Db).attachment.findFirst({
+            where: { kind: 'meeting', status: 'ready', resourceId: meeting.id },
+          }),
+        );
       }
       await page.context().clearCookies();
     }
@@ -391,6 +550,104 @@ async function main() {
       await capture(['F020', 'F020-live', 'F020-ended'][i], 'Từ thấu cảm đến ý tưởng');
       await exact(i === 2 ? 'Xem lại bài học →' : 'Bài học của lớp').waitFor();
     }
+    await page.goto(base + '/lessons/offline');
+    await capture('F029-empty', 'Chưa có bài học đã tải');
+    const catalog = base + '/lessons?classId=' + fixture.course.id;
+    await page.goto(catalog);
+    await exact('Đã học 6 / 24 bài').waitFor();
+    await capture('F023', 'Xác định vấn đề');
+    const updateSchedule = (publishAt) =>
+      app.get(Db).lesson.update({ where: { id: reading.id }, data: { publishAt } });
+    try {
+      await updateSchedule(new Date(Date.now() + 86400000));
+      await page.reload();
+      await capture('F023-locked', 'Bài học chưa mở');
+      await exact('Đã học 6 / 24 bài').waitFor();
+      assert.equal(await exact('Xác định vấn đề').count(), 0);
+      await exact('Bài học chưa mở').click();
+      await page.getByText(/^Bài 08 · Mở lúc/).waitFor();
+    } finally {
+      await updateSchedule(reading.publishAt);
+    }
+    const portrait = base + '/lessons/video/' + videoLesson.id;
+    await duringLoad(
+      '**/v1/files/*/raw?*',
+      () => page.goto(portrait),
+      'F024-loading',
+      'Đang tải video...',
+    );
+    const player = page.locator('video').first();
+    await player.waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('video')?.duration === 720 &&
+        document.querySelector('video').currentTime >= 99,
+    );
+    await exact('01:40 / 12:00').waitFor();
+    await exact('GV ' + fixture.lecturer.fullName + ' · Video 12 phút').waitFor();
+    await capture('F024-paused', 'Tạm dừng');
+    await button('Phát video');
+    await page.waitForFunction(() => document.querySelector('video').currentTime > 100.1);
+    await capture('F024', 'Đang phát');
+    assert.equal(await player.evaluate((v) => v.paused), false);
+    const savedTime = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().endsWith('/progress'),
+    );
+    await button('Tạm dừng video');
+    assert.equal((await savedTime).status(), 201);
+    await button('Tốc độ phát');
+    await exact('1.25×').waitFor();
+    await button('Ghi chú');
+    await capture('F028', '▶ 05:20');
+    await exact('+ Ghi chú tại 01:40').waitFor();
+    await page.getByRole('button', { name: 'Sửa ghi chú', exact: true }).first().click();
+    await capture('F028-edit', 'Mốc video · 01:40');
+    await button('Hủy chỉnh sửa');
+    await exact('▶ 05:20').click();
+    await exact('05:20 / 12:00').waitFor();
+    await button('Bài sau →');
+    const waitForImage = () =>
+      page.waitForFunction(() =>
+        Array.from(document.images).some(
+          (img) => img.src.startsWith('blob:') && img.naturalWidth === 1152,
+        ),
+      );
+    await waitForImage();
+    await capture('F026', '08. Xác định vấn đề');
+    await button('Đánh dấu đã học');
+    await button('Ở lại bài học');
+    await page.reload();
+    await waitForImage();
+    await capture('F026-done', '✓ Đã học · Tiến độ đã được lưu');
+    await page.route('**/v1/files/*/raw?*', (route) => route.abort('failed'), { times: 1 });
+    await page.goto(portrait);
+    await capture('F024-error', 'Thử phát lại');
+    await button('Thử phát lại');
+    await player.waitFor();
+    const pdfUrl = base + '/lessons/pdf/' + pdfLesson.id;
+    await page.route('**/v1/files/*/raw?*', (route) => route.abort('failed'), { times: 1 });
+    await page.goto(pdfUrl);
+    await capture('F027-error', 'Không thể tải tệp PDF');
+    await button('Thử lại');
+    await exact('Trang 1 / 12').waitFor();
+    await button('Trang sau →');
+    await button('Trang sau →');
+    await page.waitForFunction(() => {
+      const next = [...document.querySelectorAll('[role=button]')].find((el) =>
+        el.textContent.includes('Trang sau'),
+      );
+      return next && next.getAttribute('aria-disabled') !== 'true';
+    });
+    await exact('Tu_duy_thiet_ke.pdf').waitFor();
+    await page.locator('canvas[aria-label="Trang 3"]').evaluate((el) => {
+      for (let p = el.parentElement; p; p = p.parentElement) p.scrollTop = 0;
+    });
+    await capture('F027', 'Trang 3 / 12');
+    await button('Phóng to');
+    await exact('125%').waitFor();
+    await button('Thu nhỏ');
+    await button('← Trang trước');
+    await exact('Trang 2 / 12').waitFor();
     await page.goto(base + '/class/join');
     await enterCode('UI');
     await button('Quét mã QR');

@@ -40,7 +40,7 @@ const lesson = z.strictObject({
   publishAt: date.nullable().default(null),
 });
 const seconds = z.number().int().min(0).max(86400);
-const note = z.strictObject({ seconds, content: text });
+const note = z.strictObject({ seconds, content: text.max(1000) });
 const visible = (u: Actor) =>
   u.role === "lecturer" ? {} : { publishAt: { lte: new Date() } };
 export async function notify(
@@ -202,11 +202,69 @@ export class Content {
     @Query() q: unknown,
   ) {
     await access(this.db, u, classId);
+    const { outline, ...pagination } = parse(
+      z.strictObject({ ...page, outline: z.literal("true").optional() }),
+      q,
+    );
+    if (outline && u.role === "student") {
+      // Scheduled rows expose only order and unlock time, never draft text, files or lesson IDs.
+      const now = new Date();
+      const chapter = { classId, class: scope(u) };
+      const where = { chapter, publishAt: { not: null } };
+      const [rows, total, completed] = await this.db.$transaction(
+        [
+          this.db.lesson.findMany({
+            where,
+            select: {
+              id: true,
+              order: true,
+              kind: true,
+              title: true,
+              publishAt: true,
+              chapter: { select: { id: true, title: true } },
+              progress: {
+                where: { studentId: u.id },
+                select: { seconds: true, completed: true },
+              },
+            },
+            orderBy: [
+              { chapter: { title: "asc" } },
+              { order: "asc" },
+              { id: "asc" },
+            ],
+            ...pagination,
+          }),
+          this.db.lesson.count({ where }),
+          this.db.progress.count({
+            where: {
+              studentId: u.id,
+              completed: true,
+              lesson: { chapter, publishAt: { lte: now } },
+            },
+          }),
+        ],
+        { isolationLevel: "RepeatableRead" },
+      );
+      return {
+        total,
+        completed,
+        rows: rows.map((l) =>
+          l.publishAt && l.publishAt > now
+            ? {
+                order: l.order,
+                unlockAt: l.publishAt,
+                chapter: { id: l.chapter.id },
+                progress: [],
+              }
+            : l,
+        ),
+      };
+    }
     return this.db.lesson.findMany({
       where: { chapter: { classId }, ...visible(u) },
       include: { chapter: true, progress: { where: { studentId: u.id } } },
       orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
-      ...parse(z.strictObject(page), q),
+      ...pagination,
     });
   }
   @Post("classes/:id/lessons") create(
@@ -235,7 +293,7 @@ export class Content {
           classId,
           "lesson:" + l.id,
           l.title,
-          "/lessons/reading/" + l.id,
+          "/lessons/" + l.kind + "/" + l.id,
         );
       return l;
     });
@@ -262,7 +320,7 @@ export class Content {
           old.chapter.classId,
           "lesson:" + id,
           l.title,
-          "/lessons/reading/" + id,
+          "/lessons/" + l.kind + "/" + id,
         );
       return l;
     });
@@ -270,8 +328,19 @@ export class Content {
   @Get("lessons/:id") async read(@Me() u: Actor, @Param("id") id: string) {
     const l = await loadLesson(this.db, u, id);
     const where = { lessonId: id, studentId: u.id };
+    const order = await this.db.lesson.findMany({
+      where: {
+        chapter: { classId: l.chapter.classId, class: scope(u) },
+        ...visible(u),
+      },
+      orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
+      select: { id: true, kind: true },
+    });
+    const index = order.findIndex((row) => row.id === id);
     return {
       ...l,
+      previous: index > 0 ? order[index - 1] : null,
+      next: index >= 0 ? (order[index + 1] ?? null) : null,
       progress: await this.db.progress.findMany({ where }),
       notes: await this.db.note.findMany({
         where,

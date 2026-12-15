@@ -225,6 +225,7 @@ async function main() {
     const x = await open('x'),
       a = await open('a');
     assert.notEqual(x.context(), a.context());
+    const button = (p, name) => p.getByRole('button', { name, exact: true }).last().click();
     const click = (p, text) =>
       p.getByText(text, { exact: true }).and(p.locator(':not([inert] *)')).last().click();
     const fill = (p, field, value) => p.getByPlaceholder(field, { exact: true }).fill(value);
@@ -368,6 +369,9 @@ async function main() {
     await click(a, 'Intro');
     await a.getByRole('button', { name: 'Đánh dấu đã học', exact: true }).waitFor();
     await screenshot(a, 'F026-current');
+    await button(a, 'Tăng cỡ chữ');
+    await a.getByText('18', { exact: true }).waitFor();
+    await button(a, 'Giảm cỡ chữ');
     const imageRequest = a.waitForResponse((r) => r.url().includes('/raw?ticket='));
     await a.getByText(/^image\/png · /).click();
     assert.equal((await imageRequest).status(), 200);
@@ -406,7 +410,12 @@ async function main() {
       finish.click(),
     ]);
     assert.equal(completed.status(), 201);
+    await a.getByText('Hoàn thành bài học!', { exact: true }).waitFor();
+    await screenshot(a, 'F030-current');
+    await click(a, 'Ở lại bài học');
+    await a.reload();
     await a.getByRole('button', { name: 'Đã học', exact: true }).waitFor();
+    await screenshot(a, 'F026-done-current');
     console.log('content published and completed');
     await click(a, 'Ghi chú cá nhân');
     await a.getByText('Chưa có ghi chú nào', { exact: true }).waitFor();
@@ -418,8 +427,10 @@ async function main() {
     await a.reload();
     await a.getByText('Review note', { exact: true }).waitFor();
     await a.getByRole('button', { name: 'Sửa ghi chú' }).click();
+    await a.getByText('Sửa ghi chú', {exact:true}).waitFor();
+    await screenshot(a,'F028-edit-current');
     await fill(a, 'Ghi lại ý chính hoặc câu hỏi cần xem lại...', 'Edited review note');
-    await click(a, 'Lưu ghi chú');
+    await click(a, 'Lưu thay đổi');
     await a.getByText('Edited review note', { exact: true }).waitFor();
     await screenshot(a, 'F028-current');
     await a.getByRole('button', { name: 'Xóa ghi chú' }).click();
@@ -514,7 +525,7 @@ async function main() {
     await a.getByText(/Nhận xét GV: Feedback/).waitFor();
     console.log('essay submitted graded and published');
     const stamp = (hours) => new Date(Date.now() + hours * 3600000).toISOString().slice(0, 16);
-    const button = (p, name) => p.getByRole('button', { name, exact: true }).last().click();
+
     await x.goto(space);
     await click(x, 'Bài tập của lớp');
     await click(x, 'Tạo bài kiểm tra');

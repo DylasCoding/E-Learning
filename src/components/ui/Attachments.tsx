@@ -12,6 +12,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from './Button';
 import { apiClient } from '@/services/api';
 import { useResource, useWrite } from '@/services/api/resources';
+import { beginTransfer } from '@/services/storage/lessons';
 import { uploadAttachment } from '@/services/storage/upload';
 import { APP_CONFIG } from '@/constants/config';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -122,15 +123,26 @@ export async function saveLessonFile(
   const dir = new Directory(Paths.document, 'learning-' + uid);
   dir.create({ intermediates: true, idempotent: true });
   const file = new File(dir, item.id + '.' + item.mime.split('/')[1]);
+  const tempName = item.id + '-' + Crypto.randomUUID() + '.part';
+  const partial = new File(dir, tempName);
+  const transfer = beginTransfer(uid, item, title || item.mime);
+  const cancel = () => transfer.controller.abort();
+  signal?.addEventListener('abort', cancel);
   try {
-    await File.downloadFileAsync(await ticket(item.id), file, {
+    const url = await ticket(item.id);
+    if (uid !== useAuthStore.getState().user?.id || signal?.aborted || transfer.controller.signal.aborted) throw Error();
+    await File.downloadFileAsync(url, partial, {
       idempotent: true,
       headers: mediaHeaders(),
-      signal,
-      onProgress: (e) => onProgress?.(Math.round((100 * e.bytesWritten) / item.size)),
+      signal: transfer.controller.signal,
+      onProgress: (e) => {
+        transfer.update(e.bytesWritten);
+        onProgress?.(Math.round((100 * e.bytesWritten) / item.size));
+      },
     });
-    if (file.size !== item.size || uid !== useAuthStore.getState().user?.id) throw Error();
-    new File(dir, item.id + '.json').write(
+    if (partial.size !== item.size || uid !== useAuthStore.getState().user?.id || transfer.controller.signal.aborted) throw Error();
+    partial.moveSync(file, { overwrite: true });
+    new File(dir, item.id + '.json').writeSync(
       JSON.stringify({
         title,
         lessonId,
@@ -139,9 +151,12 @@ export async function saveLessonFile(
         expires: Date.now() + 7 * 86400000,
       }),
     );
-  } catch (e) {
-    if (file.exists) file.delete();
-    throw e;
+    void queryClient.invalidateQueries({queryKey:['downloads',uid]});
+  } finally {
+    signal?.removeEventListener('abort',cancel);
+    transfer.finish();
+    const unfinished = new File(dir, tempName);
+    if (unfinished.exists) unfinished.delete();
   }
 }
 export function ClassFiles({ kind, id }: { kind: 'announcement' | 'meeting'; id: string }) {
