@@ -30,6 +30,7 @@ export function ClassList({ home = false }: { home?: boolean }) {
         <Button
           size="sm"
           variant="soft"
+          fullWidth={false}
           label="Làm mới"
           onPress={() => {
             void query.refetch();

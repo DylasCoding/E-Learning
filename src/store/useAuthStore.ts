@@ -7,7 +7,7 @@ import type { ApiResponse } from '@/types';
 import type { AuthSession } from '@/features/auth/types';
 import { APP_CONFIG } from '@/constants/config';
 import { authService } from '@/features/auth/services/authService';
-import { useAssignmentFlowStore } from '@/features/assignments';
+import { useAssignmentFlowStore } from '@/features/assignments/store/useAssignmentFlowStore';
 import { create } from 'zustand';
 
 import type { AuthUser } from '@/features/auth';

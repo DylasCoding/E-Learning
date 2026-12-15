@@ -79,7 +79,15 @@ export function WorkList({ tab = false }: { tab?: boolean }) {
     <Page
       title={teacher ? 'Giao và chấm bài' : 'Bài tập'}
       tab={tab}
-      right={<Button size="sm" variant="soft" label="Làm mới" onPress={() => void query.refetch()} />}
+      right={
+        <Button
+          fullWidth={false}
+          size="sm"
+          variant="soft"
+          label="Làm mới"
+          onPress={() => void query.refetch()}
+        />
+      }
     >
       {teacher && (
         <>
@@ -484,7 +492,15 @@ export function WorkDetail() {
   return (
     <Page
       title="Chi tiết bài tập"
-      right={<Button size="sm" variant="soft" label="Làm mới" onPress={() => void query.refetch()} />}
+      right={
+        <Button
+          fullWidth={false}
+          size="sm"
+          variant="soft"
+          label="Làm mới"
+          onPress={() => void query.refetch()}
+        />
+      }
     >
       <Result query={query}>
         {(w) => (

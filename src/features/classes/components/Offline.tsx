@@ -20,7 +20,7 @@ export function Offline({ cachedId }: { cachedId?: string }) {
     onSuccess: () => query.refetch(),
   });
   return (
-    <Page title="Bài học ngoại tuyến">
+    <Page title="Bài học ngoại tuyến" tab={!!cachedId}>
       <Result query={query} empty="Chưa có tệp được tải trên thiết bị này">
         {(rows) =>
           rows.map((entry) => (
@@ -32,12 +32,14 @@ export function Offline({ cachedId }: { cachedId?: string }) {
                   <Button
                     label={
                       entry.pending
-                        ? 'Đợi đồng bộ · Thử lại'
+                        ? cachedId
+                          ? 'Đợi đồng bộ'
+                          : 'Đợi đồng bộ · Thử lại'
                         : entry.completed
                           ? 'Đã học'
                           : 'Đánh dấu đã học'
                     }
-                    disabled={entry.completed}
+                    disabled={entry.completed || (!!cachedId && entry.pending)}
                     loading={complete.isPending}
                     onPress={() => complete.mutate(entry)}
                   />

@@ -78,10 +78,20 @@ function Player({
   );
 }
 export function LocalFile({ uri, mime }: { uri: string; mime: string }) {
-  if (mime === 'video/mp4') return <Player uri={uri} />;
+  const [attempt, restart] = useState(0);
+  const share = useMutation({
+    mutationFn: () => Sharing.shareAsync(uri, { mimeType: mime }),
+  });
+  if (mime === 'video/mp4')
+    return <Player key={attempt} uri={uri} retry={() => restart((n) => n + 1)} />;
   if (mime.startsWith('image/'))
     return <Image source={{ uri }} contentFit="contain" style={{ height: 240, width: '100%' }} />;
-  return <Button label="Mở PDF" onPress={() => void Sharing.shareAsync(uri, { mimeType: mime })} />;
+  return (
+    <>
+      <Button label="Mở PDF" loading={share.isPending} onPress={() => share.mutate()} />
+      {share.isError && <Hint>Không thể mở PDF trên thiết bị này. Vui lòng thử lại.</Hint>}
+    </>
+  );
 }
 function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   const uid = useAuthStore((s) => s.user?.id);
@@ -108,6 +118,7 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
           headers: mediaHeaders(),
         });
         try {
+          if (uid !== useAuthStore.getState().user?.id) throw Error();
           await Sharing.shareAsync(f.uri, { mimeType: item.mime });
         } finally {
           if (f.exists) f.delete();

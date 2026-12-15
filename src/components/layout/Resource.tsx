@@ -31,7 +31,7 @@ export function Page({
       >
         {tab && (
           <View className="flex-row items-center justify-between">
-            <Text className="text-[26px] font-bold text-ink-primary">{title}</Text>
+            <Text className="flex-1 text-[26px] font-bold text-ink-primary">{title}</Text>
             {right}
           </View>
         )}

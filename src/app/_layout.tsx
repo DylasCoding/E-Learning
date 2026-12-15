@@ -7,9 +7,11 @@ import { AppProviders } from '@/providers/AppProviders';
 
 export default function RootLayout() {
   return (
-    <AppProviders>
+    <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
-    </AppProviders>
+      <AppProviders>
+        <Stack screenOptions={{ headerShown: false }} />
+      </AppProviders>
+    </>
   );
 }

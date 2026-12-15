@@ -12,7 +12,11 @@ import { Image as ExpoImage } from 'expo-image';
 import { cssInterop } from 'nativewind';
 import { useEffect, type PropsWithChildren } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
-import { initialWindowMetrics, SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 
 import { downloads } from '@/services/storage/lessons';
 import { Offline } from '@/features/classes';
@@ -114,10 +118,13 @@ export function AppProviders({ children }: PropsWithChildren) {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         {restoreError ? (
-          <View className="flex-1 justify-center px-5">
+          <SafeAreaView
+            edges={['bottom', 'left', 'right']}
+            className="flex-1 justify-center bg-background px-5 pb-3"
+          >
             {offlineId && <Offline cachedId={offlineId} />}
             <Button label="Không thể kết nối · Thử lại" onPress={() => void hydrate()} />
-          </View>
+          </SafeAreaView>
         ) : Platform.OS === 'web' ? (
           <WebResponsiveShell>{children}</WebResponsiveShell>
         ) : (
