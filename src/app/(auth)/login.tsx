@@ -11,6 +11,7 @@ import { NetHocColors } from '@/constants/theme';
 import { APP_CONFIG } from '@/constants/config';
 import { useLogin } from '@/features/auth';
 import { HttpClientError } from '@/services/api';
+import { acceptSession } from '@/store/useAuthStore';
 import { useAuthStore, useToastStore } from '@/store';
 
 /**
@@ -22,7 +23,6 @@ export default function LoginScreen() {
   const [authError, setAuthError] = useState<string | null>(null);
   const { mutateAsync: login, isPending: loading } = useLogin();
 
-  const setSession = useAuthStore((s) => s.setSession);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showToast = useToastStore((s) => s.show);
 
@@ -35,8 +35,8 @@ export default function LoginScreen() {
 
     try {
       const response = await login({ email, password });
-      const { user, tokens } = response.data;
-      await setSession(user, tokens.accessToken, true);
+      const { user } = response.data;
+      await acceptSession(response.data);
       showToast(`Chào mừng trở lại, ${user.fullName}!`, 'success');
       router.replace(
         user.role === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME

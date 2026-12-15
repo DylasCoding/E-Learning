@@ -19,6 +19,8 @@ import { randomUUID } from "node:crypto";
 import helmet from "helmet";
 import { config, Db } from "./core";
 
+import { Access, AuthController, Public } from "./auth";
+@Public()
 @Controller("health")
 class Health {
   constructor(private db: Db) {}
@@ -72,8 +74,13 @@ class Errors implements ExceptionFilter {
 }
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 240 }])],
-  controllers: [Health],
-  providers: [Db, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [Health, AuthController],
+  providers: [
+    Db,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    Access,
+    { provide: APP_GUARD, useExisting: Access },
+  ],
 })
 class AppModule {}
 export async function createApp() {

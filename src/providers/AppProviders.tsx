@@ -17,6 +17,7 @@ import {
   SafeAreaView,
 } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/ui/Button';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -65,6 +66,7 @@ function WebResponsiveShell({ children }: PropsWithChildren) {
  * - Global ToastHost (all 13 Figma toast overlays)
  */
 export function AppProviders({ children }: PropsWithChildren) {
+  const restoreError = useAuthStore(s => s.restoreError);
   const hydrate = useAuthStore((s) => s.hydrate);
 
   useFonts({
@@ -81,7 +83,7 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      {Platform.OS === 'web' ? (
+      {restoreError ? <View className="flex-1 justify-center px-5"><Button label="Không thể kết nối · Thử lại" onPress={() => void hydrate()} /></View> : Platform.OS === 'web' ? (
         <WebResponsiveShell>{children}</WebResponsiveShell>
       ) : (
         <View className="flex-1 bg-background">

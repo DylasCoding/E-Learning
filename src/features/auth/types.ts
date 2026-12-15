@@ -7,6 +7,9 @@ export interface AuthUser {
   avatarUrl?: string;
   role: 'student' | 'lecturer';
   school?: string;
+  schoolId?: string;
+  schoolRequest?: string;
+  push?: boolean;
   studentCode?: string;
   department?: string;
   phone?: string;
@@ -26,7 +29,7 @@ export interface RegisterPayload {
 
 export interface AuthTokens {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string;
 }
 
 export interface AuthSession {

@@ -27,3 +27,101 @@ test("readiness, liveness and spec", async () => {
   }
   assert.ok((await db.user.count()) >= 4);
 });
+
+const { randomUUID } = require("node:crypto");
+const { digest } = require("../dist/core");
+const fs = require("node:fs");
+const password = process.env.SEED_PASSWORD;
+async function api(
+  path,
+  body,
+  access,
+  status,
+  method = body ? "POST" : "GET",
+  headers = {},
+) {
+  const res = await fetch(url + "/v1/" + path, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(access ? { Authorization: "Bearer " + access } : {}),
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  assert.equal(
+    res.status,
+    status ?? (method === "POST" ? 201 : 200),
+    path + " " + res.status + " " + (data.code ?? ""),
+  );
+  return data.data;
+}
+const sign = async (name) =>
+  (await api("auth/login", { email: name + "@test.invalid", password })).tokens
+    .accessToken;
+test("identity, rotation, replay, logout and password reset", async () => {
+  const email = randomUUID() + "@test.invalid",
+    input = { email, password },
+    reg = { ...input, fullName: "Test" };
+  const read = () =>
+    new URL(
+      JSON.parse(fs.readFileSync(".local/mail/" + digest(email) + ".json"))
+        .text,
+    ).searchParams.get("token");
+  await api("auth/me", null, null, 401);
+  await api("auth/register", { ...reg, role: "lecturer" }, null, 400);
+  await api("auth/register", reg);
+  await api("auth/register", reg, null, 409);
+  await api("auth/login", input, null, 403);
+  await api("auth/verify-email", { token: read() });
+  await api("auth/verify-email", { token: read() }, null, 401);
+  await api("auth/login", { email, password: password + "!" }, null, 401);
+  const login = async () => (await api("auth/login", input)).tokens;
+  const a = await login();
+  await api("users/me", { role: "lecturer" }, a.accessToken, 400, "PATCH");
+  const b = (await api("auth/refresh", { refreshToken: a.refreshToken }))
+    .tokens;
+  await api("auth/me", null, a.accessToken, 401);
+  await api("auth/me", null, b.accessToken);
+  await api("auth/refresh", { refreshToken: a.refreshToken }, null, 401);
+  await api("auth/me", null, b.accessToken, 401);
+  const c = await login();
+  await api("auth/logout", { refreshToken: c.refreshToken });
+  await api("auth/me", null, c.accessToken, 401);
+  const d = await login();
+  assert.deepEqual(
+    await api("auth/forgot-password", { email }),
+    await api("auth/forgot-password", { email: "absent@test.invalid" }),
+  );
+  await api("auth/reset-password", { token: read(), password: randomUUID() });
+  await api("auth/me", null, d.accessToken, 401);
+  await api("auth/login", input, null, 401);
+});
+test("web session requires origin and cookie, never exposes refresh in JSON", async () => {
+  const origin = process.env.WEB_ORIGIN;
+  const response = await fetch(url + "/v1/auth/login", {
+    method: "POST",
+    headers: { origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "a@test.invalid", password }),
+  });
+  const cookie = response.headers.get("set-cookie");
+  assert.match(cookie, /HttpOnly.*SameSite=Strict/);
+  assert.equal((await response.json()).data.tokens.refreshToken, undefined);
+  await api("auth/refresh", {}, null, 403, "POST", {
+    origin: "https://other.invalid",
+    cookie,
+  });
+  await api("auth/refresh", {}, null, 201, "POST", { origin, cookie });
+});
+
+test("provisioned identities have distinct roles and safe profiles", async () => {
+  for (const [name, role] of [
+    ["x", "lecturer"],
+    ["b", "student"],
+  ]) {
+    const me = await api("auth/me", null, await sign(name));
+    assert.equal(me.role, role);
+    assert.ok(!me.passwordHash);
+  }
+});

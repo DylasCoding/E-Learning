@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 
 import { ScreenContainer } from '@/components/layout';
 import { Button, TextField } from '@/components/ui';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { AuthTopBar, authService } from '@/features/auth';
 import { HttpClientError } from '@/services/api';
@@ -28,7 +29,7 @@ export default function RegisterScreen() {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Vui lòng nhập họ và tên.';
     if (!email.trim() || !email.includes('@')) next.email = 'Email không hợp lệ.';
-    if (password.length < 8) next.password = 'Mật khẩu cần tối thiểu 8 ký tự, kết hợp chữ và số.';
+    if (password.length < (APP_CONFIG.useMockApi ? 8 : 12)) next.password = 'Vui lòng dùng mật khẩu từ 12 ký tự.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -42,7 +43,7 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       const response = await authService.register({ fullName, email, password });
-      await setSession(response.data.user, response.data.tokens.accessToken, false);
+      if (APP_CONFIG.useMockApi) await setSession(response.data.user, response.data.tokens.accessToken, false);
       updateOnboardingDraft({ fullName: fullName.trim() });
       router.push({ pathname: ROUTES.AUTH.VERIFY_EMAIL, params: { email: email.trim() } });
     } catch (err) {

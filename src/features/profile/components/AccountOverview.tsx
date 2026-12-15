@@ -65,23 +65,30 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
     </Pressable>
   );
 }
-export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
+export function AccountOverview({role}:{role:'student'|'lecturer'}) {
+  return APP_CONFIG.useMockApi ? <DemoAccount role={role}/> : <Profile role={role} unreadNoti={0}/>;
+}
+function DemoAccount({role}:{role:'student'|'lecturer'}) {
+  const notifications = useMockDbStore(s => s.notifications);
+  return <Profile role={role} unreadNoti={notifications.filter(n=>n.targetRole===role&&!n.read).length}/>;
+}
+function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'lecturer' }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const user = useAuthStore((s) => s.user);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
   const logout = useAuthStore((s) => s.logout);
-  const notifications = useMockDbStore((s) => s.notifications);
+
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = role === 'lecturer';
-  const unreadNoti = notifications.filter((n) => n.targetRole === role && !n.read).length;
+
   const displayName =
-    user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
+    user?.fullName ?? '';
 
   const handleLogout = async () => {
     setLogoutConfirmOpen(false);
-    await logout();
+    try { await logout(); } catch { showToast('Đăng xuất thất bại. Vui lòng thử lại.', 'error'); return; }
     showToast('Đã đăng xuất khỏi tài khoản', 'info');
     router.replace(ROUTES.AUTH.LOGIN);
   };
@@ -116,7 +123,7 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
               <Text className="text-[18px] font-bold text-ink-primary">{displayName}</Text>
               {isLecturer ? (
                 <Text className="text-[13px] text-ink-secondary">
-                  Khoa Khoa học Máy tính · VKU
+                  {user?.department ?? 'Giảng viên'}
                 </Text>
               ) : (
                 <Pressable onPress={() => router.push(ROUTES.STUDENT_GRADES.OVERVIEW)}>
@@ -133,9 +140,7 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
           </View>
 
           <Text className="text-[13px] text-ink-secondary">
-            {isLecturer
-              ? 'Giảng viên · Đại học Việt – Hàn (VKU)'
-              : 'Năm 4 · Thiết kế UX/UI · 23ITB'}
+            {user?.school || user?.email}
           </Text>
         </View>
 

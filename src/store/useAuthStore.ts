@@ -1,3 +1,9 @@
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { apiClient, configureSessionTransport, HttpClientError } from '@/services/api/client';
+import { queryClient } from '@/services/api/query';
+import type { ApiResponse } from '@/types';
+import type { AuthSession } from '@/features/auth/types';
 import { APP_CONFIG } from '@/constants/config';
 import { authService } from '@/features/auth/services/authService';
 import { useAssignmentFlowStore } from '@/features/assignments';
@@ -34,6 +40,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
 
 interface AuthState {
   hydrated: boolean;
+  restoreError?: boolean;
   user: AuthUser | null;
   accessToken: string | null;
   hasSeenIntro: boolean;
@@ -57,6 +64,7 @@ interface PersistedSession {
 }
 
 async function persistSession(data: PersistedSession) {
+  if (!APP_CONFIG.useMockApi) return;
   await appStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(data));
 }
 
@@ -69,6 +77,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   onboardingDraft: INITIAL_DRAFT,
 
   hydrate: async () => {
+    if (!APP_CONFIG.useMockApi) {
+      set({restoreError:false});
+      try {
+        await refreshSession();
+        set({ hydrated: true, hasSeenIntro: true });
+      } catch { set({restoreError:true}); }
+      return;
+    }
     try {
       const raw = await appStorage.getItem(STORAGE_KEYS.SESSION);
       if (raw && APP_CONFIG.useMockApi) {
@@ -174,7 +190,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   updateCurrentUser: async (patch) => {
     const state = get();
-    if (!APP_CONFIG.useMockApi || !state.user) return;
+    if (!state.user) return;
+    if (!APP_CONFIG.useMockApi) {
+      const { data } = await apiClient.patch<ApiResponse<AuthUser>>('/users/me', patch);
+      if (get().user?.id === data.id) set({ user: data });
+      return;
+    }
     const nextUser = { ...state.user, ...patch };
     useMockDbStore.getState().updateUser(nextUser.id, patch);
     set({ user: nextUser });
@@ -187,6 +208,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    if (!APP_CONFIG.useMockApi) {
+      await pending;
+      await apiClient.post('/auth/logout', await refreshBody(), {token:null});
+      await clearCredentials();
+    }
     const next: PersistedSession = {
       user: null,
       accessToken: null,
@@ -200,6 +226,47 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 useAuthStore.subscribe(({ user }, previous) => {
   if (previous.user?.id === user?.id) return;
+  queryClient.clear();
   useAssignmentFlowStore.setState({ essayDrafts: {}, capturedPages: [], lastQuizResult: null });
   if (APP_CONFIG.useMockApi && user?.role === 'student') useMockDbStore.getState().selectStudent(user.id);
 });
+
+const web = Platform.OS === 'web';
+const key = STORAGE_KEYS.REFRESH_TOKEN;
+async function refreshBody() {
+  return web ? {} : { refreshToken: await SecureStore.getItemAsync(key) };
+}
+
+export async function clearCredentials() {
+  useAuthStore.setState({user:null,accessToken:null,hasCompletedOnboarding:false,onboardingDraft:INITIAL_DRAFT});
+  if (!web) await SecureStore.deleteItemAsync(key);
+}
+
+export async function acceptSession(session: AuthSession) {
+  if (!web && !APP_CONFIG.useMockApi) {
+    if (!session.tokens.refreshToken) throw new Error('Missing session');
+    await SecureStore.setItemAsync(key, session.tokens.refreshToken);
+  }
+  await useAuthStore.getState().setSession(session.user, session.tokens.accessToken, true);
+}
+
+let pending: Promise<string|null> | undefined;
+async function rotate() {
+  const body = await refreshBody();
+  if (!web && !body.refreshToken) return null;
+  try {
+    const { data } = await apiClient.post<ApiResponse<AuthSession>>('/auth/refresh', body, {token:null});
+    const previous = useAuthStore.getState().user;
+    await acceptSession(data);
+    return previous && previous.id !== data.user.id ? null : data.tokens.accessToken;
+  } catch (e) {
+    if (!(e instanceof HttpClientError) || e.status !== 401) throw e;
+    await clearCredentials();
+    return null;
+  }
+}
+function refreshSession() {
+  pending ??= rotate().finally(() => {pending=undefined});
+  return pending;
+}
+configureSessionTransport(() => useAuthStore.getState().accessToken, refreshSession);

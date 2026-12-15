@@ -14,3 +14,8 @@ See ADR 001, DOMAIN_MODEL and API_CONTRACT. Auth login pilot uses TanStack mutat
 
 ## P10.1 · foundation
 NestJS 11, Prisma 6.19, PostgreSQL 18. Separate ignored local .env and .env.test on loopback port 55649, random credentials, disposable cluster in backend/.local/pg. With .env.test exported, npx prisma format, generate, migrate diff --from-empty and npm run migrate applied 001_foundation. Reviewed uniqueness/FKs. Backend npm run build, npm run lint, npm run seed twice and npm test exit 0 (2 tests, hash, health, Swagger and seeded users). Docker compose not exercised yet. Next P10.2.
+
+## P10.2 · session and lifecycle
+Scrypt, JWT with live checks, rotating hashed credentials and replay revocation. Verification and reset outbox, SMTP config, self-service profile with approved school or manual request. Web HttpOnly cookie, native SecureStore, single-flight refresh and real-mode hydration. Backend npm test 5/5 including role, reset, replay and cookie checks. Fixed unused helper found by lint with provisioned-role tests. Backend lint/build exit 0. Root npm test 4/4, typecheck and lint exit 0. Chrome on exported SPA restored both identities, review revealed student /profile reload redirected home via colliding route groups. Strengthened assertion and added group-aware redirects. SMTP delivery and native secure storage remain unverified externally.
+
+Repeat EXPO_PUBLIC_API_URL=http://localhost:3049/v1 npx expo export --platform web and node scripts/web-smoke.cjs exit 0, Chrome restored both on /profile. Next P10.3.

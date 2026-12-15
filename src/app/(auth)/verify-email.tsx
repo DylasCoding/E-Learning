@@ -8,13 +8,17 @@ import { ScreenContainer } from '@/components/layout';
 import { Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { AuthTopBar } from '@/features/auth';
+import { APP_CONFIG } from '@/constants/config';
+import { AuthTopBar, Verify } from '@/features/auth';
 import { useToastStore } from '@/store';
 
 /**
  * FA02b — Đăng ký — Xác thực email (khớp Figma node 759:25624)
  */
 export default function VerifyEmailScreen() {
+  return APP_CONFIG.useMockApi ? <DemoVerify /> : <Verify />;
+}
+function DemoVerify() {
   const { email } = useLocalSearchParams<{ email?: string }>();
   const [bannerVisible, setBannerVisible] = useState(true);
   const showPreset = useToastStore((s) => s.showPreset);

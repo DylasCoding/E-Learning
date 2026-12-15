@@ -1,0 +1,405 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Patch,
+  Req,
+  Res,
+  Body,
+  UnauthorizedException,
+  Injectable,
+  ExecutionContext,
+  createParamDecorator,
+  SetMetadata,
+  ServiceUnavailableException,
+  ForbiddenException,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { JwtService } from "@nestjs/jwt";
+import { Throttle } from "@nestjs/throttler";
+import { Request, Response } from "express";
+import { User, Purpose } from "@prisma/client";
+import { z } from "zod";
+import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { createTransport } from "nodemailer";
+import {
+  Db,
+  Actor,
+  config,
+  parse,
+  name,
+  id,
+  secret,
+  hash,
+  matches,
+  digest,
+  check,
+  Tx,
+} from "./core";
+
+export const Public = () => SetMetadata("public", true);
+export const Me = createParamDecorator(
+  (_, ctx) => ctx.switchToHttp().getRequest().user,
+);
+const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const password = z.string().min(12).max(128);
+const token = z.string().regex(/^[0-9a-f]{64}$/);
+const login = z.strictObject({ email, password });
+const profile = z.strictObject({
+  fullName: name.optional(),
+  schoolId: id.optional(),
+  schoolRequest: name.optional(),
+  studentCode: name.optional(),
+  department: name.optional(),
+  phone: z
+    .string()
+    .regex(/^[+0-9 ()-]{7,25}$/)
+    .optional(),
+  push: z.boolean().optional(),
+});
+const jwt = () =>
+  new JwtService({
+    secret: config().JWT_SECRET,
+    signOptions: { expiresIn: "10m", algorithm: "HS256" },
+    verifyOptions: { algorithms: ["HS256"] },
+  });
+function safe(u: User & { school?: { name: string } | null }) {
+  const {
+    id,
+    email,
+    role,
+    fullName,
+    studentCode,
+    department,
+    phone,
+    createdAt,
+    push,
+    schoolId,
+    schoolRequest,
+  } = u;
+  return {
+    id,
+    email,
+    role,
+    fullName,
+    studentCode,
+    department,
+    phone,
+    createdAt,
+    push,
+    schoolId,
+    schoolRequest,
+    school: u.school?.name,
+  };
+}
+@Injectable()
+export class Access {
+  constructor(
+    private db: Db,
+    private reflector: Reflector,
+  ) {}
+  async identify(raw: string): Promise<Actor> {
+    let sid: string;
+    try {
+      sid = jwt().verify(raw).sid;
+      if (!sid) throw Error();
+    } catch {
+      throw new UnauthorizedException();
+    }
+    const s = await this.db.session.findUnique({
+      where: { id: sid },
+      include: { user: true },
+    });
+    if (!s || s.revoked || s.expires <= new Date() || !s.user.verified)
+      throw new UnauthorizedException();
+    return { id: s.userId, role: s.user.role, sessionId: s.id };
+  }
+  async canActivate(ctx: ExecutionContext) {
+    if (
+      this.reflector.getAllAndOverride("public", [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    )
+      return true;
+    const req = ctx.switchToHttp().getRequest();
+    req.user = await this.identify(
+      req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "",
+    );
+    return true;
+  }
+}
+const cookie = "nh_refresh";
+const options = () => ({
+  path: "/v1/auth",
+  httpOnly: true,
+  secure: config().NODE_ENV === "production",
+  sameSite: "strict" as const,
+});
+function readToken(req: Request, body: unknown) {
+  if (req.headers.origin) {
+    parse(z.strictObject({}), body ?? {});
+    return req.headers.cookie
+      ?.split(/; */)
+      .find((v) => v.startsWith(cookie + "="))
+      ?.slice(cookie.length + 1);
+  }
+  return parse(z.strictObject({ refreshToken: token }), body).refreshToken;
+}
+async function issue(tx: Tx, userId: string, family: string) {
+  const raw = secret(),
+    expires = new Date(Date.now() + 14 * 86400000);
+  const s = await tx.session.create({
+    data: { userId, family, digest: digest(raw), expires },
+    include: { user: { include: { school: true } } },
+  });
+  return {
+    user: safe(s.user),
+    accessToken: jwt().sign({ sid: s.id, sub: userId }),
+    refreshToken: raw,
+    expires,
+  };
+}
+function deliver(
+  req: Request,
+  res: Response,
+  result: Awaited<ReturnType<typeof issue>>,
+) {
+  const { user, accessToken, refreshToken, expires } = result;
+  if (req.headers.origin)
+    res.cookie(cookie, refreshToken, { ...options(), expires });
+  return {
+    user,
+    tokens: req.headers.origin
+      ? { accessToken }
+      : { accessToken, refreshToken },
+  };
+}
+@Controller()
+export class AuthController {
+  constructor(private db: Db) {}
+  private async mail(user: User, purpose: Purpose) {
+    const raw = secret(),
+      cfg = config();
+    await this.db.challenge.create({
+      data: {
+        digest: digest(raw),
+        userId: user.id,
+        purpose,
+        expires: new Date(Date.now() + 1800000),
+      },
+    });
+    const link =
+      cfg.WEB_ORIGIN + "/verify-email?purpose=" + purpose + "&token=" + raw;
+    const message = {
+      to: user.email,
+      subject:
+        purpose === "verify" ? "Xác thực Nét Học" : "Đặt lại mật khẩu Nét Học",
+      text: link,
+    };
+    try {
+      if (
+        cfg.NODE_ENV === "test" ||
+        (!process.env.SMTP_URL && cfg.NODE_ENV === "development")
+      ) {
+        await mkdir(".local/mail", { recursive: true });
+        await writeFile(
+          ".local/mail/" + digest(user.email) + ".json",
+          JSON.stringify(message),
+          { mode: 0o600 },
+        );
+      } else
+        await createTransport(process.env.SMTP_URL!).sendMail({
+          ...message,
+          from: process.env.MAIL_FROM,
+        });
+    } catch {
+      throw new ServiceUnavailableException();
+    }
+  }
+  @Public()
+  @Throttle({ default: { limit: 6, ttl: 60000 } })
+  @Post("auth/register")
+  async register(@Body() body: unknown) {
+    const input = parse(login.extend({ fullName: name }), body);
+    const u = await this.db.user.create({
+      data: {
+        email: input.email,
+        fullName: input.fullName,
+        passwordHash: await hash(input.password),
+      },
+    });
+    await this.mail(u, "verify");
+    return { verificationRequired: true };
+  }
+  @Public()
+  @Throttle({ default: { limit: 6, ttl: 60000 } })
+  @Post(["auth/resend", "auth/forgot-password"])
+  async request(@Req() req: Request, @Body() body: unknown) {
+    const where = parse(z.strictObject({ email }), body);
+    const user = await this.db.user.findUnique({ where });
+    const reset = req.path.endsWith("forgot-password");
+    if (user && user.verified === reset)
+      await this.mail(user, reset ? "reset" : "verify").catch(() =>
+        console.error("mail_delivery_failed"),
+      );
+    return { accepted: true };
+  }
+  @Public()
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
+  @Post(["auth/verify-email", "auth/reset-password"])
+  async redeem(@Req() req: Request, @Body() body: unknown) {
+    const reset = req.path.endsWith("reset-password");
+    const input = parse(
+      z.strictObject({
+        token,
+        password: reset ? password : z.never().optional(),
+      }),
+      body,
+    );
+    const passwordHash = input.password
+      ? await hash(input.password)
+      : undefined;
+    const purpose = reset ? "reset" : "verify";
+    await this.db.$transaction(async (tx) => {
+      const item = await tx.challenge.findUnique({
+        where: { digest: digest(input.token) },
+      });
+      if (!item || item.purpose !== purpose || item.expires <= new Date())
+        throw new UnauthorizedException();
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id=${item.userId} FOR UPDATE`;
+      check(
+        (await tx.challenge.deleteMany({ where: { digest: item.digest } }))
+          .count,
+      );
+      await tx.challenge.deleteMany({
+        where: { userId: item.userId, purpose },
+      });
+      await tx.user.update({
+        where: { id: item.userId },
+        data: { verified: true, passwordHash },
+      });
+      if (reset)
+        await tx.session.updateMany({
+          where: { userId: item.userId },
+          data: { revoked: new Date() },
+        });
+    });
+    return { ok: true };
+  }
+  @Public()
+  @Throttle({ default: { limit: 25, ttl: 60000 } })
+  @Post("auth/login")
+  async login(
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const input = parse(login, body);
+    const user = await this.db.user.findUnique({
+      where: { email: input.email },
+    });
+    const valid = await matches(
+      input.password,
+      user?.passwordHash ?? "0".repeat(64) + ":" + "0".repeat(128),
+    );
+    if (!valid || !user)
+      throw new UnauthorizedException("Email hoặc mật khẩu không chính xác.");
+    if (!user.verified)
+      throw new ForbiddenException("Vui lòng xác thực email.");
+    const result = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id=${user.id} FOR UPDATE`;
+      if (
+        !(await tx.user.count({
+          where: { id: user.id, passwordHash: user.passwordHash },
+        }))
+      )
+        throw new UnauthorizedException();
+      return issue(tx, user.id, randomUUID());
+    });
+    return deliver(req, res, result);
+  }
+  @Public()
+  @Post(["auth/refresh", "auth/logout"])
+  async rotate(
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const raw = readToken(req, body);
+    const logout = req.path.endsWith("logout");
+    if (logout && req.headers.origin) res.clearCookie(cookie, options());
+    const result =
+      raw &&
+      (await this.db.$transaction(async (tx) => {
+        const s = await tx.session.findUnique({
+          where: { digest: digest(raw) },
+        });
+        if (!s) return null;
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id=${s.userId} FOR UPDATE`;
+        const changed = await tx.session.updateMany({
+          where: { id: s.id, revoked: null, expires: { gt: new Date() } },
+          data: { revoked: new Date() },
+        });
+        if (logout || !changed.count) {
+          await tx.session.updateMany({
+            where: { family: s.family, revoked: null },
+            data: { revoked: new Date() },
+          });
+          return null;
+        }
+        return issue(tx, s.userId, s.family);
+      }));
+    if (logout) return { ok: true };
+    if (!result) throw new UnauthorizedException();
+    return deliver(req, res, result);
+  }
+  @Get("auth/me") async current(@Me() u: Actor) {
+    return safe(
+      await this.db.user.findUniqueOrThrow({
+        where: { id: u.id },
+        include: { school: true },
+      }),
+    );
+  }
+  @Get("schools") schools() {
+    return this.db.school.findMany({ orderBy: { name: "asc" }, take: 100 });
+  }
+  @Patch("users/me") async update(@Me() u: Actor, @Body() body: unknown) {
+    const data = parse(profile, body);
+    return safe(
+      await this.db.user.update({
+        where: { id: u.id },
+        data,
+        include: { school: true },
+      }),
+    );
+  }
+  @Post("auth/change-password") async change(
+    @Me() u: Actor,
+    @Body() body: unknown,
+  ) {
+    const input = parse(z.strictObject({ current: password, password }), body);
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: u.id } });
+    if (!(await matches(input.current, user.passwordHash)))
+      throw new UnauthorizedException();
+    const passwordHash = await hash(input.password);
+    await this.db.$transaction(async (tx) => {
+      check(
+        (
+          await tx.user.updateMany({
+            where: { id: u.id, passwordHash: user.passwordHash },
+            data: { passwordHash },
+          })
+        ).count,
+      );
+      await tx.challenge.deleteMany({ where: { userId: u.id } });
+      await tx.session.updateMany({
+        where: { userId: u.id },
+        data: { revoked: new Date() },
+      });
+    });
+    return { ok: true };
+  }
+}

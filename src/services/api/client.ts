@@ -21,15 +21,24 @@ export class HttpClientError extends Error implements ApiError {
   }
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, headers, timeoutMs = APP_CONFIG.requestTimeoutMs, token, ...rest } = options;
+let current: () => string | null = () => null;
+let renew: () => Promise<string | null> = async () => null;
+export function configureSessionTransport(read: typeof current, refresh: typeof renew) {
+  current = read;
+  renew = refresh;
+}
 
+async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
+  const { body, headers, timeoutMs = APP_CONFIG.requestTimeoutMs, token = current(), ...rest } = options;
+
+  if (!APP_CONFIG.apiBaseUrl) throw new HttpClientError({ status: 0, message: 'Chưa cấu hình API.' });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${APP_CONFIG.apiBaseUrl}${path}`, {
       ...rest,
+      credentials: 'include',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
@@ -44,6 +53,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       ? await response.json()
       : await response.text();
 
+    if (response.status === 401 && token && !retried && !path.startsWith('/auth/')) {
+      const next = token === current() ? await renew() : null;
+      if (next) return request<T>(path, { ...options, token: next }, true);
+    }
     if (!response.ok) {
       const errorPayload =
         typeof payload === 'object' && payload !== null

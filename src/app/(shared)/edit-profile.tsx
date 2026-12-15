@@ -1,3 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
+import { APP_CONFIG } from '@/constants/config';
+import { apiClient } from '@/services/api';
+import { errorMessage } from '@/services/api/query';
+import type { ApiResponse } from '@/types';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
@@ -15,9 +20,12 @@ export default function EditProfileScreen() {
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const initialName = user?.fullName ?? 'Nguyễn Minh Anh';
-  const initialSchool = user?.school ?? 'Trường ĐH CNTT & TT Việt - Hàn (VKU)';
-  const initialPhone = user?.phone ?? '0905 123 456';
+  const schools = useQuery({queryKey:['schools'], enabled:!APP_CONFIG.useMockApi && !!user,
+    queryFn:async()=>(await apiClient.get<ApiResponse<{name:string;id:string}[]>>('/schools')).data});
+  const [saving,setSaving]=useState(false);
+  const initialName = user?.fullName ?? '';
+  const initialSchool = user?.school ?? user?.schoolRequest ?? '';
+  const initialPhone = user?.phone ?? '';
 
   const [fullName, setFullName] = useState(initialName);
   const [school, setSchool] = useState(initialSchool);
@@ -42,11 +50,13 @@ export default function EditProfileScreen() {
       showPreset('required');
       return;
     }
-    await updateCurrentUser({
+    const chosen=schools.data?.find(s=>s.name===school.trim());
+    setSaving(true);
+    try { await updateCurrentUser({
       fullName: fullName.trim(),
-      school: school.trim(),
-      phone: phone.trim(),
-    });
+      ...(APP_CONFIG.useMockApi ? {school:school.trim()} : chosen ? {schoolId:chosen.id} : {schoolRequest:school.trim()||undefined}),
+      phone: phone.trim()||undefined,
+    }); } catch(e) { showToast(errorMessage(e), "error"); return; } finally {setSaving(false)}
     showToast('Đã lưu thay đổi hồ sơ', 'success');
     if (router.canGoBack()) router.back();
   };
@@ -75,6 +85,9 @@ export default function EditProfileScreen() {
               <View className="gap-3.5">
                 <TextField label="Họ và tên" required value={fullName} onChangeText={setFullName} />
                 <TextField label="Trường học" value={school} onChangeText={setSchool} />
+                {!APP_CONFIG.useMockApi && <Text>Tên ngoài danh sách sẽ được gửi để xét duyệt.</Text>}
+                {schools.isError && <Button label="Tải lại danh sách trường" onPress={()=>void schools.refetch()} />}
+                {schools.data?.filter(s=>s.name.toLowerCase().includes(school.toLowerCase())).map(s=><Button variant="soft" key={s.id} label={s.name} onPress={()=>setSchool(s.name)}/>)}
                 <TextField
                   label="Số điện thoại"
                   value={phone}
@@ -86,7 +99,7 @@ export default function EditProfileScreen() {
 
             <Button
               label="Lưu thay đổi"
-              disabled={!isDirty}
+              loading={saving} disabled={!isDirty}
               onPress={() => void handleSave()}
             />
           </View>

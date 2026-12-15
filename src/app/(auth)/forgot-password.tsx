@@ -29,8 +29,10 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     try {
       await authService.requestPasswordReset(email.trim());
-      showToast('Đã gửi link đặt lại mật khẩu tới email của bạn', 'success');
+      showToast('Nếu email hợp lệ, hãy kiểm tra hộp thư.', 'success');
       router.replace(ROUTES.AUTH.LOGIN);
+    } catch {
+      setError('Không thể gửi yêu cầu. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }

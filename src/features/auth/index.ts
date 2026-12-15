@@ -9,3 +9,4 @@ export type {
   RegisterPayload,
 } from './types';
 export { useLogin } from './hooks/useLogin';
+export { Verify } from './components/Verify';
