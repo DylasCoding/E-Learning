@@ -99,13 +99,13 @@ export const authService = {
     };
   },
 
-  async requestPasswordReset(email: string): Promise<ApiResponse<{ sent: boolean }>> {
+  async requestPasswordReset(email: string): Promise<ApiResponse<{ accepted: boolean }>> {
     if (!APP_CONFIG.useMockApi) {
-      return apiClient.post<ApiResponse<{ sent: boolean }>>('/auth/forgot-password', { email });
+      return apiClient.post<ApiResponse<{ accepted: boolean }>>('/auth/forgot-password', { email });
     }
 
     await simulateNetwork();
-    return { success: true, data: { sent: true }, message: 'Đã gửi liên kết đặt lại mật khẩu.' };
+    return { success: true, data: { accepted: true }, message: 'Đã gửi liên kết đặt lại mật khẩu.' };
   },
 
   async getCurrentUser(token: string): Promise<ApiResponse<AuthUser>> {

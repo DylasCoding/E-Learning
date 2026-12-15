@@ -8,9 +8,11 @@
     "scheme": "elearning",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "vn.nethoc.elearning",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "vn.nethoc.elearning",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

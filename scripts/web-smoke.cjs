@@ -1,27 +1,31 @@
 const { chromium } = require('playwright-core');
 const { resolve } = require('node:path');
 const assert = require('node:assert/strict');
-const express = require('../backend/node_modules/express');
+const fromBackend = require('node:module').createRequire(resolve('backend/package.json'));
+const express = fromBackend('express');
 process.env.NODE_ENV = 'test';
-require('../backend/node_modules/dotenv').config({ path: 'backend/.env.test', quiet: true });
+fromBackend('dotenv').config({ path: 'backend/.env.test', quiet: true });
 assert.equal(new URL(process.env.DATABASE_URL).pathname, '/nethoc_test');
 const { createApp } = require('../backend/dist/main');
 const base = process.env.WEB_ORIGIN;
 assert.equal(base, 'http://localhost:8081');
 async function main() {
-  const app = await createApp();
-  await app.listen(3049, '127.0.0.1');
-  const server = express()
-    .use(express.static('dist'))
-    .use((_, res) => res.sendFile(resolve('dist/index.html')))
-    .listen(8081, '127.0.0.1');
+  const packaged = process.env.NETHOC_LOCAL_CONTAINERS === '1';
+  const app = packaged ? null : await createApp();
+  await app?.listen(3049, '127.0.0.1');
+  const server = packaged
+    ? null
+    : express()
+        .use(express.static('dist'))
+        .use((_, res) => res.sendFile(resolve('dist/index.html')))
+        .listen(8081, '127.0.0.1');
   let browser;
   const errors = [];
   try {
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
     async function open(account) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-      page.setDefaultTimeout(12000);
+      page.setDefaultTimeout(20000);
       page.on('pageerror', (e) => {
         errors.push(e.message);
         console.error(e.message.slice(0, 400));
@@ -46,11 +50,15 @@ async function main() {
         .click();
       await page
         .getByText('Demo ' + account.toUpperCase(), { exact: true })
+        .and(page.locator(':not([inert] *)'))
         .first()
         .waitFor();
+      await page.waitForURL((url) => url.pathname === '/profile');
       await page.reload();
+      await page.waitForURL((url) => url.pathname === '/profile');
       await page
         .getByText('Demo ' + account.toUpperCase(), { exact: true })
+        .and(page.locator(':not([inert] *)'))
         .first()
         .waitFor();
       assert.equal(new URL(page.url()).pathname, '/profile');
@@ -105,6 +113,25 @@ async function main() {
     await click(x, 'Đính kèm tệp');
     await (await pick).setFiles('assets/images/favicon.png');
     await x.getByText(/^image\/png · /).waitFor();
+    const PDFDocument = fromBackend('pdfkit');
+    const pdf = new PDFDocument();
+    const chunks = [];
+    pdf.on('data', (data) => chunks.push(data));
+    const complete = new Promise((resolve) => pdf.on('end', resolve));
+    pdf.text('Private lesson').end();
+    await complete;
+    for (const [file, pattern] of [
+      ['test/lesson.mp4', /^video\/mp4 · /],
+      [
+        { name: 'lesson.pdf', mimeType: 'application/pdf', buffer: Buffer.concat(chunks) },
+        /^application\/pdf · /,
+      ],
+    ]) {
+      const chooser = x.waitForEvent('filechooser');
+      await click(x, 'Đính kèm tệp');
+      await (await chooser).setFiles(file);
+      await x.getByText(pattern).waitFor();
+    }
     await a.reload();
     await a.getByText('Welcome', { exact: true }).waitFor();
     await click(a, 'Bài học');
@@ -115,7 +142,38 @@ async function main() {
     await a.waitForFunction(() =>
       Array.from(document.images).some((img) => img.src.startsWith('blob:') && img.naturalWidth > 0),
     );
-    await click(a, 'Đánh dấu đã học');
+    await a.getByText(/^application\/pdf · /).click();
+    const frame = a.locator('iframe[title="PDF"]');
+    await frame.waitFor();
+    assert.equal(
+      await frame.evaluate(async (el) => (await (await fetch(el.src)).text()).slice(0, 5)),
+      '%PDF-',
+    );
+    await a.getByText(/^video\/mp4 · /).click();
+    const video = a.locator('video').last();
+    await video.waitFor();
+    await video.evaluate(async (v) => {
+      v.muted = true;
+      await v.play();
+    });
+    await a.waitForFunction(() =>
+      Array.from(document.querySelectorAll('video')).some((v) => v.currentTime > 0.15),
+    );
+    await video.evaluate((v) => {
+      v.pause();
+      v.currentTime = 1;
+    });
+    assert.equal(await video.evaluate((v) => v.paused && v.duration === 2), true);
+    console.log('Video playback and PDF frame verified');
+    const finish = a.getByRole('button', { name: 'Đánh dấu đã học', exact: true });
+    await finish.scrollIntoViewIfNeeded();
+    const [completed] = await Promise.all([
+      a.waitForResponse(
+        (r) => new URL(r.url()).pathname.endsWith('/progress') && r.request().method() === 'POST',
+      ),
+      finish.click(),
+    ]);
+    assert.equal(completed.status(), 201);
     await a.getByRole('button', { name: 'Đã học', exact: true }).waitFor();
     console.log('content published and completed');
     await x.goto(space);
@@ -237,11 +295,23 @@ async function main() {
       .first()
       .waitFor();
     console.log('G2 Q&A calendar chat and notifications');
+    await a.setViewportSize({ width: 1280, height: 800 });
+    await a.goto(base + '/class/create');
+    await a.waitForURL((url) => url.pathname !== '/class/create');
+    await a.goto(base + '/profile');
+    await a.getByText('Demo A', { exact: true }).first().waitFor();
+    assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await a.getByText('Demo A', { exact: true }).first().isVisible());
+    console.log('Wide viewport and wrong-role navigation checked');
     assert.deepEqual(errors, []);
+  } catch (e) {
+    const page = browser?.contexts().at(-1)?.pages().at(-1);
+    if (page) await page.screenshot({ path: 'backend/.local/smoke-failure.png' }).catch(() => {});
+    throw e;
   } finally {
     await browser?.close();
-    server.close();
-    await app.close();
+    server?.close();
+    await app?.close();
   }
 }
 main().catch((e) => {

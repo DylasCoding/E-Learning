@@ -167,6 +167,8 @@ test("enrollment serializes joins, scopes roster and respects archive", async ()
   await api(path + "/invite", { email: "b@test.invalid" }, x);
   assert.equal((await api("classes/join", { code }, b)).status, "active");
   await api(path, { archived: true }, x, 200, "PATCH");
+  const archived = await api("classes?archived=true", null, x);
+  assert.ok(archived.length && archived.every((c) => c.archived));
   await api("classes/join", { code }, a, 409);
   await api(path, { name: "oops" }, x, 409, "PATCH");
 });
@@ -448,7 +450,9 @@ test("private chat, group restrictions, Q&A, calendar and notifications", async 
     (await api("notifications/" + notice.id + "/read", {}, b)).count,
     0,
   );
+  const count = await api("notifications/unread", null, a);
   await api("notifications/" + notice.id + "/read", {}, a);
+  assert.equal(await api("notifications/unread", null, a), count - 1);
   const g = await api(path(group), body, a);
   await api("messages/" + g.id + "/pin", {}, a, 403);
   await api("messages/" + g.id + "/pin", {}, x);

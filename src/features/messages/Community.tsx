@@ -270,12 +270,15 @@ function NoticeCard({ n }: { n: Notice }) {
   );
 }
 export function Notifications() {
-  const rows = useResource<Notice[]>('/notifications', true, 20000);
+  const [skip, page] = useState(0);
+  const rows = useResource<Notice[]>('/notifications?skip=' + skip, true, 20000);
   const all = useWrite('/notifications/all/read');
   return (
     <Page title="Thông báo">
       <Action label="Đánh dấu đã đọc" task={all} soft />
       <Result query={rows}>{(list) => list.map((n) => <NoticeCard n={n} key={n.id} />)}</Result>
+      {skip > 0 && <Button label="Trang trước" onPress={() => page(skip - 50)} />}
+      {rows.data?.length === 50 && <Button label="Trang sau" onPress={() => page(skip + 50)} />}
     </Page>
   );
 }

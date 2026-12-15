@@ -8,6 +8,8 @@
     "test": "npm run build && node --test test/*.test.cjs",
     "start": "node dist/main.js",
     "seed": "node dist/seed.js",
+    "setup:test": "node scripts/prepare-test.cjs",
+    "openapi": "npm run build && node scripts/openapi.cjs",
     "migrate": "prisma migrate deploy"
   },
   "dependencies": {

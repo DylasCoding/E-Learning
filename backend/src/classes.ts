@@ -90,13 +90,21 @@ export class Classes {
     throw new ConflictException();
   }
   @Get() list(@Me() u: Actor, @Query() query: unknown) {
-    const { search, ...pagination } = parse(
-      z.strictObject({ ...page, search: name.optional() }),
+    const { search, archived, ...pagination } = parse(
+      z.strictObject({
+        ...page,
+        archived: z.enum(["true", "false"]).optional(),
+        search: name.optional(),
+      }),
       query,
     );
     return this.db.class.findMany({
       ...pagination,
-      where: { ...scope(u), name: { contains: search, mode: "insensitive" } },
+      where: {
+        ...scope(u),
+        archived: archived === undefined ? undefined : archived === "true",
+        name: { contains: search, mode: "insensitive" },
+      },
       include: summary,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     });

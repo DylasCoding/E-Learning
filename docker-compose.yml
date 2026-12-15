@@ -14,3 +14,9 @@ services:
       retries: 10
 volumes:
   data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NETHOC_DEV_SUBNET:-10.243.91.16/28}

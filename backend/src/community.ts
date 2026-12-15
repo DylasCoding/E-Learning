@@ -379,6 +379,9 @@ export class Community {
         : tx.event.delete({ where });
     });
   }
+  @Get("notifications/unread") unread(@Me() u: Actor) {
+    return this.db.notification.count({ where: { userId: u.id, read: false } });
+  }
   @Get("notifications") inbox(@Me() u: Actor, @Query() q: unknown) {
     return this.db.notification.findMany({
       where: { userId: u.id },

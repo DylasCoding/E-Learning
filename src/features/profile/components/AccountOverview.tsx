@@ -19,6 +19,7 @@ import { ScreenContainer } from '@/components/layout';
 import { Avatar, Badge, ConfirmModal } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { useResource } from '@/services/api/resources';
 import { useMockDbStore } from '@/mocks';
 import { useAuthStore, useToastStore } from '@/store';
 
@@ -43,13 +44,15 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-3.5 rounded-[16px] bg-surface px-4 py-3.5 active:opacity-85">
+      className="flex-row items-center gap-3.5 rounded-[16px] bg-surface px-4 py-3.5 active:opacity-85"
+    >
       <View
         className={
           danger
             ? 'h-11 w-11 items-center justify-center rounded-[12px] bg-danger-soft'
             : 'h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft'
-        }>
+        }
+      >
         {icon}
       </View>
       <Text
@@ -57,7 +60,8 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
           danger
             ? 'flex-1 text-[15px] font-semibold text-danger'
             : 'flex-1 text-[15px] font-semibold text-ink-primary'
-        }>
+        }
+      >
         {label}
       </Text>
       {badgeText ? <Badge label={badgeText} tone="primary" /> : null}
@@ -65,14 +69,23 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
     </Pressable>
   );
 }
-export function AccountOverview({role}:{role:'student'|'lecturer'}) {
-  return APP_CONFIG.useMockApi ? <DemoAccount role={role}/> : <Profile role={role} unreadNoti={0}/>;
+export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
+  return APP_CONFIG.useMockApi ? <DemoAccount role={role} /> : <RealAccount role={role} />;
 }
-function DemoAccount({role}:{role:'student'|'lecturer'}) {
-  const notifications = useMockDbStore(s => s.notifications);
-  return <Profile role={role} unreadNoti={notifications.filter(n=>n.targetRole===role&&!n.read).length}/>;
+function RealAccount({ role }: { role: 'student' | 'lecturer' }) {
+  const unread = useResource<number>('/notifications/unread', true, 30000);
+  return <Profile role={role} unreadNoti={unread.data} />;
 }
-function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'lecturer' }) {
+function DemoAccount({ role }: { role: 'student' | 'lecturer' }) {
+  const notifications = useMockDbStore((s) => s.notifications);
+  return (
+    <Profile
+      role={role}
+      unreadNoti={notifications.filter((n) => n.targetRole === role && !n.read).length}
+    />
+  );
+}
+function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 'lecturer' }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const user = useAuthStore((s) => s.user);
@@ -83,12 +96,16 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
 
   const isLecturer = role === 'lecturer';
 
-  const displayName =
-    user?.fullName ?? '';
+  const displayName = user?.fullName ?? '';
 
   const handleLogout = async () => {
     setLogoutConfirmOpen(false);
-    try { await logout(); } catch { showToast('Đăng xuất thất bại. Vui lòng thử lại.', 'error'); return; }
+    try {
+      await logout();
+    } catch {
+      showToast('Đăng xuất thất bại. Vui lòng thử lại.', 'error');
+      return;
+    }
     showToast('Đã đăng xuất khỏi tài khoản', 'info');
     router.replace(ROUTES.AUTH.LOGIN);
   };
@@ -98,11 +115,9 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
     await switchDemoRole(nextRole);
     showToast(
       `Đã chuyển sang giao diện ${nextRole === 'lecturer' ? 'Giảng viên' : 'Sinh viên'}`,
-      'success'
+      'success',
     );
-    router.replace(
-      nextRole === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME
-    );
+    router.replace(nextRole === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME);
   };
 
   return (
@@ -110,7 +125,8 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
       <ScrollView
         className="flex-1 px-5 pt-3"
         contentContainerStyle={{ paddingBottom: 32, gap: 12 }}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+      >
         <Text className="pb-1 text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
           {isLecturer ? 'Tài khoản giảng viên' : 'Tài khoản'}
         </Text>
@@ -134,14 +150,13 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
             <Pressable
               onPress={() => router.push(ROUTES.SHARED.EDIT_PROFILE)}
               hitSlop={8}
-              className="h-9 w-9 items-center justify-center">
+              className="h-9 w-9 items-center justify-center"
+            >
               <SquarePen size={20} color={NetHocColors.primary} />
             </Pressable>
           </View>
 
-          <Text className="text-[13px] text-ink-secondary">
-            {user?.school || user?.email}
-          </Text>
+          <Text className="text-[13px] text-ink-secondary">{user?.school || user?.email}</Text>
         </View>
 
         <View className="gap-2.5 pt-1">
@@ -167,7 +182,9 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
                   />
                 }
                 label="Lớp đã lưu trữ"
-                onPress={() => router.push(ROUTES.STUDENT_TABS.CLASSES)}
+                onPress={() =>
+                  router.push({ pathname: ROUTES.STUDENT_TABS.CLASSES, params: { archived: 'true' } })
+                }
               />
             </>
           ) : null}
@@ -181,7 +198,7 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
           <ProfileRowCard
             icon={<Bell size={18} color={NetHocColors.primary} />}
             label="Cài đặt thông báo"
-            badgeText={unreadNoti > 0 ? `${unreadNoti}` : undefined}
+            badgeText={unreadNoti && unreadNoti > 0 ? `${unreadNoti}` : undefined}
             onPress={() => router.push(ROUTES.SHARED.NOTIFICATION_SETTINGS)}
           />
 
@@ -197,11 +214,13 @@ function Profile({ role, unreadNoti }: { unreadNoti:number;role: 'student' | 'le
             onPress={() => router.push(ROUTES.SHARED.HELP)}
           />
 
-          {APP_CONFIG.useMockApi && <ProfileRowCard
-            icon={<Repeat size={18} color={NetHocColors.primary} />}
-            label={isLecturer ? 'Chuyển sang giao diện Sinh viên' : 'Chuyển sang giao diện Giảng viên'}
-            onPress={() => void handleSwitchRole()}
-          />}
+          {APP_CONFIG.useMockApi && (
+            <ProfileRowCard
+              icon={<Repeat size={18} color={NetHocColors.primary} />}
+              label={isLecturer ? 'Chuyển sang giao diện Sinh viên' : 'Chuyển sang giao diện Giảng viên'}
+              onPress={() => void handleSwitchRole()}
+            />
+          )}
 
           <ProfileRowCard
             icon={<LogOut size={18} color={NetHocColors.error} />}

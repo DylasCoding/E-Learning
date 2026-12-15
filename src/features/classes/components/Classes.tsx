@@ -15,7 +15,9 @@ export function ClassList({ home = false }: { home?: boolean }) {
   const teacher = u?.role === 'lecturer';
   const [search, setSearch] = useState('');
   const [skip, setSkip] = useState(0);
-  const query = useClasses(search, skip);
+  const { archived } = useLocalSearchParams<{ archived?: string }>();
+  const onlyArchived = !home && archived === 'true';
+  const query = useClasses(search, skip, onlyArchived);
   const requests = useResource<
     { classId: string; status: string; class: { name: string; code: string } }[]
   >('/classes/requests', !teacher && !home, 15000);
@@ -36,6 +38,16 @@ export function ClassList({ home = false }: { home?: boolean }) {
         />
       }
     >
+      {!home && (
+        <Button
+          variant="ghost"
+          label={onlyArchived ? 'Tất cả lớp' : 'Lớp đã lưu trữ'}
+          onPress={() => {
+            setSkip(0);
+            router.setParams({ archived: onlyArchived ? 'false' : 'true' });
+          }}
+        />
+      )}
       {home ? (
         <View className="rounded-[20px] bg-primary p-5 gap-4">
           <View className="flex-row items-center justify-between">

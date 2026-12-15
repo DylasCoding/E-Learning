@@ -18,9 +18,12 @@ export type Member = {
   student: { id: string; fullName: string; studentCode?: string };
   status: string;
 };
-export const useClasses = (search = '', skip = 0) =>
+export const useClasses = (search = '', skip = 0, archived = false) =>
   useResource<Course[]>(
-    '/classes?skip=' + skip + (search.trim() ? '&search=' + encodeURIComponent(search.trim()) : ''),
+    '/classes?skip=' +
+      skip +
+      (archived ? '&archived=true' : '') +
+      (search.trim() ? '&search=' + encodeURIComponent(search.trim()) : ''),
   );
 export const useClass = (id: string) => useResource<Course>('/classes/' + id, !!id);
 export const useRoster = (id: string, status = 'active', enabled = true, skip = 0) =>

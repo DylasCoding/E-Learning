@@ -1,0 +1,67 @@
+name: Verify Nét Học
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: nethoc
+          POSTGRES_PASSWORD: ephemeral-ci-only
+          POSTGRES_DB: nethoc_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nethoc -d nethoc_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nethoc:ephemeral-ci-only@localhost:5432/nethoc_test
+      WEB_ORIGIN: http://localhost:8081
+      EXPO_PUBLIC_API_URL: http://localhost:3049/v1
+      EXPO_PUBLIC_USE_MOCK_API: "false"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.23.1
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - run: node scripts/check-secrets.cjs
+      - name: Generate synthetic credentials for this job
+        run: |
+          for key in JWT_SECRET SEED_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+      - run: npm ci
+      - run: npm ci
+        working-directory: backend
+      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high
+        working-directory: backend
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+      - name: Migrate disposable database and exercise API
+        working-directory: backend
+        run: |
+          npx prisma validate
+          npx prisma generate
+          npm run migrate
+          npm run build
+          npm run seed
+          npm run lint
+          npm test
+          node scripts/openapi.cjs
+          git diff --exit-code -- ../docs/openapi.json
+      - run: npx expo export --platform web
+      - run: node scripts/web-smoke.cjs
+      - run: docker build -t nethoc-api:ci backend

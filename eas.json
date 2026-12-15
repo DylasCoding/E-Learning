@@ -1,0 +1,7 @@
+{
+ "cli":{"appVersionSource":"remote"},
+ "build":{
+  "preview":{"distribution":"internal","environment":"preview","env":{"EXPO_PUBLIC_USE_MOCK_API":"false"}},
+  "production":{"environment":"production","autoIncrement":true,"env":{"EXPO_PUBLIC_USE_MOCK_API":"false"}}
+ }
+}

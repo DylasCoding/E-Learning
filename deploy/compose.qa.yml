@@ -1,0 +1,58 @@
+# Local rehearsal only. All accounts and storage must be synthetic.
+x-environment: &env
+  NODE_ENV: test
+  WEB_ORIGIN: http://localhost:8081
+  DATABASE_URL: postgresql://nethoc:${POSTGRES_PASSWORD:?required}@db:5432/nethoc_test
+  JWT_SECRET: ${JWT_SECRET:?required}
+  SEED_PASSWORD: ${SEED_PASSWORD:?required}
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: nethoc_test
+      POSTGRES_USER: nethoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nethoc -d nethoc_test"]
+      interval: 2s
+      retries: 20
+  migrate:
+    build:
+      context: ../backend
+      target: migration
+    image: nethoc-migration:qa
+    environment: *env
+    depends_on:
+      db:
+        condition: service_healthy
+  seed:
+    image: nethoc-api:qa
+    environment: *env
+    command: ["node","dist/seed.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  api:
+    build: ../backend
+    image: nethoc-api:qa
+    environment: *env
+    ports: ["127.0.0.1:3049:3049"]
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+  web:
+    image: nginx:stable-alpine
+    ports: ["127.0.0.1:8081:8080"]
+    volumes:
+      - ../dist:/usr/share/nginx/html:ro
+      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NETHOC_QA_SUBNET:-10.243.91.0/28}
