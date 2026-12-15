@@ -1,5 +1,5 @@
 export {
-  gradeQuiz,
+  gradeQuiz, quizQuestions,
   UX_QUIZ_QUESTIONS,
   type QuizQuestion,
   type QuizQuestionType,

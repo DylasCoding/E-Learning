@@ -8,7 +8,7 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore, UX_QUIZ_QUESTIONS } from '@/features/assignments';
+import { useAssignmentFlowStore, quizQuestions } from '@/features/assignments';
 import { cn, formatDuration } from '@/utils';
 
 /**
@@ -18,6 +18,7 @@ import { cn, formatDuration } from '@/utils';
 export default function QuizResultScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
+  const questions = quizQuestions(quizId);
   const [waitingMode, setWaitingMode] = useState(false);
 
   const lastResult = useAssignmentFlowStore((s) => s.lastQuizResult);
@@ -26,7 +27,7 @@ export default function QuizResultScreen() {
   const correctCount = lastResult?.correctCount ?? 4;
   const wrongCount = lastResult?.wrongCount ?? 1;
   const skippedCount = lastResult?.skippedCount ?? 0;
-  const answered = UX_QUIZ_QUESTIONS.length - skippedCount;
+  const answered = questions.length - skippedCount;
   const passed = score >= 5;
 
   return (
@@ -122,7 +123,7 @@ export default function QuizResultScreen() {
               <View className="flex-row gap-3">
                 <Text className="w-32 text-[13px] text-ink-secondary">Đã trả lời</Text>
                 <Text className="flex-1 text-[13px] font-semibold text-ink-primary">
-                  {answered} / {UX_QUIZ_QUESTIONS.length} câu
+                  {answered} / {questions.length} câu
                 </Text>
               </View>
               <View className="flex-row gap-3">

@@ -1,3 +1,4 @@
+import { submissionOwner , formatScoreVi } from '@/features/lecturer/phase7MockData';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Check, CheckCircle2 } from 'lucide-react-native';
@@ -7,7 +8,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { formatScoreVi } from '@/features/lecturer/phase7MockData';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
@@ -65,7 +65,10 @@ export default function ReturnSubmissionsScreen() {
       showPreset('required', 'Vui lòng chọn ít nhất 1 bài đã chấm');
       return;
     }
-    gradeAssignment('asg-1', 8.0, feedback.trim(), action === 'redo' ? 'returned' : 'graded');
+    for (const item of modeTab === 'single' ? GRADED_BATCH.slice(0, 1) : GRADED_BATCH.filter(g => selectedIds.includes(g.id))) {
+      const target = submissionOwner(item.id);
+      gradeAssignment(target.assignmentId, item.score, feedback.trim(), action === 'redo' ? 'returned' : 'graded', target.studentId);
+    }
     showToast(
       action === 'redo'
         ? `Đã gửi yêu cầu làm lại tới ${count} sinh viên`

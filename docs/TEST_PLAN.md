@@ -20,4 +20,3 @@ Run npm ci, npm test, npx tsc --noEmit, npm run lint, npx expo-doctor and npx ex
 | E14 | Android/iOS/Web smoke and deep-link refresh | Correct UI, navigation, documented unsupported cases |
 
 Production gate requires all P0 cases, applicable P1 cases and security checks passed, or explicitly approved non-critical limitations; never waive authorization, privacy, grading integrity, data-loss or critical auth issues.
-

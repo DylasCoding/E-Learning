@@ -1,7 +1,7 @@
+import { useRef , useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Clock, Flag, WifiOff } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
@@ -11,7 +11,7 @@ import { NetHocColors } from '@/constants/theme';
 import {
   gradeQuiz,
   useAssignmentFlowStore,
-  UX_QUIZ_QUESTIONS,
+  quizQuestions,
 } from '@/features/assignments';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
@@ -32,6 +32,7 @@ function formatTimer(sec: number): string {
 export default function QuizTakeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
+  const questions = quizQuestions(quizId);
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [remainingSec, setRemainingSec] = useState(TOTAL_SECONDS - 48);
@@ -46,8 +47,8 @@ export default function QuizTakeScreen() {
   const submitAssignment = useMockDbStore((s) => s.submitAssignment);
   const showToast = useToastStore((s) => s.show);
 
-  const question = UX_QUIZ_QUESTIONS[currentIdx];
-  const isLast = currentIdx === UX_QUIZ_QUESTIONS.length - 1;
+  const question = questions[currentIdx];
+  const isLast = currentIdx === questions.length - 1;
   const isLowTime = remainingSec <= 120;
 
   useEffect(() => {
@@ -69,14 +70,14 @@ export default function QuizTakeScreen() {
   const textAnswer = typeof currentAnswer === 'string' ? currentAnswer : '';
   const isFlagged = flagged.includes(question.id);
 
-  const answeredCount = UX_QUIZ_QUESTIONS.filter((q) => {
+  const answeredCount = questions.filter((q) => {
     const a = answers[q.id];
     if (Array.isArray(a)) return a.length > 0;
     if (typeof a === 'string') return a.trim().length > 0;
     return false;
   }).length;
 
-  const unansweredCount = UX_QUIZ_QUESTIONS.length - answeredCount;
+  const unansweredCount = questions.length - answeredCount;
 
   const toggleSingleOption = (optId: string) => {
     setAnswers((prev) => ({ ...prev, [question.id]: [optId] }));
@@ -101,16 +102,22 @@ export default function QuizTakeScreen() {
     showToast(isFlagged ? 'Đã bỏ đánh dấu câu hỏi' : 'Đã đánh dấu xem lại câu này', 'info');
   };
 
+  const submitted = useRef(false);
   const finalizeSubmit = () => {
+    if (submitted.current) return;
+    submitted.current = true;
     setConfirmOpen(false);
     setTimeoutOpen(false);
-    const result = gradeQuiz(answers, flagged, TOTAL_SECONDS - remainingSec);
+    const result = gradeQuiz(answers, flagged, TOTAL_SECONDS - remainingSec, questions);
     setLastQuizResult(result);
-    submitAssignment(quizId, undefined, result.score);
+    submitAssignment(quizId, JSON.stringify(answers), result.score);
     router.replace({ pathname: ROUTES.STUDENT_ASSIGNMENTS.QUIZ_RESULT, params: { id: quizId } });
   };
 
-  const progressPct = Math.round(((currentIdx + 1) / UX_QUIZ_QUESTIONS.length) * 100);
+  useEffect(() => {
+    if (remainingSec === 0) finalizeSubmit();
+  });
+  const progressPct = Math.round(((currentIdx + 1) / questions.length) * 100);
 
   return (
     <ScreenContainer className="bg-background">
@@ -152,7 +159,7 @@ export default function QuizTakeScreen() {
       <View className="gap-2 px-5 pb-3 pt-1">
         <View className="flex-row items-center justify-between">
           <Text className="text-[15px] font-bold text-ink-primary">
-            Câu {currentIdx + 1}/{UX_QUIZ_QUESTIONS.length}
+            Câu {currentIdx + 1}/{questions.length}
           </Text>
           <View
             className={cn(
@@ -308,7 +315,7 @@ export default function QuizTakeScreen() {
 
           <Pressable onPress={() => setNavigatorOpen(true)}>
             <Text className="text-[14px] font-semibold text-primary">
-              Danh sách câu hỏi ({answeredCount}/{UX_QUIZ_QUESTIONS.length})
+              Danh sách câu hỏi ({answeredCount}/{questions.length})
             </Text>
           </Pressable>
         </View>
@@ -329,11 +336,11 @@ export default function QuizTakeScreen() {
       <BottomSheet
         visible={navigatorOpen}
         title="Danh sách câu hỏi"
-        subtitle={`Đã làm ${answeredCount}/${UX_QUIZ_QUESTIONS.length} câu · Đánh dấu ${flagged.length} câu`}
+        subtitle={`Đã làm ${answeredCount}/${questions.length} câu · Đánh dấu ${flagged.length} câu`}
         onClose={() => setNavigatorOpen(false)}>
         <View className="gap-5">
           <View className="flex-row flex-wrap gap-3">
-            {UX_QUIZ_QUESTIONS.map((q, idx) => {
+            {questions.map((q, idx) => {
               const ans = answers[q.id];
               const done = Array.isArray(ans) ? ans.length > 0 : Boolean(ans && ans.trim());
               const hasFlag = flagged.includes(q.id);

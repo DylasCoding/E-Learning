@@ -8,7 +8,7 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { UX_QUIZ_QUESTIONS } from '@/features/assignments';
+import { quizQuestions } from '@/features/assignments';
 import { cn } from '@/utils';
 
 type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
@@ -20,6 +20,7 @@ type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
 export default function QuizIntroScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
+  const questions = quizQuestions(quizId);
   const [status, setStatus] = useState<QuizAccessStatus>('open');
 
   const statusMeta = {
@@ -96,7 +97,7 @@ export default function QuizIntroScreen() {
             </View>
             <View className="flex-row items-center gap-10">
               <Text className="text-[26px] font-bold text-ink-primary">
-                {UX_QUIZ_QUESTIONS.length} câu
+                {questions.length} câu
               </Text>
               <Text className="text-[26px] font-bold text-ink-primary">25 phút</Text>
             </View>

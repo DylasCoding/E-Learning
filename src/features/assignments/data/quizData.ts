@@ -113,14 +113,15 @@ export interface QuizSubmissionState {
 export function gradeQuiz(
   answers: Record<string, string[] | string>,
   flagged: string[],
-  elapsedSeconds: number
+  elapsedSeconds: number,
+  questions = UX_QUIZ_QUESTIONS
 ): QuizSubmissionState {
   let score = 0;
   let correctCount = 0;
   let wrongCount = 0;
   let skippedCount = 0;
 
-  for (const q of UX_QUIZ_QUESTIONS) {
+  for (const q of questions) {
     const ans = answers[q.id];
     if (
       ans === undefined ||
@@ -159,4 +160,14 @@ export function gradeQuiz(
     skippedCount,
     submittedAt: '08:28:36 · 15/10/2026',
   };
+}
+
+export function quizQuestions(id: string) {
+  if (id === 'asg-2') return UX_QUIZ_QUESTIONS;
+  return [{
+    ...UX_QUIZ_QUESTIONS[0], id: id + '-1', points: 10, hintFlow: undefined,
+    prompt: 'Nên thử nghiệm giao diện với ai?',
+    options: [{ id: 'a', label: 'Người dùng mục tiêu' }, { id: 'b', label: 'Chỉ nhóm lập trình' }],
+    explanation: 'Người dùng mục tiêu giúp kiểm chứng giả định thiết kế.',
+  }];
 }

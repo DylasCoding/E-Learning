@@ -17,7 +17,7 @@ export const authService = {
     const email = payload.email.trim().toLowerCase();
     const user = useMockDbStore.getState().users.find((u) => u.email.toLowerCase() === email);
 
-    if (!user || (payload.password !== user.password && payload.password.length < 6)) {
+    if (!user || payload.password !== user.password) {
       throw new HttpClientError({
         status: 401,
         code: 'INVALID_CREDENTIALS',
@@ -117,8 +117,9 @@ export const authService = {
     const users = useMockDbStore.getState().users;
     const matched =
       users.find(
-        (u) => token === `mock-access-${u.id}` || token === `mock-token-${u.role}`
-      ) ?? users[0];
+        (u) => token === `mock-access-${u.id}`
+      );
+    if (!matched) throw new HttpClientError({ status: 401, code: 'INVALID_SESSION', message: 'Phiên hết hạn' });
     return {
       success: true,
       data: {

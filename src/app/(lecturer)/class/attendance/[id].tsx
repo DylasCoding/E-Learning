@@ -82,12 +82,13 @@ export default function LecturerAttendanceScreen() {
     [classes, id]
   );
 
+  const session = cls.id + ':2026-10-14:1';
   const [records, setRecords] = useState<Record<string, AttendanceStatus>>(() => {
     const map: Record<string, AttendanceStatus> = {};
     ACTIVE_STUDENTS.forEach((stu) => {
       map[stu.id] = 'present';
     });
-    return map;
+    return useMockDbStore.getState().attendance[session] ?? map;
   });
 
   const [isDirty, setIsDirty] = useState(false);
@@ -131,6 +132,7 @@ export default function LecturerAttendanceScreen() {
   };
 
   const handleSave = () => {
+    useMockDbStore.setState(s => ({ attendance: { ...s.attendance, [session]: records } }));
     setIsDirty(false);
     setSavedBanner(true);
     showToast(`Đã lưu điểm danh (${summary.present} có mặt, ${summary.absent} vắng).`, 'success');

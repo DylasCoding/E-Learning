@@ -1,3 +1,7 @@
+import { submissionOwner ,
+  formatScoreVi,
+  INITIAL_TRACKING_SUBMISSIONS,
+} from '@/features/lecturer/phase7MockData';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -16,10 +20,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import {
-  formatScoreVi,
-  INITIAL_TRACKING_SUBMISSIONS,
-} from '@/features/lecturer/phase7MockData';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
@@ -112,7 +112,8 @@ export default function GradeEssaySubmissionScreen() {
   };
 
   const handleSaveScore = () => {
-    gradeAssignment('asg-1', computedScore, 'Đã chấm và lưu điểm nội bộ', 'graded');
+    const target = submissionOwner(current.id);
+    gradeAssignment(target.assignmentId, computedScore, 'Đã chấm và lưu điểm nội bộ', 'graded', target.studentId);
     setSavedState(true);
     showToast(`Đã lưu điểm ${formatScoreVi(computedScore)}/10 cho ${current.studentName}`, 'success');
   };

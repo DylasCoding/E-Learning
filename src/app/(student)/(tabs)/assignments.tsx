@@ -21,6 +21,7 @@ export default function StudentAssignmentsScreen() {
   const [tab, setTab] = useState<AssignmentTab>('todo');
   const [classFilterIdx, setClassFilterIdx] = useState(0);
 
+  const studentId = useMockDbStore(s => s.studentId);
   const assignments = useMockDbStore((s) => s.assignments);
   const classes = useMockDbStore((s) => s.classes);
   const scenario = useDevScenarioStore((s) => s.scenario);
@@ -36,8 +37,8 @@ export default function StudentAssignmentsScreen() {
   );
 
   const studentAssignments = useMemo(
-    () => assignments.filter((a) => joinedClassIds.has(a.classId)),
-    [assignments, joinedClassIds]
+    () => assignments.filter((a) => joinedClassIds.has(a.classId) && (!a.targetIds || a.targetIds.includes(studentId))),
+    [assignments, joinedClassIds, studentId]
   );
 
   const filterOptions = useMemo(

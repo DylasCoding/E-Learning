@@ -11,22 +11,11 @@ import { INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
+import { parseLocalDate } from '@/utils/date';
+import { useAuthStore } from '@/store/useAuthStore';
+
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
-
-const TARGET_CLASSES = [
-  { id: 'cls-ux01', label: 'UI/UX · UX01 · 40 sinh viên', shortCode: 'UX01', students: 40 },
-  { id: 'cls-rn02', label: 'UI/UX · UX02 · 40 sinh viên', shortCode: 'UX02', students: 40 },
-  { id: 'cls-db03', label: 'UI/UX · UX03 · 40 sinh viên', shortCode: 'UX03', students: 40 },
-];
-
-function parseDateDdMmYyyy(input: string): number | null {
-  const parts = input.trim().split('/');
-  if (parts.length !== 3) return null;
-  const [dd, mm, yyyy] = parts.map(Number);
-  if (!dd || !mm || !yyyy) return null;
-  return new Date(yyyy, mm - 1, dd).getTime();
-}
 
 /**
  * F075 (Giao bài: Chọn nhiều lớp & Lỗi hạn nộp trước ngày mở) + F075-S (Giao bài thành công)
@@ -55,16 +44,20 @@ export default function AssignToClassesScreen() {
   const [allowLate, setAllowLate] = useState(true);
   const [assignedSuccess, setAssignedSuccess] = useState(false);
 
+  const owner = useAuthStore(s => s.user?.id);
+  const classes = useMockDbStore(s => s.classes);
+  const targets = useMemo(() => classes.filter(c => c.lecturerId === owner && c.status === 'active')
+    .map(c => ({ id: c.id, label: c.name, shortCode: c.code, students: c.studentCount })), [classes, owner]);
   const dateInvalid = useMemo(() => {
-    const openMs = parseDateDdMmYyyy(openDate);
-    const dueMs = parseDateDdMmYyyy(dueDate);
-    if (openMs === null || dueMs === null) return false;
-    return dueMs < openMs;
-  }, [openDate, dueDate]);
+    const openMs = parseLocalDate(openDate, openTime);
+    const dueMs = parseLocalDate(dueDate, dueTime);
+    if (openMs === null || dueMs === null) return true;
+    return dueMs <= openMs;
+  }, [openDate, dueDate, openTime, dueTime]);
 
   const selectedClasses = useMemo(
-    () => TARGET_CLASSES.filter((c) => selectedClassIds.includes(c.id)),
-    [selectedClassIds]
+    () => targets.filter((c) => targetTab === 'student' ? c.id === 'cls-ux01' : selectedClassIds.includes(c.id)),
+    [selectedClassIds, targetTab, targets]
   );
 
   const totalStudents =
@@ -89,7 +82,7 @@ export default function AssignToClassesScreen() {
       showPreset('required', 'Hạn nộp phải sau ngày mở bài');
       return;
     }
-    if (totalStudents === 0) {
+    if (!selectedClasses.length || !totalStudents || (targetTab === 'student' && selectedStudentIds.some(id => !INITIAL_CLASS_STUDENTS.some(s => s.id === id && s.status === 'active')))) {
       showPreset('required', 'Vui lòng chọn ít nhất 1 lớp hoặc sinh viên');
       return;
     }
@@ -102,7 +95,8 @@ export default function AssignToClassesScreen() {
         type: assignmentType,
         dueDateLabel: `Hạn ${dueDate.slice(0, 5)} · ${dueTime}`,
         maxScore: 10,
-        totalStudents: cls.students,
+        targetIds: targetTab === 'student' ? selectedStudentIds : undefined,
+        totalStudents: targetTab === 'student' ? selectedStudentIds.length : cls.students,
       });
     }
 
@@ -279,7 +273,7 @@ export default function AssignToClassesScreen() {
           </Text>
 
           {targetTab === 'class'
-            ? TARGET_CLASSES.map((cls) => {
+            ? targets.map((cls) => {
                 const checked = selectedClassIds.includes(cls.id);
                 return (
                   <Pressable

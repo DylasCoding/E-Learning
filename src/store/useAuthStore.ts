@@ -1,3 +1,6 @@
+import { APP_CONFIG } from '@/constants/config';
+import { authService } from '@/features/auth/services/authService';
+import { useAssignmentFlowStore } from '@/features/assignments';
 import { create } from 'zustand';
 
 import type { AuthUser } from '@/features/auth';
@@ -68,10 +71,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hydrate: async () => {
     try {
       const raw = await appStorage.getItem(STORAGE_KEYS.SESSION);
-      if (raw) {
+      if (raw && APP_CONFIG.useMockApi) {
         const parsed = JSON.parse(raw) as Partial<PersistedSession>;
         set({
-          user: parsed.user ?? null,
+          user: parsed.accessToken ? (await authService.getCurrentUser(parsed.accessToken)).data : null,
           accessToken: parsed.accessToken ?? null,
           hasSeenIntro: Boolean(parsed.hasSeenIntro),
           hasCompletedOnboarding: Boolean(parsed.hasCompletedOnboarding),
@@ -114,6 +117,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   completeOnboarding: async (profilePatch) => {
     const { user, accessToken, onboardingDraft } = get();
+    if (!APP_CONFIG.useMockApi || !user) return;
     const role = onboardingDraft.role ?? user?.role ?? 'student';
     const updatedUser: AuthUser = {
       id: user?.id ?? `${role}-${Date.now()}`,
@@ -152,7 +156,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   switchDemoRole: async (role) => {
     const target = useMockDbStore.getState().users.find((u) => u.role === role);
-    if (!target) return;
+    if (!APP_CONFIG.useMockApi || !target) return;
     const authUser: AuthUser = {
       id: target.id,
       email: target.email,
@@ -165,12 +169,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       avatarUrl: target.avatarUrl,
       createdAt: new Date().toISOString(),
     };
-    await get().setSession(authUser, `mock-token-${role}`, true);
+    await get().setSession(authUser, `mock-access-${target.id}`, true);
   },
 
   updateCurrentUser: async (patch) => {
     const state = get();
-    if (!state.user) return;
+    if (!APP_CONFIG.useMockApi || !state.user) return;
     const nextUser = { ...state.user, ...patch };
     useMockDbStore.getState().updateUser(nextUser.id, patch);
     set({ user: nextUser });
@@ -193,3 +197,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await persistSession(next);
   },
 }));
+
+useAuthStore.subscribe(({ user }, previous) => {
+  if (previous.user?.id === user?.id) return;
+  useAssignmentFlowStore.setState({ essayDrafts: {}, capturedPages: [], lastQuizResult: null });
+  if (APP_CONFIG.useMockApi && user?.role === 'student') useMockDbStore.getState().selectStudent(user.id);
+});

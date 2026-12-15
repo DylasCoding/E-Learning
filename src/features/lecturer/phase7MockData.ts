@@ -565,3 +565,12 @@ export const INITIAL_AT_RISK_STUDENTS: AtRiskStudentItem[] = [
 export function formatScoreVi(value: number): string {
   return value.toFixed(1).replace('.', ',');
 }
+
+export function submissionOwner(id: string) {
+  const row = INITIAL_TRACKING_SUBMISSIONS.find(item => item.id === id);
+  if (!row) throw new Error('Unknown submission');
+  return {
+    studentId: row.id === 'sub-ma' ? 'stu-1' : 'stu-' + Number(row.studentCode.slice(-3)),
+    assignmentId: row.assignmentId === 'lasg-2' ? 'asg-3' : row.assignmentId.replace(/^l/, ''),
+  };
+}

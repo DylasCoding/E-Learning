@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCircle2, XCircle } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -7,12 +7,14 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore, UX_QUIZ_QUESTIONS } from '@/features/assignments';
+import { useAssignmentFlowStore, quizQuestions } from '@/features/assignments';
 
 /**
  * F044 — Xem lại bài & nhận xét (Đáp án và giải thích)
  */
 export default function QuizReviewScreen() {
+  const quizId = useLocalSearchParams<{ id: string }>().id;
+  const questions = quizQuestions(quizId);
   const lastResult = useAssignmentFlowStore((s) => s.lastQuizResult);
 
   return (
@@ -34,7 +36,7 @@ export default function QuizReviewScreen() {
       <ScrollView
         className="flex-1 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: 32, gap: 14 }}>
-        {UX_QUIZ_QUESTIONS.map((q) => {
+        {questions.map((q) => {
           const studentAns = lastResult?.answers[q.id];
           const isText = q.type === 'short_text';
 

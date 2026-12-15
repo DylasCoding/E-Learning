@@ -15,6 +15,8 @@ import {
 } from '@/features/grades';
 import { cn } from '@/utils';
 
+import { useMockDbStore } from '@/mocks/db';
+
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 // Oct 1, 2026 is Thursday -> 3 leading empty cells (T2, T3, T4)
 const CALENDAR_CELLS: (number | null)[] = [
@@ -45,6 +47,7 @@ function getCellStyle(status: AttendanceDayStatus) {
  */
 export default function MyAttendanceScreen() {
   const [classIdx, setClassIdx] = useState(0);
+  const { attendance, studentId } = useMockDbStore();
   const selectedClass = MOCK_CLASS_GRADES[classIdx % MOCK_CLASS_GRADES.length];
 
   return (
@@ -105,7 +108,7 @@ export default function MyAttendanceScreen() {
                 if (!day) {
                   return <View key={`empty-${idx}`} className="h-11 w-[14.28%]" />;
                 }
-                const st = OCTOBER_2026_ATTENDANCE[day] ?? 'none';
+                const st = attendance[selectedClass.id + ':2026-10-' + day + ':1']?.[studentId] ?? OCTOBER_2026_ATTENDANCE[day] ?? 'none';
                 const styles = getCellStyle(st);
                 const isToday = day === 16;
 
