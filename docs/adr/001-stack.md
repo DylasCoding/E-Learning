@@ -1,0 +1,2 @@
+# 001 · Application boundary
+Keep the Expo 58 package and Figma assets at root. NestJS in backend has a separate lock and build. Use one PostgreSQL database, Prisma migrations and scoped transactions. No queue or cache service. TanStack Query owns fetched state. Zustand holds session and drafts. Only explicit development demo builds may mount the legacy fixture UI. Production uses the same route map and design tokens with authenticated services. Fail closed when configuration or requests fail. Use Node 22.23.1 for both packages.
