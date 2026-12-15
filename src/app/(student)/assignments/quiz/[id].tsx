@@ -1,4 +1,7 @@
-import { WorkDetail , quizQuestions } from '@/features/assignments';
+import { quizQuestions, type Work, type Attempt } from '@/features/assignments';
+import { useResource, useWrite } from '@/services/api/resources';
+import { Result, Hint, go } from '@/components/layout/Resource';
+import { errorMessage } from '@/services/api/query';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,13 +22,43 @@ type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
  * Khớp từng chi tiết Figma node 759:24128
  */
 export default function QuizIntroScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const query = useResource<Work>('/assignments/' + id, !!id && !APP_CONFIG.useMockApi, 15000);
+  if (APP_CONFIG.useMockApi) return <Intro quizId={id ?? 'asg-2'} />;
+  return (
+    <Result query={query}>
+      {(work) =>
+        work.kind === 'quiz' ? (
+          <Intro quizId={id} work={work} />
+        ) : (
+          <Hint>Không tìm thấy bài kiểm tra.</Hint>
+        )
+      }
+    </Result>
+  );
 }
-function DemoScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const quizId = id ?? 'asg-2';
-  const questions = quizQuestions(quizId);
-  const [status, setStatus] = useState<QuizAccessStatus>('open');
+function Intro({ quizId, work }: { quizId: string; work?: Work }) {
+  const [scenario, setStatus] = useState<QuizAccessStatus>('open');
+  const now = work ? Date.parse(work.serverTime) : 0;
+  const status = !work
+    ? scenario
+    : now < Date.parse(work.opensAt)
+      ? 'upcoming'
+      : now >= Date.parse(work.dueAt)
+        ? 'closed'
+        : 'open';
+  const active = work?.attempts.find((attempt) => !attempt.finishedAt);
+  const exhausted = work && !active && work.attempts.length >= work.attemptsAllowed;
+  const start = useWrite<Attempt>('/assignments/' + quizId + '/attempts', (attempt) => {
+    go(
+      attempt.finishedAt
+        ? ROUTES.STUDENT_ASSIGNMENTS.QUIZ_RESULT
+        : ROUTES.STUDENT_ASSIGNMENTS.QUIZ_TAKE,
+      attempt.id,
+    );
+  });
+  const time = (value: string) =>
+    new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
   const statusMeta = {
     open: { label: 'Đang mở', tone: 'success' as const },
@@ -39,7 +72,8 @@ function DemoScreen() {
         <Pressable
           onPress={() => router.back()}
           hitSlop={10}
-          className="h-9 w-9 items-start justify-center">
+          className="h-9 w-9 items-start justify-center"
+        >
           <Image
             source={require('@/assets/figma/icon-back.svg')}
             style={{ width: 22, height: 22 }}
@@ -53,43 +87,50 @@ function DemoScreen() {
         <ScrollView
           className="flex-1 px-5"
           contentContainerStyle={{ paddingBottom: 24, gap: 16 }}
-          showsVerticalScrollIndicator={false}>
+          showsVerticalScrollIndicator={false}
+        >
           <View className="gap-2 pt-1">
             <Badge label={statusMeta.label} tone={statusMeta.tone} />
             <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
-              Kiểm tra · Tư duy thiết kế
+              {work?.title ?? 'Kiểm tra · Tư duy thiết kế'}
             </Text>
             <Text className="text-[13px] text-ink-secondary">
-              Thiết kế UI/UX căn bản · GV Lý Quỳnh Trân
+              {work
+                ? work.class.name + ' · ' + work.class.lecturer.fullName
+                : 'Thiết kế UI/UX căn bản · GV Lý Quỳnh Trân'}
             </Text>
           </View>
 
           {/* Demo state toggle for 3 F037 frames */}
-          <View className="flex-row gap-2">
-            {(
-              [
-                { key: 'open', label: 'Đang mở' },
-                { key: 'upcoming', label: 'Chưa mở' },
-                { key: 'closed', label: 'Đã đóng' },
-              ] as const
-            ).map((s) => (
-              <Pressable
-                key={s.key}
-                onPress={() => setStatus(s.key)}
-                className={cn(
-                  'rounded-full px-3 py-1',
-                  status === s.key ? 'bg-primary' : 'bg-surface'
-                )}>
-                <Text
+          {!work && (
+            <View className="flex-row gap-2">
+              {(
+                [
+                  { key: 'open', label: 'Đang mở' },
+                  { key: 'upcoming', label: 'Chưa mở' },
+                  { key: 'closed', label: 'Đã đóng' },
+                ] as const
+              ).map((s) => (
+                <Pressable
+                  key={s.key}
+                  onPress={() => setStatus(s.key)}
                   className={cn(
-                    'text-[11px] font-semibold',
-                    status === s.key ? 'text-white' : 'text-ink-secondary'
-                  )}>
-                  {s.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+                    'rounded-full px-3 py-1',
+                    status === s.key ? 'bg-primary' : 'bg-surface',
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      'text-[11px] font-semibold',
+                      status === s.key ? 'text-white' : 'text-ink-secondary',
+                    )}
+                  >
+                    {s.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* Soft blue highlight card matching Figma F037 */}
           <View className="gap-4 rounded-[20px] bg-primary-soft p-5">
@@ -101,21 +142,31 @@ function DemoScreen() {
             </View>
             <View className="flex-row items-center gap-10">
               <Text className="text-[26px] font-bold text-ink-primary">
-                {questions.length} câu
+                {work?.count ?? quizQuestions(quizId).length} câu
               </Text>
-              <Text className="text-[26px] font-bold text-ink-primary">25 phút</Text>
+              <Text className="text-[26px] font-bold text-ink-primary">
+                {work?.duration ?? 25} phút
+              </Text>
             </View>
           </View>
 
           {/* White Details Card */}
           <View className="gap-2.5 rounded-[18px] bg-surface p-4">
-            {[
-              { k: 'Điểm tối đa', v: '10 điểm' },
-              { k: 'Điểm đạt', v: '5,0 / 10' },
-              { k: 'Số lần làm', v: '1 lần · Chưa sử dụng' },
-              { k: 'Mở bài', v: '08:00 · 15/10/2026' },
-              { k: 'Đóng bài', v: '22:00 · 15/10/2026' },
-            ].map((row) => (
+            {(work
+              ? [
+                  { k: 'Điểm tối đa', v: '10 điểm' },
+                  { k: 'Số lần làm', v: work.attempts.length + ' / ' + work.attemptsAllowed },
+                  { k: 'Mở bài', v: time(work.opensAt) },
+                  { k: 'Đóng bài', v: time(work.dueAt) },
+                ]
+              : [
+                  { k: 'Điểm tối đa', v: '10 điểm' },
+                  { k: 'Điểm đạt', v: '5,0 / 10' },
+                  { k: 'Số lần làm', v: '1 lần · Chưa sử dụng' },
+                  { k: 'Mở bài', v: '08:00 · 15/10/2026' },
+                  { k: 'Đóng bài', v: '22:00 · 15/10/2026' },
+                ]
+            ).map((row) => (
               <View key={row.k} className="flex-row gap-3">
                 <Text className="w-24 text-[13px] text-ink-secondary">{row.k}</Text>
                 <Text className="flex-1 text-[13px] font-semibold text-ink-primary">{row.v}</Text>
@@ -126,30 +177,55 @@ function DemoScreen() {
           <View className="gap-2">
             <Text className="text-[18px] font-bold text-ink-primary">Trước khi bắt đầu</Text>
             <Text className="text-[14px] leading-[24px] text-ink-primary">
-              • Gồm câu một đáp án, nhiều đáp án và điền từ.{'\n'}• Tổng điểm tối đa là 10 điểm.
+              {work ? work.instructions : '• Gồm câu một đáp án, nhiều đáp án và điền từ.'}
+              {'\n'}• Tổng điểm tối đa là 10 điểm.
               {'\n'}• Đồng hồ vẫn chạy khi bạn rời màn hình.{'\n'}• Hết giờ, hệ thống tự động nộp
               bài.
             </Text>
           </View>
+          {work?.attempts.map((a) => (
+            <Button
+              key={a.id}
+              variant="soft"
+              label={
+                'Lượt ' +
+                a.number +
+                ' · ' +
+                (!a.finishedAt ? 'Đang làm' : a.score === null ? 'Chờ công bố' : a.score + '/10')
+              }
+              onPress={() =>
+                go(
+                  a.finishedAt
+                    ? ROUTES.STUDENT_ASSIGNMENTS.QUIZ_RESULT
+                    : ROUTES.STUDENT_ASSIGNMENTS.QUIZ_TAKE,
+                  a.id,
+                )
+              }
+            />
+          ))}
         </ScrollView>
-
         <View className="gap-2 px-5 pb-4 pt-3">
           <Button
             label={
-              status === 'open'
-                ? 'Bắt đầu làm bài'
-                : status === 'upcoming'
-                  ? 'Chưa tới giờ mở bài'
-                  : 'Bài kiểm tra đã đóng'
+              active
+                ? 'Tiếp tục làm bài'
+                : exhausted
+                  ? 'Đã hết lượt làm bài'
+                  : status === 'upcoming'
+                    ? 'Chưa tới giờ mở bài'
+                    : status === 'closed'
+                      ? 'Bài kiểm tra đã đóng'
+                      : 'Bắt đầu làm bài'
             }
-            disabled={status !== 'open'}
-            onPress={() =>
-              router.replace({
-                pathname: ROUTES.STUDENT_ASSIGNMENTS.QUIZ_TAKE,
-                params: { id: quizId },
-              })
-            }
+            disabled={!active && (status !== 'open' || exhausted)}
+            loading={start.isPending}
+            onPress={() => {
+              if (!work) go(ROUTES.STUDENT_ASSIGNMENTS.QUIZ_TAKE, quizId, {}, true);
+              else if (active) go(ROUTES.STUDENT_ASSIGNMENTS.QUIZ_TAKE, active.id);
+              else start.mutate({});
+            }}
           />
+          {start.error && <Hint>{errorMessage(start.error)}</Hint>}
           <Text className="text-center text-[12px] text-ink-secondary">
             Bài làm được lưu tự động trong quá trình làm.
           </Text>

@@ -148,6 +148,10 @@ function showAttempt(at: Attempt, a: Assignment, teacher = false) {
   const snapshot = parse(questions, at.snapshot);
   return {
     id: at.id,
+    title: a.title,
+    startedAt: at.startedAt,
+    attemptsAllowed: a.attemptsAllowed,
+    duration: a.duration,
     number: at.number,
     serverTime: new Date(),
     expiresAt: at.expiresAt,
@@ -360,6 +364,7 @@ export class Assessments {
     });
     return {
       ...view(a),
+      serverTime: new Date(),
       analysis:
         teacher && a.kind === "quiz"
           ? parse(questions, a.questions).map((q, i) => {

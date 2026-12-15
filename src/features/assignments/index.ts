@@ -8,3 +8,4 @@ export {
 export { useAssignmentFlowStore } from './store/useAssignmentFlowStore';
 
 export * from './Assessments';
+export { AttemptPage } from './QuizAttempt';

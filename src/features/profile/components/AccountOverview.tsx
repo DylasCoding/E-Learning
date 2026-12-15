@@ -44,7 +44,7 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-3.5 rounded-[16px] bg-surface px-4 py-3.5 active:opacity-85"
+      className="flex-row items-center gap-[12px] rounded-[12px] bg-surface p-[8px] active:opacity-85"
     >
       <View
         className={
@@ -58,8 +58,8 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
       <Text
         className={
           danger
-            ? 'flex-1 text-[15px] font-semibold text-danger'
-            : 'flex-1 text-[15px] font-semibold text-ink-primary'
+            ? 'flex-1 text-[14px] font-medium text-danger'
+            : 'flex-1 text-[14px] font-medium text-ink-primary'
         }
       >
         {label}
@@ -124,26 +124,50 @@ function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 
     <ScreenContainer className="bg-background">
       <ScrollView
         className="flex-1 px-5 pt-3"
-        contentContainerStyle={{ paddingBottom: 32, gap: 12 }}
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="pb-1 text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
-          {isLecturer ? 'Tài khoản giảng viên' : 'Tài khoản'}
-        </Text>
+        <View className="h-[40px] flex-row items-center gap-[8px]">
+          {isLecturer && (
+            <Pressable
+              accessibilityLabel="Quay lại"
+              onPress={() =>
+                router.canGoBack() ? router.back() : router.replace(ROUTES.LECTURER_TABS.HOME)
+              }
+              className="h-11 w-11 justify-center"
+            >
+              <Image
+                source={require('@/assets/figma/icon-back.svg')}
+                style={{ width: 24, height: 24 }}
+              />
+            </Pressable>
+          )}
+          <Text
+            className={
+              isLecturer
+                ? 'text-[24px] font-bold tracking-[-0.6px] text-ink-primary'
+                : 'text-[28px] font-bold tracking-[-0.6px] text-ink-primary'
+            }
+          >
+            {isLecturer ? 'Tài khoản giảng viên' : 'Tài khoản'}
+          </Text>
+        </View>
 
         {/* Top User Summary Card matching Figma F094 */}
-        <View className="gap-3 rounded-[18px] border border-border bg-surface p-4">
-          <View className="flex-row items-center gap-3.5">
+        <View className="gap-[12px] rounded-[16px] border border-border bg-surface p-[15px]">
+          <View className="flex-row items-center gap-[12px]">
             <Avatar name={displayName} size="lg" />
             <View className="flex-1 gap-0.5">
               <Text className="text-[18px] font-bold text-ink-primary">{displayName}</Text>
               {isLecturer ? (
-                <Text className="text-[13px] text-ink-secondary">
-                  {user?.department ?? 'Giảng viên'}
+                <Text className="text-[12px] leading-[17px] text-ink-secondary">
+                  {['Giảng viên', user?.school].filter(Boolean).join(' · ')}
                 </Text>
               ) : (
                 <Pressable onPress={() => router.push(ROUTES.STUDENT_GRADES.OVERVIEW)}>
-                  <Text className="text-[13px] font-semibold text-primary">Xem bảng điểm →</Text>
+                  <Text className="text-[12px] leading-[17px] text-ink-secondary">
+                    Xem bảng điểm
+                  </Text>
                 </Pressable>
               )}
             </View>
@@ -156,10 +180,14 @@ function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 
             </Pressable>
           </View>
 
-          <Text className="text-[13px] text-ink-secondary">{user?.school || user?.email}</Text>
+          <Text className="text-[13px] leading-[18px] text-ink-secondary">
+            {[user?.department, !isLecturer && user?.studentCode].filter(Boolean).join(' · ') ||
+              user?.school ||
+              user?.email}
+          </Text>
         </View>
 
-        <View className="gap-2.5 pt-1">
+        <View className="gap-[8px]">
           <ProfileRowCard
             icon={<Pencil size={18} color={NetHocColors.primary} />}
             label="Chỉnh sửa hồ sơ"
@@ -173,21 +201,29 @@ function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 
                 label="Thành Tích"
                 onPress={() => router.push(ROUTES.STUDENT_GRADES.BADGES)}
               />
-              <ProfileRowCard
-                icon={
-                  <Image
-                    source={require('@/assets/figma/brand-book-blue.svg')}
-                    style={{ width: 20, height: 20 }}
-                    contentFit="contain"
-                  />
-                }
-                label="Lớp đã lưu trữ"
-                onPress={() =>
-                  router.push({ pathname: ROUTES.STUDENT_TABS.CLASSES, params: { archived: 'true' } })
-                }
-              />
             </>
           ) : null}
+          <ProfileRowCard
+            icon={
+              <Image
+                source={require('@/assets/figma/brand-book-blue.svg')}
+                style={{ width: 20, height: 20 }}
+                contentFit="contain"
+              />
+            }
+            label="Lớp đã lưu trữ"
+            onPress={() =>
+              isLecturer
+                ? router.push({
+                    pathname: ROUTES.LECTURER_TABS.CLASSES,
+                    params: { view: 'archived' },
+                  })
+                : router.push({
+                    pathname: ROUTES.STUDENT_TABS.CLASSES,
+                    params: { archived: 'true' },
+                  })
+            }
+          />
 
           <ProfileRowCard
             icon={<MoreVertical size={18} color={NetHocColors.primary} />}
@@ -217,15 +253,16 @@ function Profile({ role, unreadNoti }: { unreadNoti?: number; role: 'student' | 
           {APP_CONFIG.useMockApi && (
             <ProfileRowCard
               icon={<Repeat size={18} color={NetHocColors.primary} />}
-              label={isLecturer ? 'Chuyển sang giao diện Sinh viên' : 'Chuyển sang giao diện Giảng viên'}
+              label={
+                isLecturer ? 'Chuyển sang giao diện Sinh viên' : 'Chuyển sang giao diện Giảng viên'
+              }
               onPress={() => void handleSwitchRole()}
             />
           )}
 
           <ProfileRowCard
-            icon={<LogOut size={18} color={NetHocColors.error} />}
+            icon={<LogOut size={20} color={NetHocColors.primary} />}
             label="Đăng xuất"
-            danger
             onPress={() => setLogoutConfirmOpen(true)}
           />
         </View>

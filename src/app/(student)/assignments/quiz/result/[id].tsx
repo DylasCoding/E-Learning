@@ -17,7 +17,7 @@ import { cn, formatDuration } from '@/utils';
  * Khớp từng chi tiết Figma node 759:24699
  */
 export default function QuizResultScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage mode="result" />;
 }
 function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();

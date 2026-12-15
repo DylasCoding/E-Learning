@@ -100,7 +100,7 @@ export default function PermissionsScreen(){
             <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
               {isNotification ? 'Nhắc bạn đúng lúc' : 'Ảnh, QR & tệp'}
             </Text>
-            <Text className="text-[14px] leading-[21px] text-ink-secondary">
+            <Text style={isNotification ? undefined : { maxWidth: 330 }} className="text-[14px] leading-[21px] text-ink-secondary">
               {isNotification
                 ? 'Tập trung học tập, Nét Học giúp bạn nhớ lịch.'
                 : 'Chụp bài làm hoặc đính kèm tệp để nộp bài thuận tiện.'}

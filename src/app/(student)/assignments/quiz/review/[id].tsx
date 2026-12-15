@@ -14,7 +14,7 @@ import { NetHocColors } from '@/constants/theme';
  * F044 — Xem lại bài & nhận xét (Đáp án và giải thích)
  */
 export default function QuizReviewScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage mode="review" />;
 }
 function DemoScreen() {
   const quizId = useLocalSearchParams<{ id: string }>().id;

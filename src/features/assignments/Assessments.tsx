@@ -1,6 +1,6 @@
 import { Attachments, type Meta } from '@/components/ui/Attachments';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Text, View, Switch } from 'react-native';
 import { Button, Card, TextField } from '@/components/ui';
 import { Page, Heading, Hint, Result, Action, go } from '@/components/layout/Resource';
@@ -17,7 +17,11 @@ type Question = {
   explanation?: string;
 };
 type Person = { fullName: string };
-type Attempt = {
+export type Attempt = {
+  title: string;
+  startedAt: string;
+  attemptsAllowed: number;
+  duration: number;
   id: string;
   student: Person;
   number: number;
@@ -37,7 +41,9 @@ type Submission = {
   student: Person;
   grades: { score: number; feedback: string; state: string }[];
 };
-type Work = {
+export type Work = {
+  class: { name: string; lecturer: Person };
+  serverTime: string;
   analysis?: { prompt: string; finished: number; correct: number }[];
   id: string;
   kind: string;
@@ -502,109 +508,5 @@ export function WorkDetail() {
         )}
       </Result>
     </Page>
-  );
-}
-export function AttemptPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const query = useResource<Attempt>('/attempts/' + id);
-  return (
-    <Page title="Bài kiểm tra">
-      <Result query={query}>{(a) => <Take key={a.id} a={a} />}</Result>
-    </Page>
-  );
-}
-function Take({ a }: { a: Attempt }) {
-  const [localAnswers, set] = useState(a.answers);
-  const answers = a.finishedAt ? a.answers : localAnswers;
-  const [remaining, tick] = useState(() =>
-    Math.max(0, Date.parse(a.expiresAt) - Date.parse(a.serverTime)),
-  );
-  const path = '/attempts/' + a.id;
-  const submit = useWrite(path + '/submit');
-  const save = useWrite(path, undefined, 'patch');
-  const sent = useRef(false);
-  const done = !!a.finishedAt;
-  const timedOut = remaining <= 0;
-  useEffect(() => {
-    if (done) return;
-    const end = Date.now() + Date.parse(a.expiresAt) - Date.parse(a.serverTime);
-    const timer = setInterval(() => tick(Math.max(0, end - Date.now())), 500);
-    return () => clearInterval(timer);
-  }, [a.expiresAt, a.serverTime, done]);
-  const { mutate } = submit;
-  useEffect(() => {
-    if (!done && timedOut && !sent.current) {
-      sent.current = true;
-      mutate({});
-    }
-  }, [done, timedOut, mutate]);
-  const disabled = done || timedOut || submit.isPending;
-  function change(i: number, v: string[], persist = true) {
-    const next = answers.map((old, j) => (i === j ? v : old));
-    set(next);
-    if (persist) save.mutate({ answers: next });
-  }
-  return (
-    <>
-      <Heading>
-        {done
-          ? a.score === null
-            ? 'Chờ công bố'
-            : a.score + '/10'
-          : 'Còn ' + Math.ceil(remaining / 1000) + ' giây'}
-      </Heading>
-      {a.questions.map((q, i) => (
-        <Card key={i} className="gap-3">
-          <Heading>
-            {i + 1}. {q.prompt}
-          </Heading>
-          {q.type === 'short' ? (
-            <TextField
-              editable={!disabled && !save.isPending}
-              value={answers[i][0] ?? ''}
-              onChangeText={(v) => change(i, v.trim() ? [v] : [], false)}
-              onBlur={() => {
-                if (!disabled) save.mutate({ answers });
-              }}
-            />
-          ) : (
-            q.options.map((o) => (
-              <Button
-                key={o}
-                label={o}
-                disabled={disabled || save.isPending}
-                variant={answers[i].includes(o) ? 'primary' : 'soft'}
-                onPress={() =>
-                  change(
-                    i,
-                    q.type === 'single'
-                      ? [o]
-                      : answers[i].includes(o)
-                        ? answers[i].filter((v) => v !== o)
-                        : [...answers[i], o],
-                  )
-                }
-              />
-            ))
-          )}
-          {q.key && (
-            <Hint>
-              Đáp án · {q.key.join(', ')}. {q.explanation}
-            </Hint>
-          )}
-        </Card>
-      ))}
-      {!done && (
-        <>
-          <Action label="Lưu câu trả lời" task={save} soft body={{ answers }} disabled={disabled} />
-          <Action
-            label="Nộp bài kiểm tra"
-            task={submit}
-            body={{ answers }}
-            disabled={save.isPending || save.isError}
-          />
-        </>
-      )}
-    </>
   );
 }

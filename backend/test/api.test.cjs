@@ -353,6 +353,9 @@ test("quiz attempts never trust client scores, deadlines or forged keys", async 
   const at = await start(),
     url = "attempts/" + at.id;
   assert.equal(at.id, (await start()).id);
+  assert.equal(at.title, task.title);
+  assert.equal(at.attemptsAllowed, 2);
+  assert.ok(Date.parse(at.startedAt) <= Date.parse(at.serverTime));
   assert.ok(!at.questions[0].key && !at.questions[0].explanation);
   await api(url, null, b, 404);
   await api(url, { score: 10, answers: [] }, a, 400, "PATCH");

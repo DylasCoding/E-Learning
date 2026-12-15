@@ -31,7 +31,7 @@ function formatTimer(sec: number): string {
  * F041 (Danh sách câu hỏi) · F042 (Xác nhận nộp & Tự động nộp khi hết giờ)
  */
 export default function QuizTakeScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <AttemptPage mode="take" />;
 }
 function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
