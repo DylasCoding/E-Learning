@@ -421,6 +421,18 @@ test("attendance, leave and calculated reports", async () => {
   assert.equal(full.submitted, 1);
   assert.equal(full.expected, 2);
   assert.deepEqual(full.distribution, [1, 0, 0]);
+  for (const skip of [0, 1]) {
+    const page = await api(root + "/report?take=1&skip=" + skip, null, x);
+    assert.equal(page.rows.length, 1);
+    assert.equal(page.submitted, 1);
+    assert.equal(page.expected, 2);
+    assert.deepEqual(page.distribution, full.distribution);
+  }
+  const filtered = await api(root + "/report?studentId=" + other, null, x);
+  assert.equal(filtered.expected, 1);
+  assert.equal(filtered.submitted, 0);
+  assert.deepEqual(filtered.distribution, [0, 0, 0]);
+  await api(root + "/report?studentId=" + other, null, a, 409);
   await api(root + "/report", null, y, 404);
   await api(root + "/report?from=bad", null, x, 400);
 });

@@ -257,7 +257,9 @@ function Report({ id, risk, teacher }: { id: string; risk: boolean; teacher: boo
           <>
             <Heading>{data.className}</Heading>
             <Hint>
-              Đã nộp {data.submitted}/{data.expected} · Phân bố điểm trên trang (&lt;5 / 5–&lt;8 / ≥8) ·{' '}
+              Đã nộp {data.submitted}/{data.expected}
+              {data.expected > 0 && ' (' + Math.round((100 * data.submitted) / data.expected) + '%)'}
+              {' · Phân bố điểm '}(&lt;5 / 5–&lt;8 / ≥8) ·{' '}
               {data.distribution.join(' / ')}
             </Hint>
             {!data.rows.some((v) => !risk || v.atRisk) && <Hint>Chưa có dữ liệu</Hint>}

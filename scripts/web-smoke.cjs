@@ -251,6 +251,7 @@ async function main() {
     await x.goto(space);
     await button(x, 'Báo cáo lớp');
     await x.getByText(/Trung bình · 9.00/).waitFor();
+    await x.getByText('Đã nộp 2/2 (100%)').waitFor();
     const download = x.waitForEvent('download');
     await button(x, 'Xuất Excel');
     assert.equal((await download).suggestedFilename(), 'nethoc-report.xlsx');

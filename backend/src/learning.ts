@@ -43,6 +43,7 @@ export async function report(
   u: Actor,
   classId: string,
   query: unknown,
+  exportPage = false,
 ) {
   const cls = await access(db, u, classId);
   const { from, to, studentId, ...pagination } = parse(filters, query);
@@ -61,28 +62,40 @@ export async function report(
   });
   const total = await db.enrollment.count({ where });
   const own = { in: roster.map((r) => r.studentId) };
+  // The gradebook summary spans the filtered class. Exports only consume rows.
+  const gradeIds =
+    exportPage || roster.length === total
+      ? own
+      : {
+          in: (
+            await db.enrollment.findMany({
+              where,
+              select: { studentId: true },
+            })
+          ).map((e) => e.studentId),
+        };
   const tasks = await db.assignment.findMany({
     where: { ...eligible(u), classId, published: true, dueAt: range },
     select: {
       id: true,
       title: true,
-      kind: true,
       released: true,
-      targets: true,
+      targets: { select: { studentId: true } },
       submissions: {
-        where: { studentId: own },
+        where: { studentId: gradeIds },
         orderBy: { createdAt: "desc" },
         select: {
           studentId: true,
           grades: {
             where: { state: { not: "draft" } },
+            select: { state: true, score: true },
             orderBy: { createdAt: "desc" },
             take: 1,
           },
         },
       },
       attempts: {
-        where: { studentId: own, finishedAt: { not: null } },
+        where: { studentId: gradeIds, finishedAt: { not: null } },
         orderBy: { number: "desc" },
         select: { studentId: true, score: true },
       },
@@ -98,6 +111,37 @@ export async function report(
     },
     select: { progress: { where: { studentId: own, completed: true } } },
   });
+  const members = new Set(gradeIds.in);
+  let submitted = 0,
+    expected = 0;
+  const distribution = [0, 0, 0];
+  const summaries = tasks.map((task) => {
+    const targets = task.targets.length
+      ? new Set(
+          task.targets.map((t) => t.studentId).filter((id) => members.has(id)),
+        )
+      : null;
+    expected += targets?.size ?? members.size;
+    // Newest submissions and finished attempts come first, even if ungraded.
+    const results = new Map<string, number | null>();
+    for (const { studentId, grades } of task.submissions) {
+      if (!results.has(studentId))
+        results.set(
+          studentId,
+          grades[0]?.state === "published" ? grades[0].score : null,
+        );
+    }
+    for (const { studentId, score } of task.attempts) {
+      if (!results.has(studentId))
+        results.set(studentId, task.released ? score : null);
+    }
+    for (const [id, score] of results) {
+      if (targets && !targets.has(id)) continue;
+      submitted++;
+      if (score !== null) distribution[score < 5 ? 0 : score < 8 ? 1 : 2]++;
+    }
+    return { id: task.id, title: task.title, targets, results };
+  });
   const rows = roster.map(({ studentId: s, student }) => {
     const completed = lessons.filter((l) =>
       l.progress.some((p) => p.studentId === s),
@@ -109,30 +153,18 @@ export async function report(
         attendance.filter((r) => r.status === key).length,
       ]),
     );
-    const grades = tasks
-      .filter(
-        (t) =>
-          !t.targets.length ||
-          t.targets.some((target) => target.studentId === s),
-      )
-      .map((t) => {
-        const essay = t.submissions.find((sub) => sub.studentId === s),
-          quiz = t.attempts.find((at) => at.studentId === s),
-          g = essay?.grades[0];
-        return {
-          id: t.id,
-          title: t.title,
-          submitted: !!(essay || quiz),
-          score:
-            t.kind === "quiz"
-              ? t.released
-                ? (quiz?.score ?? null)
-                : null
-              : g?.state === "published"
-                ? g.score
-                : null,
-        };
-      });
+    const grades = summaries.flatMap(({ id, title, targets, results }) =>
+      targets && !targets.has(s)
+        ? []
+        : [
+            {
+              id,
+              title,
+              submitted: results.has(s),
+              score: results.get(s) ?? null,
+            },
+          ],
+    );
     const scores = grades.flatMap((g) => (g.score === null ? [] : [g.score]));
     const average = scores.length
       ? scores.reduce((a, b) => a + b, 0) / scores.length
@@ -148,17 +180,12 @@ export async function report(
       firstLesson: completed > 0,
     };
   });
-  const grades = rows.flatMap((r) => r.grades);
-  const submitted = grades.filter((g) => g.submitted).length;
-  const distribution = [0, 0, 0];
-  for (const g of grades)
-    if (g.score !== null) distribution[g.score < 5 ? 0 : g.score < 8 ? 1 : 2]++;
   return {
     className: cls.name,
     total,
     rows,
     submitted,
-    expected: grades.length,
+    expected,
     distribution,
   };
 }

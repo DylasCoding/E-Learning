@@ -104,11 +104,17 @@ export class Exports {
     ];
     let label = "";
     for (let skip = 0; ; skip += 100) {
-      const batch = await report(this.db, u, classId, {
-        ...period,
-        skip,
-        take: 100,
-      });
+      const batch = await report(
+        this.db,
+        u,
+        classId,
+        {
+          ...period,
+          skip,
+          take: 100,
+        },
+        true,
+      );
       label = batch.className;
       for (const row of batch.rows)
         table.push([
