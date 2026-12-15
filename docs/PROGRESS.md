@@ -8,3 +8,6 @@ Verified 107 tracked TSX routes including explore. npm run lint, npx --yes expo-
 
 ## P9.2 · prototype checks
 Fixed mock password/token matching and session reconciliation, layout guards, assignment payload and counts, selected submission mapping, selected active UX roster and local date/time checks, fixture attendance shared with student October view, quiz variants and once-only finalization. Demo views isolated on student switch. No persistent mock backend. Existing lecturer roster/quiz fixtures remain demo-only, not authoritative or complete for new mock users. npm test initially failed on fixture syntax, corrected. Repeat npm test (4/4), npx tsc --noEmit and npx expo lint --fix exit 0. Visual/device exercise pending. Next P9.3.
+
+## P9.3 · architecture
+See ADR 001, DOMAIN_MODEL and API_CONTRACT. Auth login pilot uses TanStack mutation through existing service. Demo is development opt-in, role switch hidden in real mode. npm test 4/4, npx tsc --noEmit, npm run lint and npx expo export --platform web exit 0. Import-order warning corrected by npx expo lint --fix. Next P10.1. Real UI pending API integration.

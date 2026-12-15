@@ -8,3 +8,4 @@ export type {
   LoginPayload,
   RegisterPayload,
 } from './types';
+export { useLogin } from './hooks/useLogin';

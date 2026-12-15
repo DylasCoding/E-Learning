@@ -22,6 +22,11 @@ import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
 import { useAuthStore, useToastStore } from '@/store';
 
+/**
+ * F094 (Tài khoản SV) & F101 (Tài khoản GV) + F103 (Xác nhận đăng xuất) khớp Figma node 759:28099
+ */
+import { APP_CONFIG } from '@/constants/config';
+
 interface ProfileRowProps {
   icon: ReactNode;
   label: string;
@@ -60,10 +65,6 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
     </Pressable>
   );
 }
-
-/**
- * F094 (Tài khoản SV) & F101 (Tài khoản GV) + F103 (Xác nhận đăng xuất) khớp Figma node 759:28099
- */
 export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
@@ -191,11 +192,11 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
             onPress={() => router.push(ROUTES.SHARED.HELP)}
           />
 
-          <ProfileRowCard
+          {APP_CONFIG.useMockApi && <ProfileRowCard
             icon={<Repeat size={18} color={NetHocColors.primary} />}
             label={isLecturer ? 'Chuyển sang giao diện Sinh viên' : 'Chuyển sang giao diện Giảng viên'}
             onPress={() => void handleSwitchRole()}
-          />
+          />}
 
           <ProfileRowCard
             icon={<LogOut size={18} color={NetHocColors.error} />}

@@ -8,7 +8,8 @@ import { ScreenContainer } from '@/components/layout';
 import { BrandHeader, Button, TextField } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { authService } from '@/features/auth';
+import { APP_CONFIG } from '@/constants/config';
+import { useLogin } from '@/features/auth';
 import { HttpClientError } from '@/services/api';
 import { useAuthStore, useToastStore } from '@/store';
 
@@ -16,10 +17,10 @@ import { useAuthStore, useToastStore } from '@/store';
  * FA01 & FA01b — Đăng nhập (khớp từng chi tiết Figma node 759:25526)
  */
 export default function LoginScreen() {
-  const [email, setEmail] = useState('anhnm.23itb@vku.udn.vn');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState(APP_CONFIG.useMockApi ? 'anhnm.23itb@vku.udn.vn' : '');
+  const [password, setPassword] = useState(APP_CONFIG.useMockApi ? 'password123' : '');
   const [authError, setAuthError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { mutateAsync: login, isPending: loading } = useLogin();
 
   const setSession = useAuthStore((s) => s.setSession);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
@@ -32,9 +33,8 @@ export default function LoginScreen() {
       return;
     }
 
-    setLoading(true);
     try {
-      const response = await authService.login({ email, password });
+      const response = await login({ email, password });
       const { user, tokens } = response.data;
       await setSession(user, tokens.accessToken, true);
       showToast(`Chào mừng trở lại, ${user.fullName}!`, 'success');
@@ -47,8 +47,6 @@ export default function LoginScreen() {
           ? err.message
           : 'Không thể đăng nhập lúc này. Vui lòng thử lại.';
       setAuthError(message);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -96,7 +94,7 @@ export default function LoginScreen() {
                     setEmail(v);
                     if (authError) setAuthError(null);
                   }}
-                  placeholder="anhnm.23itb@vku.udn.vn"
+                  placeholder="email@example.edu"
                   keyboardType="email-address"
                   autoCapitalize="none"
                   leftIcon={
@@ -127,7 +125,7 @@ export default function LoginScreen() {
                 </View>
               </View>
 
-              <View className="flex-row items-center gap-3">
+              {APP_CONFIG.useMockApi && <><View className="flex-row items-center gap-3">
                 <View className="h-px flex-1 bg-border" />
                 <Text className="text-[12px] text-ink-secondary">hoặc</Text>
                 <View className="h-px flex-1 bg-border" />
@@ -140,7 +138,7 @@ export default function LoginScreen() {
                 <Text className="text-[14px] font-medium text-ink-primary">
                   Tiếp tục với Google
                 </Text>
-              </Pressable>
+              </Pressable></>}
             </View>
 
             <View className="gap-3 pt-6">
