@@ -1,3 +1,5 @@
+import { Offline } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { AlertTriangle, DownloadCloud, HardDrive, PlayCircle, Trash2, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
@@ -17,6 +19,9 @@ type OfflineViewMode = 'offline' | 'downloading' | 'low_storage';
  * F029 — Bài học đã tải (offline) (Đang ngoại tuyến · Rỗng · Đang tải Wi-Fi · Hết bộ nhớ)
  */
 export default function OfflineLessonsScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Offline />;
+}
+function DemoScreen() {
   const [mode, setMode] = useState<OfflineViewMode>('offline');
   const lessons = useMockDbStore((s) => s.lessons);
   const toggleLessonDownload = useMockDbStore((s) => s.toggleLessonDownload);

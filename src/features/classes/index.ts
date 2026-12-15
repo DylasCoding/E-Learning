@@ -12,3 +12,6 @@ export * from './services';
 export * from './components/Classes';
 
 export * from './components/Content';
+export * from './components/Scanner';
+
+export * from './components/Offline';

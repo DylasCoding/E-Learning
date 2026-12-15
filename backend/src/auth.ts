@@ -343,6 +343,7 @@ export class AuthController {
           data: { revoked: new Date() },
         });
         if (logout || !changed.count) {
+          await tx.device.deleteMany({ where: { userId: s.userId } });
           await tx.session.updateMany({
             where: { family: s.family, revoked: null },
             data: { revoked: new Date() },

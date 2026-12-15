@@ -1,3 +1,5 @@
+import { WorkList , useAssignmentFlowStore } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { Camera, Check, Crop, RotateCw, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -6,13 +8,15 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ScreenContainer } from '@/components/layout';
 import { AppHeader, Badge, Button, Card } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore } from '@/features/assignments';
 import { useToastStore } from '@/store';
 
 /**
  * F034 — Chụp ảnh bài làm (Camera chụp nhiều trang · Xem trước các trang · Cắt và xoay)
  */
 export default function AssignmentCameraScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList />;
+}
+function DemoScreen() {
   const [mode, setMode] = useState<'camera' | 'preview'>('camera');
   const [rotation, setRotation] = useState(0);
 

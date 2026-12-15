@@ -1,3 +1,5 @@
+import { LessonEditor } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -23,6 +25,9 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 type UploadState = 'uploading' | 'error' | 'done';
 
 export default function LecturerLessonUploadScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonEditor />;
+}
+function DemoScreen() {
   const { classId, title, type } = useLocalSearchParams<{
     classId?: string;
     title?: string;

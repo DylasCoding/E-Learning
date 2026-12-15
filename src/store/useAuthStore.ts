@@ -1,3 +1,4 @@
+import { cleanLessons } from '@/services/storage/lessons';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { apiClient, configureSessionTransport, HttpClientError } from '@/services/api/client';
@@ -41,6 +42,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
 interface AuthState {
   hydrated: boolean;
   restoreError?: boolean;
+  offlineId?: string;
   user: AuthUser | null;
   accessToken: string | null;
   hasSeenIntro: boolean;
@@ -82,7 +84,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         await refreshSession();
         set({ hydrated: true, hasSeenIntro: true });
-      } catch { set({restoreError:true}); }
+       } catch {
+        const offlineId = !web && await SecureStore.getItemAsync(key) ? await SecureStore.getItemAsync('lessonOwner') : null;
+        set({restoreError:true,offlineId:offlineId??undefined});
+      }
       return;
     }
     try {
@@ -226,6 +231,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 useAuthStore.subscribe(({ user }, previous) => {
   if (previous.user?.id === user?.id) return;
+  if(previous.user && !APP_CONFIG.useMockApi) cleanLessons(previous.user.id);
   queryClient.clear();
   useAssignmentFlowStore.setState({ essayDrafts: {}, capturedPages: [], lastQuizResult: null });
   if (APP_CONFIG.useMockApi && user?.role === 'student') useMockDbStore.getState().selectStudent(user.id);
@@ -239,13 +245,17 @@ async function refreshBody() {
 
 export async function clearCredentials() {
   useAuthStore.setState({user:null,accessToken:null,hasCompletedOnboarding:false,onboardingDraft:INITIAL_DRAFT});
-  if (!web) await SecureStore.deleteItemAsync(key);
+  if (!web) {
+    await SecureStore.deleteItemAsync(key);
+    await SecureStore.deleteItemAsync('lessonOwner');
+  }
 }
 
 export async function acceptSession(session: AuthSession) {
   if (!web && !APP_CONFIG.useMockApi) {
     if (!session.tokens.refreshToken) throw new Error('Missing session');
     await SecureStore.setItemAsync(key, session.tokens.refreshToken);
+    await SecureStore.setItemAsync('lessonOwner',session.user.id);
   }
   await useAuthStore.getState().setSession(session.user, session.tokens.accessToken, true);
 }

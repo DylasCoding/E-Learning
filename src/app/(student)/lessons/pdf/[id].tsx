@@ -1,3 +1,5 @@
+import { Reading } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { ChevronLeft, ChevronRight, Download, FileText } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -13,6 +15,9 @@ const TOTAL_PAGES = 12;
  * F027 (Xem PDF / slide · Trang 3/12) & F027-E (Lỗi tải PDF)
  */
 export default function PdfLessonScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+}
+function DemoScreen() {
   const [page, setPage] = useState(3);
   const [hasError, setHasError] = useState(false);
   const showPreset = useToastStore((s) => s.showPreset);

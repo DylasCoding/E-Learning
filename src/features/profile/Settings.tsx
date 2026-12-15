@@ -1,18 +1,30 @@
 import {useMutation} from '@tanstack/react-query'
 import {router} from 'expo-router'
 import {useState} from 'react'
-import {Text} from 'react-native'
+import Constants from 'expo-constants'
+import {Text,Platform} from 'react-native'
 import {Button,TextField} from '@/components/ui'
 import {Page,Heading,Action,Hint} from '@/components/layout/Resource'
 import {ROUTES as R} from '@/constants/routes'
-import {apiClient} from '@/services/api'
+import {apiClient,HttpClientError} from '@/services/api'
 import {clearCredentials,useAuthStore} from '@/store/useAuthStore'
 
 export function SettingsView({mode}:{mode:'password'|'notifications'|'support'|'settings'}){
  const [current,c]=useState(''),[password,p]=useState('')
  const {user,updateCurrentUser}=useAuthStore()
  const change=useMutation<void,Error,unknown>({mutationFn:async()=>{await apiClient.post('/auth/change-password',{current,password});await clearCredentials();router.replace(R.AUTH.LOGIN)}})
- const pref=useMutation<void,Error,unknown>({mutationFn:()=>updateCurrentUser({push:!user?.push})})
+ const pref=useMutation<void,Error,unknown>({mutationFn:async()=>{
+ if(!user?.push){
+ const projectId=Constants.easConfig?.projectId
+ if(Platform.OS==='web'||!projectId)throw new HttpClientError({status:0,message:'Thông báo đẩy cần bản dựng thiết bị với EAS Project ID.'})
+ const n=await import('expo-notifications')
+ if(Platform.OS==='android')await n.setNotificationChannelAsync('default',{name:'Nét Học',importance:n.AndroidImportance.DEFAULT})
+ if(!(await n.requestPermissionsAsync()).granted)throw new HttpClientError({status:0,message:'Bạn chưa cấp quyền. Thông báo trong ứng dụng vẫn hoạt động.'})
+ const token=(await n.getExpoPushTokenAsync({projectId})).data
+ await apiClient.post('/devices',{token})
+ }
+ await updateCurrentUser({push:!user?.push})
+ }})
  return <Page title="Cài đặt">{mode==='password'?<>
  <Heading>Đổi mật khẩu</Heading><TextField label="Mật khẩu hiện tại" value={current} onChangeText={c} isPassword/><TextField isPassword label="Mật khẩu mới (từ 12 ký tự)" value={password} onChangeText={p}/>
  <Action label="Đổi mật khẩu và đăng xuất" task={change}/></>:mode==='notifications'?<>

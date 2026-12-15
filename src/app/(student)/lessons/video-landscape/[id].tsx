@@ -1,3 +1,5 @@
+import { Reading } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { Minimize2, Pause, Play, RotateCcw, RotateCw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -10,6 +12,9 @@ import { NetHocColors } from '@/constants/theme';
  * F025 — Video player – ngang (Hiện điều khiển · Ẩn điều khiển tự động · Chạm để hiện)
  */
 export default function VideoLandscapeScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+}
+function DemoScreen() {
   const [controlsVisible, setControlsVisible] = useState(true);
   const [playing, setPlaying] = useState(true);
 

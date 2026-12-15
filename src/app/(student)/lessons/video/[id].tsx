@@ -1,3 +1,5 @@
+import { Reading } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -25,6 +27,9 @@ type LessonTab = 'desc' | 'notes' | 'qa' | 'docs';
  * F024 — Video player – dọc khớp từng chi tiết Figma node 759:17611
  */
 export default function VideoLessonScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+}
+function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [playerState, setPlayerState] = useState<PlayerState>('playing');
   const [activeTab, setActiveTab] = useState<LessonTab>('desc');

@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "E-Learning",
+    "name": "Nét Học",
     "slug": "E-Learning",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "elearning",
     "userInterfaceStyle": "automatic",
@@ -33,7 +33,24 @@
           "imageWidth": 76
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-video",
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép Nét Học quét mã lớp.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Cho phép Nét Học chụp ảnh bài làm.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

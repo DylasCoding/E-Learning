@@ -1,0 +1,329 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Post,
+  Param,
+  Query,
+  Res,
+  Headers,
+  UseInterceptors,
+  UploadedFile,
+  UnauthorizedException,
+  BadRequestException,
+  UnsupportedMediaTypeException,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { JwtService } from "@nestjs/jwt";
+import {
+  GetObjectCommand,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { resolve } from "node:path";
+import { Response } from "express";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { z } from "zod";
+import {
+  Db,
+  Actor,
+  found,
+  check,
+  secret,
+  config,
+  parse,
+  name,
+  id,
+} from "./core";
+import { Me, Public } from "./auth";
+import { access } from "./classes";
+import { room } from "./community";
+import { loadLesson } from "./content";
+import { eligible } from "./assessments";
+const target = z.strictObject({
+  kind: z.enum(["lesson", "submission", "message", "leave"]),
+  resourceId: id,
+});
+const meta = {
+  id: true,
+  mime: true,
+  size: true,
+  status: true,
+  createdAt: true,
+  ownerId: true,
+};
+const bucket = process.env.S3_BUCKET;
+const storage = bucket
+  ? new S3Client({
+      endpoint: process.env.S3_ENDPOINT,
+      region: process.env.AWS_REGION || "us-east-1",
+      forcePathStyle: true,
+    })
+  : null;
+const jwt = () => new JwtService({ secret: config().JWT_SECRET + ":download" });
+const dir = resolve(__dirname, "../.local/private") + "/";
+export async function erase(key: string) {
+  if (storage)
+    await storage.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  else await rm(dir + key, { force: true });
+}
+function detect(bytes: Buffer) {
+  if (
+    bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" &&
+    bytes.subarray(-8, -4).toString() === "IEND"
+  )
+    return "image/png";
+  if (
+    bytes.subarray(0, 3).toString("hex") === "ffd8ff" &&
+    bytes.subarray(-2).toString("hex") === "ffd9"
+  )
+    return "image/jpeg";
+  if (
+    bytes.subarray(0, 5).toString() === "%PDF-" &&
+    bytes.subarray(-1024).includes("%%EOF") &&
+    !/\/(JavaScript|JS|Launch|EmbeddedFile)\b/.test(bytes.toString("latin1"))
+  )
+    return "application/pdf";
+  if (
+    bytes.length >= 32 &&
+    bytes.subarray(4, 8).toString() === "ftyp" &&
+    bytes.includes("mdat") &&
+    bytes.includes("moov")
+  )
+    return "video/mp4";
+  throw new UnsupportedMediaTypeException();
+}
+@Controller("files")
+export class Files {
+  constructor(private db: Db) {}
+  private async allowed(
+    u: Actor,
+    { kind, resourceId: id }: { kind: string; resourceId: string },
+    write = false,
+  ) {
+    if (kind === "lesson") {
+      const lesson = await loadLesson(this.db, u, id);
+      return access(this.db, u, lesson.chapter.classId, write, write);
+    }
+    if (kind === "message") {
+      const m = found(
+        await this.db.message.findFirst({ where: { id, deleted: false } }),
+      );
+      const { conversation, cls } = await room(
+        this.db,
+        u,
+        m.conversationId,
+        write,
+      );
+      if (write)
+        check(
+          m.senderId === u.id && (!conversation.group || !cls.chatDisabled),
+        );
+      return cls;
+    }
+    if (kind === "submission") {
+      const s = found(
+        await this.db.submission.findFirst({
+          where: {
+            id,
+            assignment: eligible(u),
+            studentId: u.role === "student" ? u.id : undefined,
+          },
+          include: { assignment: true, grades: true },
+        }),
+      );
+      if (write)
+        check(
+          s.studentId === u.id &&
+            !s.grades.length &&
+            (s.assignment.late || s.assignment.dueAt >= new Date()),
+        );
+      return access(this.db, u, s.assignment.classId, write);
+    }
+    const l = found(
+      await this.db.leave.findFirst({
+        where: { id, studentId: u.role === "student" ? u.id : undefined },
+        include: { meeting: true },
+      }),
+    );
+    if (write) check(l.studentId === u.id && l.status === "pending");
+    return access(this.db, u, l.meeting.classId, write);
+  }
+  @Post() async intent(@Me() u: Actor, @Body() body: unknown) {
+    const input = parse(target.extend({ requestId: name }), body);
+    await this.allowed(u, input, true);
+    const a = await this.db.attachment.upsert({
+      where: {
+        ownerId_requestId: { ownerId: u.id, requestId: input.requestId },
+      },
+      create: { ownerId: u.id, ...input, objectKey: secret() },
+      update: {},
+    });
+    check(a.kind === input.kind && a.resourceId === input.resourceId);
+    return { id: a.id, status: a.status };
+  }
+  @Post(":id/bytes")
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: 32 * 1024 * 1024, files: 1, fields: 0 },
+    }),
+  )
+  async bytes(
+    @Me() u: Actor,
+    @Param("id") id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    const a = found(
+      await this.db.attachment.findFirst({ where: { id, ownerId: u.id } }),
+    );
+    await this.allowed(u, a, true);
+    if (a.status === "ready") return { id };
+    if (!file?.buffer) throw new BadRequestException();
+    const mime = detect(file.buffer);
+    if (mime !== file.mimetype || (mime === "video/mp4" && a.kind !== "lesson"))
+      throw new UnsupportedMediaTypeException();
+    check(Date.now() - a.createdAt.getTime() < 900000);
+    check(
+      (
+        await this.db.attachment.updateMany({
+          where: { id, status: "pending" },
+          data: { status: "writing" },
+        })
+      ).count,
+    );
+    try {
+      if (storage)
+        await storage.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: a.objectKey,
+            Body: file.buffer,
+            ContentType: mime,
+          }),
+        );
+      else {
+        await mkdir(dir, { recursive: true });
+        await writeFile(dir + a.objectKey, file.buffer);
+      }
+      await this.allowed(u, a, true);
+      return await this.db.attachment.update({
+        where: { id, status: "writing" },
+        data: { status: "ready", mime, size: file.size },
+        select: meta,
+      });
+    } catch (e) {
+      await erase(a.objectKey);
+      await this.db.attachment.updateMany({
+        where: { id, status: "writing" },
+        data: { status: "pending" },
+      });
+      throw e;
+    }
+  }
+  @Get(":kind/:resourceId/list") async list(
+    @Me() u: Actor,
+    @Param() params: unknown,
+  ) {
+    const input = parse(target, params);
+    await this.allowed(u, input);
+    return this.db.attachment.findMany({
+      where: { ...input, status: "ready" },
+      select: meta,
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+  }
+  @Post(":id/ticket") async sign(@Me() u: Actor, @Param("id") id: string) {
+    const a = found(
+      await this.db.attachment.findFirst({ where: { id, status: "ready" } }),
+    );
+    await this.allowed(u, a);
+    const ticket = jwt().sign({ sid: u.sessionId, id }, { expiresIn: "5m" });
+    return { path: "/files/" + id + "/raw?ticket=" + ticket };
+  }
+  @Public() @Get(":id/raw") async download(
+    @Param("id") id: string,
+    @Query("ticket") ticket: string,
+    @Headers("range") range: string | undefined,
+    @Res() res: Response,
+  ) {
+    let sid: string;
+    try {
+      const claims = jwt().verify(ticket);
+      if (claims.id !== id || !claims.sid) throw Error();
+      sid = claims.sid;
+    } catch {
+      throw new UnauthorizedException();
+    }
+    const session = found(
+      await this.db.session.findFirst({
+        where: { id: sid, revoked: null, expires: { gt: new Date() } },
+        include: { user: true },
+      }),
+    );
+    const a = found(
+      await this.db.attachment.findFirst({ where: { id, status: "ready" } }),
+    );
+    await this.allowed(
+      { id: session.userId, role: session.user.role, sessionId: sid },
+      a,
+    );
+    const size = a.size!;
+    let start = 0,
+      end = size - 1;
+    if (range) {
+      const parts = /^bytes=(\d+)-(\d*)$/.exec(range);
+      start = Number(parts?.[1]);
+      end = parts?.[2] ? Math.min(end, Number(parts[2])) : end;
+      if (!parts || start > end) {
+        res
+          .status(416)
+          .set("Content-Range", "bytes */" + size)
+          .end();
+        return;
+      }
+      res
+        .status(206)
+        .set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+    }
+    const bytes = storage
+      ? await (
+          await storage.send(
+            new GetObjectCommand({
+              Bucket: bucket,
+              Key: a.objectKey,
+              Range: "bytes=" + start + "-" + end,
+            }),
+          )
+        ).Body!.transformToByteArray()
+      : (await readFile(dir + a.objectKey)).subarray(start, end + 1);
+    res
+      .set({
+        "Content-Type": a.mime!,
+        "Accept-Ranges": "bytes",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Content-Disposition":
+          'inline; filename="nethoc-' + id + "." + a.mime!.split("/")[1] + '"',
+      })
+      .end(bytes);
+  }
+  @Delete(":id") async remove(@Me() u: Actor, @Param("id") id: string) {
+    const a = found(
+      await this.db.attachment.findFirst({ where: { id, ownerId: u.id } }),
+    );
+    await this.allowed(u, a, true);
+    check(
+      (
+        await this.db.attachment.updateMany({
+          where: { id, status: { in: ["ready", "pending"] } },
+          data: { status: "deleting" },
+        })
+      ).count,
+    );
+    await erase(a.objectKey);
+    await this.db.attachment.delete({ where: { id } });
+    return { ok: true };
+  }
+}

@@ -1,3 +1,4 @@
+import QRCode from 'react-native-qrcode-svg'
 import {router,useLocalSearchParams} from 'expo-router'
 import {useState} from 'react'
 import {Text,View,Switch,Share} from 'react-native'
@@ -22,7 +23,8 @@ export function ClassList({home=false}:{home?:boolean}){
  <TextField placeholder="Tìm lớp học" value={search} onChangeText={v=>{setSearch(v);setSkip(0)}}/>}
  <Button label={teacher?'Tạo lớp học':'Tham gia lớp'} onPress={()=>router.push(teacher?R.LECTURER_CLASS.CREATE:R.STUDENT_CLASS.JOIN)}/>
  {!teacher&&!home&&<Result query={requests} empty="Không có lời mời hoặc yêu cầu">{rows=>rows.map(r=><Card key={r.classId}><Heading>{r.class.name}</Heading>{r.status==='invited'?<Action task={join} label="Nhận lời mời" body={{code:r.class.code}}/>:<Hint>{r.status==='pending'?'Chờ duyệt':'Đã bị từ chối'}</Hint>}</Card>)}</Result>}
-  {home&&<View className="flex-row gap-3"><View className="flex-1"><Button variant="soft" label="Lịch học" onPress={()=>router.push(R.SHARED.CALENDAR)}/></View><View className="flex-1"><Button variant="soft" label="Thông báo" onPress={()=>router.push(R.SHARED.NOTIFICATIONS)}/></View></View>}
+  {home&&!teacher&&<Button label="Bài học ngoại tuyến" variant="ghost" onPress={()=>router.push(R.STUDENT_LESSONS.OFFLINE)}/>}
+ {home&&<View className="flex-row gap-3"><View className="flex-1"><Button variant="soft" label="Lịch học" onPress={()=>router.push(R.SHARED.CALENDAR)}/></View><View className="flex-1"><Button variant="soft" label="Thông báo" onPress={()=>router.push(R.SHARED.NOTIFICATIONS)}/></View></View>}
  {home&&query.data?.[0]&&<Board compact id={query.data[0].id}/>}
  <Heading>{teacher?'Lớp của tôi':'Lớp đã tham gia'}</Heading>
  <Result query={query} empty="Chưa có lớp phù hợp">{rows=>rows.map(c=><Card key={c.id} className="gap-2" onPress={()=>go(teacher?R.LECTURER_CLASS.DETAIL:R.STUDENT_CLASS.DETAIL,c.id)}>
@@ -38,6 +40,7 @@ export function Join(){
  const join=useWrite<{classId:string;status:string}>('/classes/join')
  return <Page title="Tham gia lớp"><Heading>Nhập mã lớp học</Heading><Hint>Nhận mã lớp từ giảng viên của bạn.</Hint>
  <TextField value={code} onChangeText={v=>{join.reset();setCode(v.toUpperCase())}} placeholder="Mã lớp" autoCapitalize="characters"/>
+ <Button variant="soft" label="Quét mã QR" onPress={()=>router.push(R.STUDENT_CLASS.JOIN_QR)}/>
  <Action label="Gửi yêu cầu" task={join} body={{code}} disabled={!code.trim()}/>
  {join.data&&(join.data.status==='active'?<Button label="Vào lớp" onPress={()=>go(R.STUDENT_CLASS.DETAIL,join.data.classId)}/>:<Hint>Đã gửi yêu cầu · Chờ duyệt</Hint>)}
  </Page>
@@ -63,7 +66,7 @@ export function ClassSpace(){
  return <Page title={cls.data?.name??'Thông tin lớp'}><Result query={cls}>{c=><>
  <Card className="gap-2"><Heading>{c.name}</Heading><Hint>{c.subject} · {c.semester} · {c.lecturer.fullName}</Hint>
  <Hint>{c.room} {c.scheduleText}</Hint>
- {teacher&&<><Text className="text-primary font-bold text-[20px]">Mã lớp · {c.code}</Text><Button variant="soft" label="Chia sẻ mã" onPress={()=>void Share.share({message:c.code})}/></>}
+ {teacher&&<><Text className="text-primary font-bold text-[20px]">Mã lớp · {c.code}</Text><QRCode value={c.code} size={132}/><Button variant="soft" label="Chia sẻ mã" onPress={()=>void Share.share({message:c.code})}/></>}
  {c.archived&&<Hint>Đã lưu trữ</Hint>}</Card>
  {teacher?<><Button label="Quản lý sinh viên" onPress={()=>go(R.LECTURER_CLASS.STUDENTS,id)}/>
  {!c.archived&&<Button label="Cài đặt lớp" variant="soft" onPress={()=>go(R.LECTURER_CLASS.SETTINGS,id)}/>}</>:<Roster id={id}/>}

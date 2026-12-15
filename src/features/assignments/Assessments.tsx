@@ -1,3 +1,4 @@
+import { Attachments } from '@/components/ui/Attachments';
 import {useLocalSearchParams} from 'expo-router'
 import {useEffect,useRef,useState} from 'react'
 import {Text,View,Switch} from 'react-native'
@@ -90,7 +91,7 @@ function Essay({w,teacher}:{w:Work;teacher:boolean}){
  <Action task={submit} label="Nộp bài" body={{content,link:link||undefined,requestId}}/>
  </>}
  {w.submissions.map(s=><Card className="gap-3" key={s.id}><Heading>{s.student.fullName}{s.late?' · Nộp muộn':''}</Heading><Text selectable>{s.content}</Text>{s.link&&<Text selectable>{s.link}</Text>}
- {s.grades.map(g=><View key={g.state}><Heading>{g.state==='draft'?'Điểm nháp':g.state==='returned'?'Làm lại':'Điểm'} · {g.score}/10</Heading><Text>{g.feedback}</Text></View>)}
+ <Attachments kind="submission" id={s.id} editable={!teacher&&!s.grades.length}/>{s.grades.map(g=><View key={g.state}><Heading>{g.state==='draft'?'Điểm nháp':g.state==='returned'?'Làm lại':'Điểm'} · {g.score}/10</Heading><Text>{g.feedback}</Text></View>)}
  {teacher&&<Grade s={s}/>}</Card>)}</>
 }
 function Quiz({w,teacher}:{w:Work;teacher:boolean}){

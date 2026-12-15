@@ -1,3 +1,4 @@
+import { Attachments } from '@/components/ui/Attachments';
 import {useLocalSearchParams} from 'expo-router'
 import {useState} from 'react'
 import {Text} from 'react-native'
@@ -43,7 +44,7 @@ function MeetingCard({m,id,teacher}:{m:Meeting;id:string;teacher:boolean}){
 }
 function Decision({item,teacher}:{item:Meeting['leaves'][number];teacher:boolean}){
  const task=useWrite('/leave/'+item.id)
- return <><Text>{item.student.fullName} · {item.reason} · {labels[item.status]}</Text>{item.status==='pending'&&(teacher?<><Action task={task} label="Duyệt nghỉ" body={{status:'approved'}}/><Action task={task} soft label="Từ chối" body={{status:'rejected'}}/></>:<Action task={task} label="Hủy đơn" body={{status:'cancelled'}}/>)}</>
+ return <><Text>{item.student.fullName} · {item.reason} · {labels[item.status]}</Text><Attachments kind="leave" id={item.id} editable={!teacher&&item.status==="pending"}/>{item.status==='pending'&&(teacher?<><Action task={task} label="Duyệt nghỉ" body={{status:'approved'}}/><Action task={task} soft label="Từ chối" body={{status:'rejected'}}/></>:<Action task={task} label="Hủy đơn" body={{status:'cancelled'}}/>)}</>
 }
 function Report({id,risk,teacher}:{id:string;risk:boolean;teacher:boolean}){
  const [from,f]=useState(''),[to,t]=useState(''),[filter,set]=useState(''),[skip,page]=useState(0)

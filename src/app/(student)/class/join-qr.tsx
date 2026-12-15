@@ -1,3 +1,5 @@
+import { Scanner } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { QrCode } from 'lucide-react-native';
 import { Text, View } from 'react-native';
@@ -12,6 +14,9 @@ import { useToastStore } from '@/store';
  * F015-Q — Tham gia lớp — Quét mã QR
  */
 export default function JoinClassQrScreen() {
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Scanner />;
+}
+function DemoScreen() {
   const showToast = useToastStore((s) => s.show);
 
   const simulateScan = (code: string) => {

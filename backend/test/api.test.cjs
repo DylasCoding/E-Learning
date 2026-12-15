@@ -340,82 +340,259 @@ test("quiz attempts never trust client scores, deadlines or forged keys", async 
   );
 });
 
-test('attendance, leave and calculated reports',async()=>{
- const {root,x,a,b,y,join,studentId}=await joined()
- const {studentId:other}=await join(b)
- const m=await api(root+'/sessions',{title:'Class',startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+3600000).toISOString()},x)
- const path='sessions/'+m.id
- const records=[{studentId,status:'absent'},{studentId:other,status:'present'}]
- await api(path+'/attendance',{records:[...records,{studentId:randomUUID(),status:'absent'}]},x,409)
- assert.equal((await api(root+'/sessions',null,x))[0].attendance.length,0)
- await api(path+'/attendance',{records},x)
- assert.equal((await api(root+'/sessions',null,a))[0].attendance.length,1)
- const leave=await api(path+'/leave',{reason:'Sick'},a)
- await api(path+'/leave',{reason:'again'},a,409)
- const decision='leave/'+leave.id
- await api(decision,{status:'approved'},y,404)
- await api(decision,{status:'approved'},x)
- await api(decision,{status:'rejected'},x,409)
- const w=await api(root+'/assignments',essay(),x)
- const sub=await api('assignments/'+w.id+'/submissions',{requestId:'1',content:'Hello'},a)
- await api('submissions/'+sub.id+'/grade',{score:4,feedback:''},x)
- const report=()=>api(root+'/report',null,a)
- assert.equal((await report()).rows[0].average,null)
- await api('submissions/'+sub.id+'/release',{},x)
- const row=(await report()).rows[0]
- assert.equal(row.counts.excused,1)
- assert.equal(row.average,4)
- assert.equal(row.atRisk,true)
- const full=await api(root+'/report',null,x)
- assert.equal(full.submitted,1)
- assert.equal(full.expected,2)
- assert.deepEqual(full.distribution,[1,0,0])
- await api(root+'/report',null,y,404)
- await api(root+'/report?from=bad',null,x,400)
-})
+test("attendance, leave and calculated reports", async () => {
+  const { root, x, a, b, y, join, studentId } = await joined();
+  const { studentId: other } = await join(b);
+  const m = await api(
+    root + "/sessions",
+    {
+      title: "Class",
+      startsAt: new Date().toISOString(),
+      endsAt: new Date(Date.now() + 3600000).toISOString(),
+    },
+    x,
+  );
+  const path = "sessions/" + m.id;
+  const records = [
+    { studentId, status: "absent" },
+    { studentId: other, status: "present" },
+  ];
+  await api(
+    path + "/attendance",
+    { records: [...records, { studentId: randomUUID(), status: "absent" }] },
+    x,
+    409,
+  );
+  assert.equal(
+    (await api(root + "/sessions", null, x))[0].attendance.length,
+    0,
+  );
+  await api(path + "/attendance", { records }, x);
+  assert.equal(
+    (await api(root + "/sessions", null, a))[0].attendance.length,
+    1,
+  );
+  const leave = await api(path + "/leave", { reason: "Sick" }, a);
+  await api(path + "/leave", { reason: "again" }, a, 409);
+  const decision = "leave/" + leave.id;
+  await api(decision, { status: "approved" }, y, 404);
+  await api(decision, { status: "approved" }, x);
+  await api(decision, { status: "rejected" }, x, 409);
+  const w = await api(root + "/assignments", essay(), x);
+  const sub = await api(
+    "assignments/" + w.id + "/submissions",
+    { requestId: "1", content: "Hello" },
+    a,
+  );
+  await api("submissions/" + sub.id + "/grade", { score: 4, feedback: "" }, x);
+  const report = () => api(root + "/report", null, a);
+  assert.equal((await report()).rows[0].average, null);
+  await api("submissions/" + sub.id + "/release", {}, x);
+  const row = (await report()).rows[0];
+  assert.equal(row.counts.excused, 1);
+  assert.equal(row.average, 4);
+  assert.equal(row.atRisk, true);
+  const full = await api(root + "/report", null, x);
+  assert.equal(full.submitted, 1);
+  assert.equal(full.expected, 2);
+  assert.deepEqual(full.distribution, [1, 0, 0]);
+  await api(root + "/report", null, y, 404);
+  await api(root + "/report?from=bad", null, x, 400);
+});
 
-test('private chat, group restrictions, Q&A, calendar and notifications',async()=>{
- const {root,x,a,b,y,join,studentId,cls}=await joined()
- await join(b)
- const direct=await api(root+'/conversations',{peerId:studentId},x)
- const group=await api(root+'/conversations',{},x)
- const path=c=>'conversations/'+c.id+'/messages'
- const body={clientMessageId:randomUUID(),content:'Hello'}
- const msg=await api(path(direct),body,x)
- assert.equal((await api(path(direct),body,x)).id,msg.id)
- await api(path(direct),null,b,404)
- await api(path(group),null,y,404)
- await api('messages/'+msg.id,null,a,404,'DELETE')
- const unread=async()=> (await api('conversations',null,a)).find(c=>c.id===direct.id).unread
- assert.equal(await unread(),true)
- await api('conversations/'+direct.id+'/read',{seq:msg.seq},a)
- assert.equal(await unread(),false)
- const notice=(await api('notifications',null,a)).find(n=>n.event==='message:'+msg.id)
- assert.equal((await api('notifications/'+notice.id+'/read',{},b)).count,0)
- await api('notifications/'+notice.id+'/read',{},a)
- const g=await api(path(group),body,a)
- await api('messages/'+g.id+'/pin',{},a,403)
- await api('messages/'+g.id+'/pin',{},x)
- await api(root,{chatDisabled:true},x,200,'PATCH')
- await api(path(group),body,b,409)
- const now=Date.now()
- const event={title:'Study',startsAt:new Date(now).toISOString(),endsAt:new Date(now+60000).toISOString()}
- const e=await api('events',event,a)
- await api('events',{...event,classId:cls.id},x)
- const range='events?from='+event.startsAt+'&to='+event.endsAt
- assert.ok(!(await api(range,null,b)).some(v=>v.id===e.id))
- await api('events/'+e.id,null,b,404,'DELETE')
- await api('events',{...event,startsAt:event.endsAt},a,400)
- const lesson=await api(root+'/lessons',{title:'Topic',content:'Intro',chapter:'One',order:1,kind:'reading',publishAt:event.startsAt},x)
- const questions='lessons/'+lesson.id+'/questions'
- const q=await api(questions,{content:'How?'},a)
- const ans=await api('questions/'+q.id+'/answers',{content:'Here'},x)
- const answer='answers/'+ans.id
- await api(answer+'/accept',{},a,403)
- await api(answer+'/accept',{},x)
- for(let i=0;i<2;i++)await api(answer+'/vote',{},a)
- assert.equal((await api(questions,null,a))[0].answers[0]._count.votes,1)
- await api(root+'/leave',{},a)
- await api(path(direct),null,a,404)
- await api(questions,null,a,404)
-})
+test("private chat, group restrictions, Q&A, calendar and notifications", async () => {
+  const { root, x, a, b, y, join, studentId, cls } = await joined();
+  await join(b);
+  const direct = await api(root + "/conversations", { peerId: studentId }, x);
+  const group = await api(root + "/conversations", {}, x);
+  const path = (c) => "conversations/" + c.id + "/messages";
+  const body = { clientMessageId: randomUUID(), content: "Hello" };
+  const msg = await api(path(direct), body, x);
+  assert.equal((await api(path(direct), body, x)).id, msg.id);
+  await api(path(direct), null, b, 404);
+  await api(path(group), null, y, 404);
+  await api("messages/" + msg.id, null, a, 404, "DELETE");
+  const unread = async () =>
+    (await api("conversations", null, a)).find((c) => c.id === direct.id)
+      .unread;
+  assert.equal(await unread(), true);
+  await api("conversations/" + direct.id + "/read", { seq: msg.seq }, a);
+  assert.equal(await unread(), false);
+  const notice = (await api("notifications", null, a)).find(
+    (n) => n.event === "message:" + msg.id,
+  );
+  assert.equal(
+    (await api("notifications/" + notice.id + "/read", {}, b)).count,
+    0,
+  );
+  await api("notifications/" + notice.id + "/read", {}, a);
+  const g = await api(path(group), body, a);
+  await api("messages/" + g.id + "/pin", {}, a, 403);
+  await api("messages/" + g.id + "/pin", {}, x);
+  await api(root, { chatDisabled: true }, x, 200, "PATCH");
+  await api(path(group), body, b, 409);
+  const now = Date.now();
+  const event = {
+    title: "Study",
+    startsAt: new Date(now).toISOString(),
+    endsAt: new Date(now + 60000).toISOString(),
+  };
+  const e = await api("events", event, a);
+  await api("events", { ...event, classId: cls.id }, x);
+  const range = "events?from=" + event.startsAt + "&to=" + event.endsAt;
+  assert.ok(!(await api(range, null, b)).some((v) => v.id === e.id));
+  await api("events/" + e.id, null, b, 404, "DELETE");
+  await api("events", { ...event, startsAt: event.endsAt }, a, 400);
+  const lesson = await api(
+    root + "/lessons",
+    {
+      title: "Topic",
+      content: "Intro",
+      chapter: "One",
+      order: 1,
+      kind: "reading",
+      publishAt: event.startsAt,
+    },
+    x,
+  );
+  const questions = "lessons/" + lesson.id + "/questions";
+  const q = await api(questions, { content: "How?" }, a);
+  const ans = await api(
+    "questions/" + q.id + "/answers",
+    { content: "Here" },
+    x,
+  );
+  const answer = "answers/" + ans.id;
+  await api(answer + "/accept", {}, a, 403);
+  await api(answer + "/accept", {}, x);
+  for (let i = 0; i < 2; i++) await api(answer + "/vote", {}, a);
+  assert.equal((await api(questions, null, a))[0].answers[0]._count.votes, 1);
+  await api(root + "/leave", {}, a);
+  await api(path(direct), null, a, 404);
+  await api(questions, null, a, 404);
+});
+
+test("private object intent, sniff, retry, range, ticket and revocation", async () => {
+  const { root, x, a, b } = await joined();
+  const lesson = await api(
+    root + "/lessons",
+    {
+      title: "Media",
+      content: "Test",
+      chapter: "One",
+      order: 1,
+      kind: "reading",
+      publishAt: new Date().toISOString(),
+    },
+    x,
+  );
+  const payload = {
+    kind: "lesson",
+    resourceId: lesson.id,
+    requestId: randomUUID(),
+  };
+  await api("files", payload, a, 403);
+  const intent = await api("files", payload, x);
+  assert.equal(intent.id, (await api("files", payload, x)).id);
+  const path = "files/" + intent.id;
+  const upload = async (bytes) => {
+    const data = new FormData();
+    data.append("file", new Blob([bytes], { type: "image/png" }), "a.png");
+    const r = await fetch(url + "/v1/" + path + "/bytes", {
+      method: "POST",
+      body: data,
+      headers: { authorization: "Bearer " + x },
+    });
+    return r.status;
+  };
+  await api(path + "/ticket", {}, a, 404);
+  assert.equal(await upload("html"), 415);
+  const bytes = fs.readFileSync("../assets/images/favicon.png");
+  assert.equal(await upload(bytes), 201);
+  assert.equal(await upload(bytes), 201);
+  await api(path + "/ticket", {}, b, 404);
+  const { path: link } = await api(path + "/ticket", {}, a);
+  const file = url + "/v1" + link;
+  assert.equal((await fetch(file + "x")).status, 401);
+  const response = await fetch(file);
+  assert.equal(response.status, 200);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  assert.equal(
+    (await fetch(file, { headers: { range: "bytes=0-4" } })).status,
+    206,
+  );
+  await api(root + "/leave", {}, a);
+  assert.equal((await fetch(file)).status, 404);
+  await api(path, null, x, 200, "DELETE");
+});
+
+test("authenticated realtime, persisted ack and scheduled delivery once", async () => {
+  const { io } = require("socket.io-client");
+  const { Delivery } = require("../dist/delivery");
+  const { root, x, a, b, studentId } = await joined();
+  const group = await api(root + "/conversations", {}, x);
+  const sockets = [x, a, b].map((token) =>
+    io(url, {
+      auth: { token },
+      transports: ["websocket"],
+      reconnection: false,
+    }),
+  );
+  try {
+    const [teacher, student, other] = sockets;
+    for (const socket of [teacher, student])
+      assert.equal(
+        await socket.timeout(4000).emitWithAck("join", group.id),
+        true,
+      );
+    assert.equal(
+      await other.timeout(4000).emitWithAck("join", group.id),
+      false,
+    );
+    const changed = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error("No socket event")), 4000);
+      student.once("changed", (id) => {
+        clearTimeout(timer);
+        resolve(id);
+      });
+    });
+    const payload = {
+      id: group.id,
+      body: { content: "Socket", clientMessageId: "socket-test" },
+    };
+    const result = await teacher.timeout(4000).emitWithAck("send", payload);
+    assert.equal(await changed, group.id);
+    assert.equal(
+      (await teacher.timeout(4000).emitWithAck("send", payload)).id,
+      result.id,
+    );
+    assert.equal(
+      (await api("conversations/" + group.id + "/messages", null, a)).messages
+        .length,
+      1,
+    );
+    const scheduled = await api(
+      root + "/announcements",
+      {
+        title: "Scheduled",
+        content: "Future",
+        publishAt: new Date(Date.now() + 60000).toISOString(),
+      },
+      x,
+    );
+    await db.announcement.update({
+      where: { id: scheduled.id },
+      data: { publishAt: new Date() },
+    });
+    await app.get(Delivery).tick();
+    await app.get(Delivery).tick();
+    assert.equal(
+      await db.notification.count({
+        where: { event: "announcement:" + scheduled.id, userId: studentId },
+      }),
+      1,
+    );
+  } finally {
+    sockets.forEach((s) => s.close());
+  }
+});

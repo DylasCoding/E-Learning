@@ -32,6 +32,8 @@ model School {
 }
 
 model User {
+  devices       Device[]
+  attachments   Attachment[]
   leaves        Leave[]
   attendance    Attendance[]
   events        Event[]
@@ -214,14 +216,15 @@ model Note {
 }
 
 model Notification {
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  id        String   @id @default(uuid())
-  event     String
-  title     String
-  path      String
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now())
+  deliveries Delivery[]
+  userId     String
+  user       User       @relation(fields: [userId], references: [id])
+  id         String     @id @default(uuid())
+  event      String
+  title      String
+  path       String
+  read       Boolean    @default(false)
+  createdAt  DateTime   @default(now())
 
   @@unique([userId, event])
   @@index([userId, createdAt])
@@ -444,4 +447,44 @@ model Leave {
   updatedAt DateTime @updatedAt
 
   @@unique([meetingId, studentId])
+}
+
+model Attachment {
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id])
+  id         String   @id @default(uuid())
+  kind       String
+  resourceId String
+  requestId  String
+  objectKey  String   @unique
+  mime       String?
+  size       Int?
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+
+  @@unique([ownerId, requestId])
+  @@index([kind, resourceId])
+}
+
+model Device {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @id
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Delivery {
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id])
+  id             String       @id @default(uuid())
+  token          String
+  state          String
+  ticket         String?
+  tries          Int          @default(0)
+  nextAt         DateTime     @default(now())
+
+  @@unique([notificationId, token])
+  @@index([state, nextAt])
 }

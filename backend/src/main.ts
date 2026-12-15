@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { Devices, Delivery } from "./delivery";
+import { Files } from "./files";
 import { Community, Chat } from "./community";
 import { Learning } from "./learning";
 import { Assessments } from "./assessments";
@@ -79,8 +81,20 @@ class Errors implements ExceptionFilter {
 }
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 240 }])],
-  controllers: [Health, Community, Learning, Assessments, Content, Classes, AuthController],
-  providers: [Chat,
+  controllers: [
+    Health,
+    Devices,
+    Files,
+    Community,
+    Learning,
+    Assessments,
+    Content,
+    Classes,
+    AuthController,
+  ],
+  providers: [
+    Chat,
+    Delivery,
     Db,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     Access,
@@ -93,10 +107,13 @@ export async function createApp() {
   if (
     cfg.NODE_ENV === "production" &&
     (!cfg.WEB_ORIGIN.startsWith("https://") ||
+      !process.env.S3_BUCKET ||
       !process.env.SMTP_URL ||
       !process.env.MAIL_FROM)
   )
-    throw Error("Production needs TLS and email configuration");
+    throw Error(
+      "Production needs TLS, private storage and email configuration",
+    );
   const app = await NestFactory.create(AppModule, {
     logger: ["error", "warn"],
   });
@@ -146,6 +163,7 @@ export async function createApp() {
           .build(),
       ),
     );
+  app.get(Delivery).start(app);
   return app;
 }
 if (require.main === module)

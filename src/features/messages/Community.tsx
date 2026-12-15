@@ -1,3 +1,7 @@
+import {io} from 'socket.io-client'
+import {queryClient} from '@/services/api/query'
+import {APP_CONFIG} from '@/constants/config'
+import { Attachments } from '@/components/ui/Attachments';
 import {router,useLocalSearchParams,type Href} from 'expo-router'
 import {useEffect,useState} from 'react'
 import {Text,View} from 'react-native'
@@ -36,12 +40,21 @@ function MessageCard({item,moderator}:{item:Message;moderator:boolean}){
  const del=useWrite('/messages/'+item.id,undefined,'delete')
  const pin=useWrite('/messages/'+item.id+'/pin')
  return <Card className={mine?'ml-8 gap-2 bg-primary-soft':'mr-8 gap-2'}><Hint>{item.pinned?'Đã ghim · ':''}{item.sender.fullName}</Hint><Text selectable>{item.deleted?'Đã xóa':item.content}</Text>
- {!item.deleted&&<>{mine&&<Action label="Xóa" task={del} soft/>}{moderator&&<Action label={item.pinned?'Bỏ ghim':'Ghim'} task={pin} soft/>}</>}</Card>
+ {!item.deleted&&<><Attachments kind="message" id={item.id} editable={mine}/>{mine&&<Action label="Xóa" task={del} soft/>}{moderator&&<Action label={item.pinned?'Bỏ ghim':'Ghim'} task={pin} soft/>}</>}</Card>
 }
 export function ChatPage(){
  const {id}=useLocalSearchParams<{id:string}>()
  const user=useUser()
  const teacher=user?.role==='lecturer'
+ const accessToken=useAuthStore(s=>s.accessToken)
+ useEffect(()=>{
+ if(!accessToken||!id)return
+ const socket=io(APP_CONFIG.apiBaseUrl.replace(/\/v1\/?$/,''),{auth:{token:accessToken},transports:['websocket']})
+ const sync=()=>void queryClient.invalidateQueries({predicate:q=>String(q.queryKey.at(-1)).startsWith('/conversations')})
+ socket.on('connect',()=>socket.emit('join',id,(ok:boolean)=>{if(ok)sync()}))
+ socket.on('changed',sync)
+ return ()=>{socket.close()}
+ },[id,accessToken])
  const path='/conversations/'+id
  const [before,page]=useState<number>(),[content,set]=useState(''),[key,next]=useState(()=>Date.now().toString())
  const history=useResource<History>(path+'/messages'+(before?'?before='+before:''),!!id,5000)
