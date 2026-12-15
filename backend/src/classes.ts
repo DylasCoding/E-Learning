@@ -255,10 +255,11 @@ export class Classes {
     @Param("id") classId: string,
     @Query() query: unknown,
   ) {
-    const { status, ...p } = parse(
+    const { status, search, ...p } = parse(
       z.strictObject({
         ...page,
         status: z.enum(["active", "pending", "invited"]).optional(),
+        search: z.string().trim().max(120).optional(),
       }),
       query,
     );
@@ -266,11 +267,17 @@ export class Classes {
     if (status && status !== "active") requireRole(u, "lecturer");
     return this.db.enrollment.findMany({
       ...p,
-      where: { classId, status: status ?? "active" },
+      where: {
+        classId,
+        status: status ?? "active",
+        student: search
+          ? { fullName: { contains: search, mode: "insensitive" } }
+          : undefined,
+      },
       include: {
         student: { select: { ...person, studentCode: u.role === "lecturer" } },
       },
-      orderBy: { studentId: "asc" },
+      orderBy: [{ student: { fullName: "asc" } }, { studentId: "asc" }],
     });
   }
   @Post(":id/invite") invite(

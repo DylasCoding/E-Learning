@@ -2,7 +2,7 @@ import { APP_CONFIG } from '@/constants/config';
 import { Redirect , router } from 'expo-router';
 import { Bell, PlaySquare } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import * as Picker from 'expo-image-picker';
 import { errorMessage } from '@/services/api/query';
 import { registerDeviceNotifications } from '@/features/profile/Settings';
@@ -80,8 +80,9 @@ export default function PermissionsScreen(){
   };
 
   return (
-    <ScreenContainer className="bg-background">
-      <View className="flex-1 justify-between px-5 pb-4 pt-2">
+    <ScreenContainer bottomSafeArea className="bg-background">
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between',
+        paddingHorizontal: 20, paddingTop: 8, paddingBottom: Platform.OS === 'web' ? 44 : 12 }}>
         <View className="gap-5">
           <SetupStepHeader
             step={isNotification ? 4 : 5}
@@ -95,7 +96,7 @@ export default function PermissionsScreen(){
             }}
           />
 
-          <View className="gap-1.5">
+          <View className="gap-[8px]">
             <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
               {isNotification ? 'Nhắc bạn đúng lúc' : 'Ảnh, QR & tệp'}
             </Text>
@@ -107,20 +108,20 @@ export default function PermissionsScreen(){
           </View>
 
           {/* Soft blue illustration card matching Figma F007 / F008 */}
-          <View className="rounded-[24px] bg-primary-soft p-6">
-            <View className="gap-3 rounded-[18px] bg-surface p-5">
-              <Text className="text-[11px] font-bold tracking-[0.5px] text-ink-secondary">
+          <View className="h-[176px] rounded-[16px] bg-primary-soft px-[36px] py-[24px]">
+            <View className="h-[128px] gap-[12px] rounded-[12px] bg-surface p-[20px]">
+              <Text className="text-[10px] font-semibold leading-[12px] text-ink-secondary">
                 LỚP HỌC NET HOC
               </Text>
-              <Text className="text-[24px] font-bold tracking-[-0.4px] text-primary">
+              <Text className="text-[24px] font-bold leading-[26px] text-primary">
                 {isNotification ? 'Hôm nay · 20:00' : 'Ảnh + QR + Tệp'}
               </Text>
-              <View className="h-[6px] w-4/5 rounded-full bg-[#dbeafe]" />
+              <View className="h-[6px] w-[78%] rounded-full bg-[#dbeafe]" />
             </View>
           </View>
 
           {/* White permission card with CTA inside (matching Figma F007 & F008) */}
-          <View className="gap-4 rounded-[20px] border border-border bg-surface p-5">
+          <View className="gap-[12px] rounded-[16px] border border-border bg-surface p-[19px]">
             <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft">
               {isNotification ? (
                 <Bell size={22} color={NetHocColors.primary} />
@@ -129,8 +130,8 @@ export default function PermissionsScreen(){
               )}
             </View>
 
-            <View className="gap-1.5">
-              <Text className="text-[18px] font-bold text-ink-primary">
+            <View className="gap-[12px]">
+              <Text className="text-[18px] leading-[26px] font-bold text-ink-primary">
                 {isNotification ? 'Không bỏ lỡ điều quan trọng' : 'Máy ảnh & thư viện'}
               </Text>
               <Text className="text-[14px] leading-[21px] text-ink-secondary">
@@ -144,15 +145,15 @@ export default function PermissionsScreen(){
           </View>
         </View>
 
-        <View className="gap-2.5 pt-3">
-          <Button label="Để sau" variant="outline" disabled={busy} onPress={proceedNext} />
-          <Text className="text-center text-[12px] text-ink-secondary">
+        <View className="gap-[8px] pt-[12px]">
+          <Button label="Để sau" variant="outline" textClassName="font-normal" disabled={busy} onPress={proceedNext} />
+          <Text className="text-center text-[12px] leading-[18px] text-ink-secondary">
             {isNotification
               ? 'Bạn có thể bật thông báo sau trong Cài đặt.'
               : 'Chỉ hỏi quyền máy ảnh hoặc thư viện khi bạn dùng.'}
           </Text>
         </View>
-      </View>
+      </ScrollView>
 
       <ConfirmModal
         visible={promptVisible}

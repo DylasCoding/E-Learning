@@ -1,4 +1,5 @@
-import { ClassSpace , MOCK_CLASS_MEMBERS } from '@/features/classes';
+import { StudentBoard } from '@/features/classes/components/StudentBoard';
+import { MOCK_CLASS_MEMBERS } from '@/features/classes';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -39,7 +40,7 @@ type ClassTab = 'feed' | 'lessons' | 'assignments' | 'members';
  * F016 (Bảng tin lớp) · F018 (Thành viên lớp) · F022 (Modal rời lớp)
  */
 export default function StudentClassDetailScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassSpace />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <StudentBoard />;
 }
 function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();

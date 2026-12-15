@@ -253,7 +253,7 @@ export function LessonEditor() {
   );
 }
 export function Reading({ format = 'default' }: { format?: 'default' | 'reading' | 'pdf' }) {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, fileId } = useLocalSearchParams<{ id: string; fileId?: string }>();
   const teacher = useTeacher();
   const path = '/lessons/' + id;
   const query = useResource<Lesson>(path, !!id);
@@ -308,6 +308,7 @@ export function Reading({ format = 'default' }: { format?: 'default' | 'reading'
               title={l.title}
               seconds={l.progress[0]?.seconds}
               editable={teacher}
+              selectedFile={fileId}
               mediaType={pdf ? 'application/pdf' : undefined}
             />
             {!teacher && l.kind === 'video' && (

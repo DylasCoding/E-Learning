@@ -1,7 +1,7 @@
 import { Image, type ImageProps } from 'expo-image';
 import type { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { cn } from '@/utils';
 
@@ -62,31 +62,43 @@ const TAB_ICONS: Record<
  * Every tab keeps the exact same Figma vector shape between active (#2563EB) and inactive (#475569).
  */
 export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabBarProps) {
+  return <TabItems
+    bottom={insets.bottom}
+    active={state.index}
+    items={state.routes.map((route) => {
+      const { options } = descriptors[route.key];
+      return {
+        name: route.name,
+        label: typeof options.tabBarLabel === 'string' ? options.tabBarLabel : options.title ?? route.name,
+        navigate: () => navigateToTab(route.key),
+      };
+    })}
+  />;
+}
+
+export function TabItems({ items, active, bottom, stacked = false }: {
+  items: { name: string; label: string; navigate: () => void }[];
+  active: number;
+  bottom: number;
+  stacked?: boolean;
+}) {
   return (
     <View
-      className="flex-row items-end border-t border-border bg-surface px-1 pt-2"
-      style={{ paddingBottom: Math.max(insets.bottom, 10) }}>
-      {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
-        const label =
-          typeof options.tabBarLabel === 'string'
-            ? options.tabBarLabel
-            : (options.title ?? route.name);
-
-        const isFocused = state.index === index;
-        const iconSpec = TAB_ICONS[route.name] ?? TAB_ICONS.index;
+      className="flex-row items-center border-t border-border bg-surface"
+      style={{ height: 65 + (Platform.OS === 'web' ? 28 : bottom), paddingBottom: Platform.OS === 'web' ? 28 : bottom }}>
+      {items.map(({ name, label, navigate }, index) => {
+        const isFocused = active === index;
+        const iconSpec = TAB_ICONS[name] ?? TAB_ICONS.index;
         const iconW = iconSpec.width ?? 22;
         const iconH = iconSpec.height ?? 22;
 
         const onPress = () => {
-          if (!isFocused) {
-            navigateToTab(route.key);
-          }
+          if (stacked || !isFocused) navigate();
         };
 
         return (
           <Pressable
-            key={route.key}
+            key={name}
             accessibilityRole="button"
             accessibilityState={isFocused ? { selected: true } : {}}
             onPress={onPress}
@@ -94,7 +106,7 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
             {iconSpec.center ? (
               <View
                 className={cn(
-                  '-mt-5 h-[50px] w-[50px] items-center justify-center rounded-full border bg-surface',
+                  'h-[44px] w-[44px] items-center justify-center rounded-full border bg-surface',
                   isFocused ? 'border-primary/40' : 'border-slate-100'
                 )}
                 style={{
@@ -126,7 +138,7 @@ export function NetHocTabBar({ state, descriptors, navigateToTab, insets }: TabB
 
             <Text
               className={cn(
-                'text-[11px] font-medium',
+                'text-[10px] font-medium',
                 isFocused ? 'font-semibold text-primary' : 'text-ink-secondary'
               )}
               numberOfLines={1}>

@@ -33,6 +33,7 @@ export const ROUTES = {
     ANNOUNCEMENT: '/(student)/class/announcement/[id]',
     SESSION: '/(student)/class/session/[id]',
     MATERIALS: '/(student)/class/materials/[id]',
+    MEMBERS: '/(student)/class/members/[id]',
   },
   // Module 3: Student Lessons routes
   STUDENT_LESSONS: {

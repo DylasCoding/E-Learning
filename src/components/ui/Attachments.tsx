@@ -27,6 +27,7 @@ type Props = {
   seconds?: number;
   files?: Meta[];
   mediaType?: string;
+  selectedFile?: string;
 };
 const web = Platform.OS === 'web';
 function mediaHeaders() {
@@ -95,6 +96,53 @@ export function LocalFile({ uri, mime }: { uri: string; mime: string }) {
     </>
   );
 }
+export async function saveLessonFile(
+  item: Pick<Meta, 'id' | 'mime' | 'size'>,
+  lessonId: string,
+  title?: string,
+  signal?: AbortSignal,
+  onProgress?: (percent: number) => void,
+) {
+  const uid = useAuthStore.getState().user?.id;
+  if (web) {
+    const url = await ticket(item.id);
+    const response = await fetch(url, { headers: mediaHeaders(), signal });
+    if (!response.ok) throw Error();
+    const blob = await response.blob();
+    if (blob.size !== item.size || !uid || useAuthStore.getState().user?.id !== uid) throw Error();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = (title || 'Tai-lieu') + '.' + item.mime.split('/')[1];
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    return;
+  }
+  if (!uid || Paths.availableDiskSpace < item.size + 1048576) throw Error();
+  const dir = new Directory(Paths.document, 'learning-' + uid);
+  dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, item.id + '.' + item.mime.split('/')[1]);
+  try {
+    await File.downloadFileAsync(await ticket(item.id), file, {
+      idempotent: true,
+      headers: mediaHeaders(),
+      signal,
+      onProgress: (e) => onProgress?.(Math.round((100 * e.bytesWritten) / item.size)),
+    });
+    if (file.size !== item.size || uid !== useAuthStore.getState().user?.id) throw Error();
+    new File(dir, item.id + '.json').write(
+      JSON.stringify({
+        title,
+        lessonId,
+        mime: item.mime,
+        uri: file.uri,
+        expires: Date.now() + 7 * 86400000,
+      }),
+    );
+  } catch (e) {
+    if (file.exists) file.delete();
+    throw e;
+  }
+}
 function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   const uid = useAuthStore((s) => s.user?.id);
   const [progress, set] = useState(0);
@@ -130,32 +178,8 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   });
   const save = useMutation({
     mutationFn: async () => {
-      if (!uid || Paths.availableDiskSpace < item.size + 1048576) throw Error();
-      const dir = new Directory(Paths.document, 'learning-' + uid);
-      dir.create({ intermediates: true, idempotent: true });
-      const file = new File(dir, item.id + '.' + item.mime.split('/')[1]);
       abort.current = new AbortController();
-      try {
-        await File.downloadFileAsync(await ticket(item.id), file, {
-          idempotent: true,
-          headers: mediaHeaders(),
-          signal: abort.current.signal,
-          onProgress: (e) => set(Math.round((100 * e.bytesWritten) / item.size)),
-        });
-        if (file.size !== item.size || uid !== useAuthStore.getState().user?.id) throw Error();
-        new File(dir, item.id + '.json').write(
-          JSON.stringify({
-            title: parent.title,
-            lessonId: parent.id,
-            mime: item.mime,
-            uri: file.uri,
-            expires: Date.now() + 7 * 86400000,
-          }),
-        );
-      } catch (e) {
-        if (file.exists) file.delete();
-        throw e;
-      }
+      await saveLessonFile(item, parent.id, parent.title, abort.current.signal, set);
     },
   });
   return (
@@ -267,9 +291,11 @@ export function Attachments(props: Props) {
     <View className="gap-2">
       <Result query={props.files ? { ...query, data: props.files, error: null } : query} empty={props.mediaType ? 'Chưa có tài liệu phù hợp.' : ''}>
         {(files) => {
-          const visible = props.mediaType ? files.filter((file) => file.mime === props.mediaType) : files;
+          const visible = files.filter((file) =>
+            (!props.mediaType || file.mime === props.mediaType) &&
+            (!props.selectedFile || file.id === props.selectedFile));
           return visible.length ? visible.map((f) => <Attachment key={f.id} item={f} parent={props} />)
-            : props.mediaType ? <Hint>Chưa có tài liệu phù hợp.</Hint> : null;
+            : props.mediaType || props.selectedFile ? <Hint>Chưa có tài liệu phù hợp.</Hint> : null;
         }}
       </Result>
       {editable && (

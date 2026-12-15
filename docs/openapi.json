@@ -1951,6 +1951,37 @@
         }
       }
     },
+    "/v1/classes/{id}/materials": {
+      "get": {
+        "operationId": "get_v1_classes_id_materials",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Content"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/classes/{id}/lessons": {
       "get": {
         "operationId": "get_v1_classes_id_lessons",

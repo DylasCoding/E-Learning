@@ -1,14 +1,14 @@
 import { useEvent, useEventListener } from 'expo';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { apiClient } from '@/services/api/client';
 import { ticket, type Meta } from '@/components/ui/Attachments';
 import { useResource } from '@/services/api/resources';
 import { useAuthStore } from '@/store/useAuthStore';
 import { Button } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
-import { Minimize2, Pause, Play, RotateCcw, RotateCw } from 'lucide-react-native';
+import { ArrowLeft, LockKeyhole, UnlockKeyhole, Minimize, Minimize2, Pause, Play, RotateCcw, RotateCw } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -186,6 +186,18 @@ function LandscapeMedia() {
   );
 }
 
+function changeSpeed(player: VideoPlayer) {
+  const speeds = [1, 1.25, 1.5, 2, 0.75];
+  player.playbackRate = speeds[(speeds.indexOf(player.playbackRate) + 1) % speeds.length];
+}
+
+function changeSubtitles(player: VideoPlayer) {
+  const tracks = player.availableSubtitleTracks;
+  const current = player.subtitleTrack;
+  const index = current ? tracks.findIndex((track) => track.label === current.label) : -1;
+  player.subtitleTrack = tracks[index + 1] ?? null;
+}
+
 function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
   media: { uri: string; token: string | null };
   title: string;
@@ -205,25 +217,31 @@ function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const [controlsVisible, setControls] = useState(true);
   const [ended, setEnded] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const speed = useEvent(player, 'playbackRateChange')?.playbackRate ?? player.playbackRate;
+  const captions = useEvent(player, 'subtitleTrackChange');
+  const selected = captions ? captions.subtitleTrack : player.subtitleTrack;
+  const resolution = player.videoTrack?.size.height;
+  const percent = duration > 0 ? Math.min(100, 100 * currentTime / duration) : 0;
   const restored = useRef(false);
   // The native player can change status at the end of a clip.
   const finished = ended || (duration > 0 && Math.max(player.currentTime, currentTime) >= duration - 0.08);
-  const ready = status !== 'error' && (status === 'readyToPlay' || !!position);
+  const ready = status !== 'error' && (status === 'readyToPlay' || finished || duration > 0);
   useEventListener(player, 'playToEnd', () => {
     setEnded(true);
     setControls(true);
   });
   useEffect(() => {
-    if (ready && !restored.current) {
+    if (ready && duration > 0 && !restored.current) {
       restored.current = true;
       if (resume > 0 && resume < duration) player.seekBy(resume);
     }
   }, [duration, player, ready, resume]);
   useEffect(() => {
-    if (!controlsVisible || !isPlaying) return;
+    if (!controlsVisible || !isPlaying || locked) return;
     const hide = setTimeout(() => setControls(false), 3200);
     return () => clearTimeout(hide);
-  }, [controlsVisible, isPlaying]);
+  }, [controlsVisible, isPlaying, locked]);
   useEffect(() => {
     if (!isPlaying) return;
     const timer = setInterval(() => {
@@ -263,43 +281,69 @@ function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
       />
       <Pressable
         accessibilityLabel="Hiện hoặc ẩn điều khiển"
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, controlsVisible && { backgroundColor: 'rgba(0,0,0,0.24)' }]}
         onPress={() => setControls((shown) => !shown)}
       />
       {(controlsVisible || !ready) && (
         <SafeAreaView
           pointerEvents="box-none"
-          style={{ flex: 1, justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 16 }}
+          style={{ flex: 1, justifyContent: 'space-between', paddingTop: 20, paddingBottom: 22 }}
         >
-          <View className="flex-row items-center justify-between gap-4">
-            <Text className="flex-1 text-[15px] font-bold text-white" numberOfLines={2}>{title}</Text>
-            <Pressable onPress={close} className="flex-row items-center gap-1.5 rounded-[10px] bg-black/70 px-3 py-2">
-              <Minimize2 size={16} color={NetHocColors.white} />
-              <Text className="text-[12px] font-semibold text-white">Thu nhỏ</Text>
+          <View className="flex-row items-center gap-[16px] px-[32px]">
+            {!locked && <Pressable accessibilityLabel="Quay lại" hitSlop={12} onPress={close}>
+              <ArrowLeft size={22} color="white" />
+            </Pressable>}
+            <Text className="flex-1 text-[16px] font-semibold text-white" numberOfLines={1}>{title}</Text>
+            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setLocked(!locked)}
+              className="flex-row items-center gap-[16px]">
+              <Text className="text-[12px] text-white">{locked ? 'Mở khóa' : 'Khóa màn hình'}</Text>
+              {locked ? <UnlockKeyhole size={20} color="white" /> : <LockKeyhole size={20} color="white" />}
             </Pressable>
           </View>
-          <View className="items-center justify-center">
+          <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]}>
             {status === 'error' ? <Button label="Không thể phát video · Thử lại" onPress={retry} /> : !ready
-              ? <Text className="text-white">Đang tải video…</Text> : (
-              <View className="flex-row items-center gap-8">
-                <Pressable accessibilityRole="button" accessibilityLabel="Lùi 10 giây" onPress={() => seek(-10)} className="h-12 w-12 items-center justify-center rounded-full bg-black/55">
-                  <RotateCcw size={22} color={NetHocColors.white} />
+              ? <Text className="text-white">Đang tải video…</Text> : !locked && (
+              <View className="w-[324px] max-w-[92%] flex-row items-center justify-between">
+                <Pressable accessibilityRole="button" accessibilityLabel="Lùi 10 giây" hitSlop={8}
+                  onPress={() => seek(-10)} className="flex-row items-center gap-2">
+                  <RotateCcw size={22} color="white" />
+                  <Text className="text-[24px] font-semibold text-white">10s</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Tạm dừng' : 'Phát video'} onPress={togglePlayback} className="h-16 w-16 items-center justify-center rounded-full bg-primary">
-                  {isPlaying ? <Pause size={30} color={NetHocColors.white} /> : <Play size={30} color={NetHocColors.white} />}
+                <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Tạm dừng' : 'Phát video'}
+                  hitSlop={12} onPress={togglePlayback}>
+                  {isPlaying ? <Pause size={32} color="white" /> : <Play size={32} color="white" />}
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Tiến 10 giây" onPress={() => seek(10)} className="h-12 w-12 items-center justify-center rounded-full bg-black/55">
-                  <RotateCw size={22} color={NetHocColors.white} />
+                <Pressable accessibilityRole="button" accessibilityLabel="Tiến 10 giây" hitSlop={8}
+                  onPress={() => seek(10)} className="flex-row items-center gap-2">
+                  <Text className="text-[24px] font-semibold text-white">10s</Text>
+                  <RotateCw size={22} color="white" />
                 </Pressable>
               </View>
             )}
           </View>
-          <View className="gap-2">
-            <View className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
-              <View className="h-full rounded-full bg-primary" style={{ width: `${duration > 0 ? Math.min(100, 100 * currentTime / duration) : 0}%` }} />
+          {!locked && <View>
+            <View className="flex-row items-center justify-between px-[32px]">
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => changeSpeed(player)}>
+                <Text className="text-[13px] text-white">Tốc độ {speed}×</Text>
+              </Pressable>
+              {!!resolution && <Text className="text-[13px] text-white">Chất lượng {resolution}p</Text>}
+              <Pressable disabled={!player.availableSubtitleTracks.length} hitSlop={10} onPress={() => changeSubtitles(player)}>
+                <Text className="text-[13px] text-white">Phụ đề: {selected?.label || 'Tắt'}</Text>
+              </Pressable>
+              <Pressable accessibilityLabel="Thu nhỏ" accessibilityRole="button" hitSlop={12} onPress={close}>
+                <Minimize size={20} color="white" />
+              </Pressable>
             </View>
-            <Text className="text-[12px] font-semibold text-white">{stamp(currentTime)} / {stamp(duration)}</Text>
-          </View>
+            <Pressable onPress={close} className="mb-[18px] mt-[10px] self-start pl-[16px]">
+              <Text className="text-[13px] text-white">{stamp(currentTime)} / {stamp(duration)}</Text>
+            </Pressable>
+            <View className="h-[2px] w-full bg-white/70">
+              <View className="h-full items-end justify-center bg-primary" style={{ width: `${percent}%` }}>
+                <View className="h-[16px] w-[16px] rounded-full border-[4px] border-white bg-primary"
+                  style={{ transform: [{ translateX: 8 }] }} />
+              </View>
+            </View>
+          </View>}
         </SafeAreaView>
       )}
     </View>

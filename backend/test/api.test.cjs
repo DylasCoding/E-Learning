@@ -604,6 +604,16 @@ test("private object intent, sniff, retry, range, ticket and revocation", async 
   assert.equal(await upload(bytes), 201);
   assert.equal(await upload(bytes), 201);
   await api(path + "/ticket", {}, b, 404);
+  const library = root + "/materials";
+  await api(library, null, b, 404);
+  const [material] = await api(library, null, a);
+  assert.equal(material.id, intent.id);
+  assert.equal(material.lesson.chapter.title, "One");
+  assert.ok(!("objectKey" in material));
+  const students = await api(root + "/enrollments?search=demo", null, a);
+  assert.equal(students.length, 1);
+  assert.ok(!("studentCode" in students[0].student));
+  assert.deepEqual(await api(root + "/enrollments?search=none", null, a), []);
   const { path: link } = await api(path + "/ticket", {}, a);
   const file = url + "/v1" + link;
   const headers = { authorization: "Bearer " + a };
@@ -630,6 +640,7 @@ test("private object intent, sniff, retry, range, ticket and revocation", async 
     206,
   );
   await api(root + "/leave", {}, a);
+  await api(library, null, a, 404);
   assert.equal((await fetch(file, { headers })).status, 404);
   await api(path, null, x, 200, "DELETE");
 });

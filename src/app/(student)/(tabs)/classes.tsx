@@ -4,7 +4,7 @@ import { Result, Action } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Archive, BookOpen, MoreVertical } from 'lucide-react-native';
+import { Archive, BookOpen } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -15,10 +15,7 @@ import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
 import { cn } from '@/utils';
 
-const COVER_IMAGES = [
-  require('@/assets/figma/class-cover-1.png'),
-  require('@/assets/figma/class-cover-2.png'),
-];
+const CLASS_COVER = require('@/assets/figma/class-cover-1.png');
 
 /**
  * F014 — Danh sách lớp của tôi khớp Figma node 759:18501
@@ -68,25 +65,25 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}>
-        <View className="gap-4 px-5 pt-2">
+        <View className="gap-[20px] px-[20px]">
           {/* Top borderless header row matching Figma F014 */}
-          <View className="h-11 flex-row items-center justify-between">
-            <Text className="pl-2 text-[16px] font-bold text-ink-primary">Lớp của tôi</Text>
+          <View className="h-[56px] flex-row items-center justify-between">
+            <Text className="pl-[36px] text-[14px] font-semibold text-ink-primary">Lớp của tôi</Text>
             <Pressable
               onPress={() => router.push(ROUTES.STUDENT_CLASS.JOIN_QR)}
               hitSlop={8}
-              className="h-9 w-9 items-center justify-center">
-              <MoreVertical size={20} color={NetHocColors.textMuted} />
+              className="h-9 w-[24px] items-center justify-center">
+              <Image source={require('@/assets/figma/class-options.svg')} style={{ width: 4, height: 20 }} />
             </Pressable>
           </View>
 
-          <View className="gap-1.5">
-            <Text className="text-[28px] font-bold tracking-[-0.6px] text-ink-primary">
+          <View className="-mt-[4px] gap-[20px]">
+            <Text className="text-[26px] leading-[38px] font-semibold text-ink-primary">
               Lớp học của bạn
             </Text>
-            <Text className="text-[14px] text-ink-secondary">
+            {tab === 'active' && <Text className="text-[14px] leading-[20px] text-ink-secondary">
               {count(activeClasses.length)} lớp đang học{demo ? ' · Học kỳ I' : semester ? ' · ' + semester : ''}
-            </Text>
+            </Text>}
           </View>
 
           <Button
@@ -95,16 +92,16 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
           />
 
           {/* Clean underline tabs matching Figma F014 */}
-          <View className="flex-row border-b border-border pt-1">
+          <View className="h-[39px] flex-row border-b border-border">
             <Pressable
               onPress={() => select('active')}
               className={cn(
-                'flex-1 items-center border-b-2 pb-3',
+                'flex-1 items-center justify-center border-b-[3px]',
                 tab === 'active' ? 'border-primary' : 'border-transparent'
               )}>
               <Text
                 className={cn(
-                  'text-[14px] font-semibold',
+                  'text-[12px] font-semibold',
                   tab === 'active' ? 'text-primary' : 'text-ink-secondary'
                 )}>
                 Đang học ({count(activeClasses.length)})
@@ -114,12 +111,12 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
             <Pressable
               onPress={() => select('archived')}
               className={cn(
-                'flex-1 items-center border-b-2 pb-3',
+                'flex-1 items-center justify-center border-b-[3px]',
                 tab === 'archived' ? 'border-primary' : 'border-transparent'
               )}>
               <Text
                 className={cn(
-                  'text-[14px] font-semibold',
+                  'text-[12px] font-semibold',
                   tab === 'archived' ? 'text-primary' : 'text-ink-secondary'
                 )}>
                 Đã lưu trữ ({count(archivedClasses.length)})
@@ -166,8 +163,8 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
               />
             </Card>
           ) : (
-            <View className="gap-4 pt-1">
-              {visibleClasses.map((cls, idx) => {
+            <View className="gap-[20px]">
+              {visibleClasses.map((cls) => {
                 const { todoCount } = cls;
 
                 return (
@@ -181,29 +178,33 @@ function ClassCatalog({ initiallyArchived }: { initiallyArchived: boolean }) {
                     }
                     className="gap-3 rounded-[20px] bg-surface p-4 active:opacity-90">
                     <Image
-                      source={COVER_IMAGES[idx % COVER_IMAGES.length]}
-                      style={{ width: '100%', height: 140, borderRadius: 14 }}
+                      source={CLASS_COVER}
+                      style={{ width: '100%', height: 104, borderRadius: 12 }}
                       contentFit="cover"
                     />
 
-                    <View className="gap-1">
-                      <Text className="text-[18px] font-bold text-ink-primary">{cls.name}</Text>
-                      <Text className="text-[13px] text-ink-secondary">
-                        {cls.subject} · {cls.lecturerName}
+                    <View className="gap-[12px]">
+                      <Text className="text-[18px] leading-[26px] font-semibold text-ink-primary">{cls.name}</Text>
+                      <Text className="text-[12px] leading-[17px] text-ink-secondary">
+                        {cls.subject} · {tab === 'archived' && cls.semester ? cls.semester + ' · ' : ''}{cls.lecturerName}
                       </Text>
                     </View>
 
-                    <Badge
-                      label={
+                    <Badge className="py-[6px]" textClassName="leading-[13px]"
+                      label={tab === 'archived' ? 'Đã lưu trữ · Chỉ xem' :
                         todoCount > 0 ? `${todoCount} bài tập chưa làm` : 'Không có bài tập mới'
                       }
-                      tone={todoCount > 0 ? 'primary' : 'success'}
+                      tone={tab === 'archived' ? 'warning' : todoCount > 0 ? 'primary' : 'success'}
                     />
 
-                    <Text className="text-[13px] font-semibold text-primary">Vào lớp học →</Text>
+                    <Text className="text-[12px] leading-[17px] text-primary">{tab === 'archived' ? 'Xem tài liệu đã lưu →' : 'Vào lớp học →'}</Text>
                   </Pressable>
                 );
               })}
+              {tab === 'archived' && <View className="gap-3 rounded-[20px] bg-primary-soft p-4">
+                <Text className="text-[14px] font-semibold text-ink-primary">Lớp đã kết thúc</Text>
+                <Text className="text-[14px] leading-[20px] text-ink-secondary">Bạn có thể xem lại bài học và tài liệu. Không thể gửi bài tập hoặc bình luận mới.</Text>
+              </View>}
             </View>
           )}
           {!demo && skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}

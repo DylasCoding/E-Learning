@@ -24,7 +24,7 @@ export function ScreenContainer({
   ...props
 }: ScreenContainerProps) {
   const insets = useSafeAreaInsets();
-  const topInset = safeArea ? Math.max(insets.top, Platform.OS === 'web' ? 8 : 0) : 0;
+  const topInset = safeArea ? Math.max(insets.top, Platform.OS === 'web' ? 44 : 0) : 0;
   const bottomInset = bottomSafeArea ? insets.bottom : 0;
 
   return (

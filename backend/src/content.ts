@@ -95,6 +95,7 @@ export class Content {
     await access(this.db, u, classId);
     return this.db.announcement.findMany({
       where: { classId, ...visible(u) },
+      include: { _count: { select: { comments: true } } },
       orderBy: [{ pinned: "desc" }, { publishAt: "desc" }, { id: "asc" }],
       ...parse(z.strictObject(page), q),
     });
@@ -162,6 +163,37 @@ export class Content {
         data: { ...data, announcementId, authorId: u.id },
       });
     });
+  }
+  @Get("classes/:id/materials") async materials(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+  ) {
+    await access(this.db, u, classId);
+    const lessons = await this.db.lesson.findMany({
+      where: { chapter: { classId, class: scope(u) }, ...visible(u) },
+      select: { id: true, title: true, chapter: { select: { title: true } } },
+    });
+    const byId = new Map(lessons.map((item) => [item.id, item]));
+    const materials = await this.db.attachment.findMany({
+      where: {
+        kind: "lesson",
+        resourceId: { in: lessons.map((item) => item.id) },
+        status: "ready",
+        mime: { in: ["application/pdf", "image/jpeg", "image/png"] },
+      },
+      select: {
+        id: true,
+        resourceId: true,
+        mime: true,
+        size: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    });
+    return materials.map(({ resourceId, ...file }) => ({
+      ...file,
+      lesson: byId.get(resourceId),
+    }));
   }
   @Get("classes/:id/lessons") async lessons(
     @Me() u: Actor,

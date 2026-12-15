@@ -36,7 +36,7 @@ export function AuthTopBar({ rightLabel, onBack }: AuthTopBarProps) {
         />
       </Pressable>
 
-      <Text className="text-[13px] font-medium text-ink-secondary">{rightLabel}</Text>
+      <Text className="text-[12px] font-medium text-ink-secondary">{rightLabel}</Text>
     </View>
   );
 }

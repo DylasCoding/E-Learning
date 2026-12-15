@@ -22,8 +22,8 @@ type AssignmentTab = 'todo' | 'submitted' | 'overdue';
  * Khớp từng chi tiết Figma node 759:23577
  */
 export default function StudentAssignmentsScreen() {
-  const { status } = useLocalSearchParams<{ status?: string }>();
-  return <AssignmentCatalog key={status} initialTab={status === 'submitted' ? 'submitted' : 'todo'} />;
+  const { status, classId } = useLocalSearchParams<{ status?: string; classId?: string }>();
+  return <AssignmentCatalog key={String(status) + classId} initialClass={classId} initialTab={status === 'submitted' ? 'submitted' : 'todo'} />;
 }
 
 type CatalogAssignment = {
@@ -38,11 +38,11 @@ type CatalogAssignment = {
   maxScore: number;
 };
 
-function AssignmentCatalog({ initialTab }: { initialTab: AssignmentTab }) {
+function AssignmentCatalog({ initialTab, initialClass }: { initialTab: AssignmentTab; initialClass?: string }) {
   const demo = APP_CONFIG.useMockApi;
   const [tab, setTab] = useState<AssignmentTab>(initialTab);
   const [skip, setSkip] = useState(0);
-  const [classFilterIdx, setClassFilterIdx] = useState(0);
+  const [filterId, setFilterId] = useState(initialClass || 'all');
 
   const studentId = useMockDbStore(s => s.studentId);
   const assignments = useMockDbStore((s) => s.assignments);
@@ -79,7 +79,9 @@ function AssignmentCatalog({ initialTab }: { initialTab: AssignmentTab }) {
     { id: 'all', label: 'Tất cả lớp học' },
     ...(realClasses.data ?? []).map((c) => ({ id: c.id, label: c.name })),
   ];
-  const activeFilter = filterOptions[classFilterIdx % filterOptions.length];
+  const activeFilter = filterOptions.find((option) => option.id === filterId) ?? {
+    id: filterId, label: 'Lớp đã chọn',
+  };
   const query = useResource<(Omit<CatalogAssignment, 'type' | 'dueDateLabel' | 'maxScore'> & {
     kind: CatalogAssignment['type']; dueAt: string;
   })[]>(
@@ -152,7 +154,7 @@ function AssignmentCatalog({ initialTab }: { initialTab: AssignmentTab }) {
           <View className="gap-1.5">
             <Text className="text-[13px] font-semibold text-ink-primary">Lọc theo lớp</Text>
             <Pressable
-              onPress={() => { setSkip(0); setClassFilterIdx((i) => (i + 1) % filterOptions.length); }}
+              onPress={() => { setSkip(0); setFilterId(filterOptions[(filterOptions.indexOf(activeFilter) + 1) % filterOptions.length].id); }}
               className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-4">
               <Text className="text-[14px] text-ink-primary" numberOfLines={1}>
                 {activeFilter.label}

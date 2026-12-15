@@ -196,6 +196,7 @@ async function main() {
         .first()
         .waitFor();
       assert.equal(new URL(page.url()).pathname, '/profile');
+      await screenshot(page, account === 'x' ? 'F101-current' : 'F094-current');
       console.log(account, 'profile restored');
       return page;
     }
@@ -227,7 +228,9 @@ async function main() {
     await x.getByText('Tạo lớp thành công', { exact: true }).waitFor();
     const code = await x.getByLabel('Mã lớp', { exact: true }).innerText();
     assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/);
+    await x.setViewportSize({ width: 390, height: 865 });
     await screenshot(x, 'F054-current');
+    await x.setViewportSize({ width: 390, height: 844 });
     if (evidence) require('node:fs').writeFileSync(resolve(evidence, 'fixture.json'), JSON.stringify({ title, code }));
     await click(x, 'Vào lớp →');
     await click(a, 'Lớp học');
@@ -237,7 +240,10 @@ async function main() {
     await a.getByText(title, { exact: true }).waitFor();
     await screenshot(a, 'F015-current');
     await click(a, 'Xác nhận tham gia');
-    await a.getByText('Chờ giảng viên duyệt', { exact: true }).waitFor();
+    await a.getByText('Đang chờ giảng viên duyệt', { exact: true }).waitFor();
+    await a.getByText('Yêu cầu đã được gửi', { exact: true }).waitFor();
+    await a.getByText('Vào lớp, bắt đầu học.', { exact: true }).scrollIntoViewIfNeeded();
+    await a.getByLabel('Mã lớp', { exact: true }).press('Home');
     await screenshot(a, 'F015-pending-current');
     await click(x, 'Quản lý sinh viên');
     await click(x, 'Duyệt');
@@ -252,6 +258,25 @@ async function main() {
     console.log('G1 approved and reloaded');
     const cid = new URL(a.url()).pathname.split('/').pop();
     const space = base + '/class/' + cid;
+    await a.getByText('Bảng tin đang chờ bạn', { exact: true }).waitFor();
+    await screenshot(a, 'F016-empty-current');
+    await click(a, 'Thành viên');
+    await a.getByText('Bạn · Sinh viên', { exact: true }).waitFor();
+    await screenshot(a, 'F018-current');
+    await fill(a, 'Tìm tên thành viên', 'No such person');
+    await a.getByText('Không tìm thấy sinh viên', { exact: true }).waitFor();
+    await fill(a, 'Tìm tên thành viên', 'Demo A');
+    await a.getByText('Bạn · Sinh viên', { exact: true }).waitFor();
+    await a.goto(space);
+    await a.getByRole('button', { name: 'Tùy chọn lớp học' }).click();
+    await a.getByText('Rời lớp học này?', { exact: true }).waitFor();
+    await screenshot(a, 'F022-current');
+    await click(a, 'Hủy');
+    await click(a, 'Tài liệu lớp →');
+    await a.getByText('Chưa có tài liệu chia sẻ', { exact: true }).waitFor();
+    await screenshot(a, 'F021-empty-current');
+    await click(a, 'Về bảng tin lớp');
+    await a.getByText('Bảng tin lớp', { exact: true }).waitFor();
     await x.goto(space);
     await click(x, 'Đăng thông báo');
     await fill(x, 'Tiêu đề', 'Welcome');
@@ -259,6 +284,8 @@ async function main() {
     await click(x, 'Đăng');
     await x.getByText('Welcome', { exact: true }).waitFor();
     await a.goto(space);
+    await a.getByText('Welcome', { exact: true }).waitFor();
+    await screenshot(a, 'F016-current');
     await click(a, 'Welcome');
     await a.getByText('Chi tiết thông báo', { exact: true }).waitFor();
     await fill(a, 'Viết bình luận cho lớp...', 'Thanks for the announcement');
@@ -302,11 +329,23 @@ async function main() {
     }
     await a.goto(space);
     await a.getByText('Welcome', { exact: true }).waitFor();
+    await a.getByText('1 bình luận · Xem thông báo →', { exact: true }).waitFor();
+    await click(a, 'Tài liệu lớp →');
+    await a.getByText('Intro.pdf', { exact: true }).waitFor();
+    await screenshot(a, 'F021-current');
+    await a.getByRole('tab', { name: 'PDF', exact: true }).click();
+    assert.equal(await a.getByText('Intro.png', { exact: true }).count(), 0);
+    const materialDownload = a.waitForEvent('download');
+    await a.getByRole('button', { name: 'Tải Intro.pdf' }).click();
+    assert.equal((await materialDownload).suggestedFilename(), 'Intro.pdf');
+    await a.goto(space);
     await click(a, 'Bài học');
     await a.getByText('Bài học của lớp', { exact: true }).waitFor();
     await a.getByText('Intro', { exact: true }).waitFor();
     await screenshot(a, 'F023-current');
     await click(a, 'Intro');
+    await a.getByRole('button', { name: 'Đánh dấu đã học', exact: true }).waitFor();
+    await screenshot(a, 'F026-current');
     const imageRequest = a.waitForResponse((r) => r.url().includes('/raw?ticket='));
     await a.getByText(/^image\/png · /).click();
     assert.equal((await imageRequest).status(), 200);
@@ -370,6 +409,15 @@ async function main() {
       await a.goto(base + '/lessons/video-landscape/' + lessonId);
       await a.getByRole('button', { name: 'Phát video' }).waitFor();
       await screenshot(a, 'F025-current');
+      await a.getByRole('button', { name: 'Khóa màn hình' }).click();
+      assert.equal(await a.getByRole('button', { name: 'Phát video' }).count(), 0);
+      await a.getByRole('button', { name: 'Mở khóa' }).click();
+      await a.getByRole('button', { name: 'Tốc độ 1×' }).click();
+      await a.getByRole('button', { name: 'Tốc độ 1.25×' }).waitFor();
+      await a.mouse.click(100, 130);
+      await a.getByRole('button', { name: 'Thu nhỏ' }).waitFor({ state: 'hidden' });
+      await screenshot(a, 'F025-hidden-current');
+      await a.mouse.click(100, 130);
       const play = a.getByRole('button', { name: 'Phát video' });
       await play.waitFor();
       const video = a.locator('video');
@@ -419,6 +467,7 @@ async function main() {
     await click(a, 'Về danh sách bài tập');
     await click(a, title + ' essay');
     await a.getByText('Student essay', { exact: true }).and(a.locator(':not([inert] *)')).first().waitFor();
+    await screenshot(a, 'F032-sent-current');
     const attachment = a.getByRole('button', { name: /^application\/pdf · / });
     await attachment.waitFor();
     const submittedBytes = a.waitForResponse((r) => r.url().includes('/raw?ticket='));
@@ -463,6 +512,7 @@ async function main() {
     await button(a, 'A');
     await button(a, 'Nộp bài kiểm tra');
     await a.getByText('Chờ công bố', { exact: true }).last().waitFor();
+    await screenshot(a, 'F043-current');
     await button(x, 'Công bố kết quả');
     await x.getByText('Công bố kết quả', { exact: true }).waitFor({ state: 'detached' });
     await a.reload();
@@ -492,6 +542,7 @@ async function main() {
     await x.goto(space);
     await button(x, 'Báo cáo lớp');
     await x.getByText(/Trung bình · 9.00/).waitFor();
+    await screenshot(x, 'F083-current');
     await a.goto(base + '/grades/' + cid);
     await a.getByText('Chi tiết điểm lớp', { exact: true }).waitFor();
     await a.getByText('9,0', { exact: true }).waitFor();
