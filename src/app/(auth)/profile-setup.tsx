@@ -1,3 +1,6 @@
+import { useWrite } from '@/services/api/resources';
+import { errorMessage } from '@/services/api/query';
+import type { AuthUser } from '@/features/auth/types';
 import { APP_CONFIG } from '@/constants/config';
 import { Redirect , router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -18,25 +21,29 @@ const YEARS = ['Năm 1', 'Năm 2', 'Năm 3', 'Năm 4'] as const;
  * F011 (Hồ sơ sinh viên) & F012 (Hồ sơ giảng viên) — Thiết lập · 3 / 5 khớp Figma node 759:26216
  */
 export default function ProfileSetupScreen(){
-  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
-}
-function DemoSetup() {
+  const demo = APP_CONFIG.useMockApi;
+  const user = useAuthStore((s) => s.user);
+  const hydrated = useAuthStore((s) => s.hydrated);
   const draft = useAuthStore((s) => s.onboardingDraft);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
 
-  const isLecturer = draft.role === 'lecturer';
+  const isLecturer = (demo ? draft.role : user?.role) === 'lecturer';
+  const profile = useWrite<AuthUser>('/users/me', (saved) => {
+    useAuthStore.setState({ user: saved });
+    router.push(ROUTES.AUTH.PERMISSIONS);
+  }, 'patch');
 
   const [fullName, setFullName] = useState(
-    draft.fullName || (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh')
+    draft.fullName || user?.fullName || (demo ? isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh' : '')
   );
   const [dob, setDob] = useState('15 / 08 / 2005');
   const [yearIdx, setYearIdx] = useState(3);
   const [className, setClassName] = useState(
-    draft.department || (isLecturer ? 'Khoa Khoa học Máy tính' : 'UX/UI · 23ITB')
+    draft.department || user?.department || (demo ? isLecturer ? 'Khoa Khoa học Máy tính' : 'UX/UI · 23ITB' : '')
   );
-  const [optionalCode, setOptionalCode] = useState('UX23UI');
+  const [optionalCode, setOptionalCode] = useState(demo ? 'UX23UI' : user?.studentCode ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [avatarSheetOpen, setAvatarSheetOpen] = useState(false);
   const [photoDenied, setPhotoDenied] = useState(false);
@@ -49,14 +56,29 @@ function DemoSetup() {
     />
   );
 
+  if (!demo && !hydrated) return null;
+  if (!demo && !user) return <Redirect href={ROUTES.AUTH.LOGIN} />;
+  if (!demo && !draft.school) return <Redirect href={ROUTES.AUTH.SCHOOL} />;
+
   const handleSave = () => {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Vui lòng nhập họ và tên.';
-    if (!className.trim()) next.className = isLecturer ? 'Vui lòng nhập khoa / bộ môn.' : 'Vui lòng nhập lớp.';
+    if (demo && !className.trim()) next.className = isLecturer ? 'Vui lòng nhập khoa / bộ môn.' : 'Vui lòng nhập lớp.';
 
     setErrors(next);
     if (Object.keys(next).length > 0) {
       showPreset('required');
+      return;
+    }
+
+    if (!demo) {
+      profile.mutate({
+        fullName: fullName.trim(),
+        department: className.trim() || undefined,
+        studentCode: !isLecturer ? optionalCode.trim() || undefined : undefined,
+        schoolId: draft.schoolId,
+        schoolRequest: draft.schoolId ? undefined : draft.school.trim(),
+      });
       return;
     }
 
@@ -84,6 +106,7 @@ function DemoSetup() {
               {/* Horizontal Avatar Card + Title matching Figma F011 */}
               <View className="flex-row items-center gap-4">
                 <Pressable
+                  disabled={!demo}
                   onPress={() => setAvatarSheetOpen(true)}
                   className="items-center gap-2 rounded-[16px] border border-border bg-surface px-4 py-3.5 active:bg-slate-50">
                   <Avatar name={fullName || 'MA'} size="lg" />
@@ -128,7 +151,7 @@ function DemoSetup() {
                   errorText={errors.fullName || undefined}
                 />
 
-                {!isLecturer ? (
+                {demo && !isLecturer ? (
                   <TextField
                     label="Ngày sinh"
                     value={dob}
@@ -160,7 +183,7 @@ function DemoSetup() {
                 ) : (
                   <>
                     <View className="flex-row gap-3">
-                      <View className="w-[42%] gap-1.5">
+                      {demo && <View className="w-[42%] gap-1.5">
                         <Text className="text-[13px] font-semibold text-ink-primary">Năm học</Text>
                         <Pressable
                           onPress={() => setYearIdx((i) => (i + 1) % YEARS.length)}
@@ -168,7 +191,7 @@ function DemoSetup() {
                           <Text className="text-[14px] text-ink-primary">{YEARS[yearIdx]}</Text>
                           <ChevronDown size={16} color={NetHocColors.primary} />
                         </Pressable>
-                      </View>
+                      </View>}
 
                       <View className="flex-1">
                         <TextField
@@ -182,13 +205,13 @@ function DemoSetup() {
                     </View>
 
                     <TextField
-                      label="Mã lớp (không bắt buộc)"
+                      label={demo ? "Mã lớp (không bắt buộc)" : "Mã sinh viên"}
                       value={optionalCode}
                       onChangeText={(v) => setOptionalCode(v.toUpperCase())}
                       autoCapitalize="characters"
-                      maxLength={6}
+                      maxLength={demo ? 6 : 64}
                       leftIcon={userIcon}
-                      helperText="6 ký tự do giảng viên cung cấp. Có thể thêm sau."
+                      helperText={demo ? "6 ký tự do giảng viên cung cấp. Có thể thêm sau." : undefined}
                     />
                   </>
                 )}
@@ -196,7 +219,8 @@ function DemoSetup() {
             </View>
 
             <View className="pt-6">
-              <Button label="Lưu" onPress={handleSave} />
+              {profile.error && <Text accessibilityRole="alert" className="pb-2 text-danger">{errorMessage(profile.error)}</Text>}
+              <Button label="Lưu" loading={profile.isPending} onPress={handleSave} />
             </View>
           </View>
         </ScrollView>

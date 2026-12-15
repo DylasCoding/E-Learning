@@ -1,22 +1,35 @@
-import { LearningView , MOCK_CLASS_GRADES } from '@/features/grades';
+import { MOCK_CLASS_GRADES, type ReportData } from '@/features/grades';
+import { useClass } from '@/features/classes/services';
+import { useResource } from '@/services/api/resources';
+import { Result } from '@/components/layout/Resource';
+import { Card, EmptyState, SkeletonCard , Badge } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge } from '@/components/ui';
 
 /**
  * F046 — Chi tiết điểm một lớp
  */
 export default function ClassGradeDetailScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const cls = MOCK_CLASS_GRADES.find((c) => c.id === id) ?? MOCK_CLASS_GRADES[0];
-
+  const course = useClass(demo ? '' : id ?? '');
+  const report = useResource<ReportData>('/classes/' + id + '/report', !demo && !!id);
+  const entry = report.data?.rows[0];
+  const mockClass = MOCK_CLASS_GRADES.find((c) => c.id === id) ?? MOCK_CLASS_GRADES[0];
+  const name = demo ? mockClass.className : report.data?.className ?? '';
+  const lecturer = demo ? mockClass.lecturerName : course.data?.lecturer.fullName;
+  const average = (demo ? mockClass.average : entry?.average) ?? null;
+  const components = demo
+    ? mockClass.components.map((c) => ({ ...c, meta: 'Trọng số ' + c.weight + ' · ' + c.date }))
+    : (entry?.grades ?? []).map((c) => ({
+      ...c,
+      note: undefined,
+      meta: c.score !== null ? 'Đã công bố' : c.submitted ? 'Chờ công bố' : 'Chưa nộp',
+    }));
   return (
     <ScreenContainer className="bg-background">
       <View className="h-12 flex-row items-center gap-2 px-5">
@@ -36,37 +49,40 @@ function DemoScreen() {
       <ScrollView
         className="flex-1 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: 32, gap: 16 }}>
+        {!demo && !id ? <Card><EmptyState title="Không tìm thấy lớp." /></Card>
+          : !demo && report.error ? <Result query={report}>{() => null}</Result>
+          : !demo && report.isLoading ? <SkeletonCard /> : <>
         <View className="gap-1">
-          <Text className="text-[24px] font-bold text-ink-primary">{cls.className}</Text>
-          <Text className="text-[13px] text-ink-secondary">{cls.lecturerName}</Text>
+          <Text className="text-[24px] font-bold text-ink-primary">{name}</Text>
+          <Text className="text-[13px] text-ink-secondary">{lecturer}</Text>
         </View>
 
         <View className="flex-row items-center justify-between rounded-[20px] bg-primary-soft p-5">
           <View className="gap-1">
             <Text className="text-[11px] font-bold text-ink-secondary">ĐIỂM TỔNG KẾT TẠM TÍNH</Text>
             <Text className="text-[36px] font-bold text-primary">
-              {cls.average.toFixed(1).replace('.', ',')}
+              {average === null ? '—' : average.toFixed(1).replace('.', ',')}
             </Text>
           </View>
-          <Badge label={`Xếp loại ${cls.rank}`} tone="success" />
+          {demo && <Badge label={`Xếp loại ${mockClass.rank}`} tone="success" />}
         </View>
 
         <Text className="text-[17px] font-bold text-ink-primary">
-          Thành phần điểm ({cls.components.length})
+          Thành phần điểm ({components.length})
         </Text>
 
         <View className="gap-3">
-          {cls.components.map((comp) => (
+          {components.map((comp) => (
             <View key={comp.id} className="gap-2 rounded-[18px] bg-surface p-4">
               <View className="flex-row items-start justify-between gap-3">
                 <View className="flex-1 gap-1">
                   <Text className="text-[15px] font-bold text-ink-primary">{comp.title}</Text>
                   <Text className="text-[12px] text-ink-secondary">
-                    Trọng số {comp.weight} · {comp.date}
+                    {comp.meta}
                   </Text>
                 </View>
                 <Text className="text-[18px] font-bold text-primary">
-                  {comp.score.toFixed(1).replace('.', ',')}
+                  {comp.score === null ? '—' : comp.score.toFixed(1).replace('.', ',')}
                 </Text>
               </View>
               {comp.note ? (
@@ -77,6 +93,7 @@ function DemoScreen() {
             </View>
           ))}
         </View>
+        </>}
       </ScrollView>
     </ScreenContainer>
   );

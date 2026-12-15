@@ -972,6 +972,81 @@
         }
       }
     },
+    "/v1/home": {
+      "get": {
+        "operationId": "get_v1_home",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Learning"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}": {
+      "get": {
+        "operationId": "get_v1_sessions_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Learning"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/grades/overview": {
+      "get": {
+        "operationId": "get_v1_grades_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Learning"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/classes/{id}/report": {
       "get": {
         "operationId": "get_v1_classes_id_report",
@@ -1264,6 +1339,28 @@
     "/v1/assignments": {
       "get": {
         "operationId": "get_v1_assignments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Assessments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/grading-queue": {
+      "get": {
+        "operationId": "get_v1_grading_queue",
         "parameters": [],
         "responses": {
           "200": {

@@ -1,7 +1,9 @@
 import { APP_CONFIG } from '@/constants/config';
 import { Redirect , router } from 'expo-router';
 import { Check, ChevronDown, ChevronRight, Home, Search } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useResource } from '@/services/api/resources';
+import { Result } from '@/components/layout/Resource';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
@@ -27,9 +29,10 @@ const LEVELS = ['Đại học', 'Cao đẳng', 'THPT'] as const;
  * F006 — Chọn trường (Thiết lập · 2 / 5) khớp Figma node 759:25806
  */
 export default function SelectSchoolScreen(){
-  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
-}
-function DemoSetup() {
+  const demo = APP_CONFIG.useMockApi;
+  const user = useAuthStore((s) => s.user);
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const schools = useResource<{ id: string; name: string }[]>('/schools', !demo);
   const selectedSchool = useAuthStore((s) => s.onboardingDraft.school);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);
@@ -41,18 +44,18 @@ function DemoSetup() {
   const [manualName, setManualName] = useState('');
   const [errorText, setErrorText] = useState<string | undefined>();
 
-  const city = CITIES[cityIdx];
-  const level = LEVELS[levelIdx];
+  const city = demo ? CITIES[cityIdx] : 'Tất cả';
+  const level = demo ? LEVELS[levelIdx] : 'Tất cả';
+  const q = query.trim().toLowerCase();
+  const filtered = demo ? FIGMA_SCHOOLS.filter((s) => {
+    return (city === 'Tất cả' || s.city === city) && s.level === level &&
+      (!q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
+  }) : (schools.data ?? []).filter((s) => s.name.toLowerCase().includes(q)).map((s) => ({
+    ...s, city: '', level: '',
+  }));
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return FIGMA_SCHOOLS.filter((s) => {
-      const matchCity = city === 'Tất cả' || s.city === city;
-      const matchLevel = s.level === level;
-      const matchQuery = !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q);
-      return matchCity && matchLevel && matchQuery;
-    });
-  }, [city, level, query]);
+  if (!demo && !hydrated) return null;
+  if (!demo && !user) return <Redirect href={ROUTES.AUTH.LOGIN} />;
 
   const handleConfirmManual = () => {
     if (!manualName.trim()) {
@@ -60,7 +63,7 @@ function DemoSetup() {
       showPreset('required');
       return;
     }
-    updateOnboardingDraft({ school: manualName.trim() });
+    updateOnboardingDraft({ school: manualName.trim(), schoolId: undefined });
     setManualMode(false);
     setErrorText(undefined);
   };
@@ -73,7 +76,7 @@ function DemoSetup() {
       return;
     }
     if (manualMode) {
-      updateOnboardingDraft({ school: activeSchool });
+      updateOnboardingDraft({ school: activeSchool, schoolId: undefined });
     }
     router.push(ROUTES.AUTH.PROFILE_SETUP);
   };
@@ -140,6 +143,7 @@ function DemoSetup() {
                     Tỉnh / Thành phố
                   </Text>
                   <Pressable
+                    disabled={!demo}
                     onPress={() => setCityIdx((i) => (i + 1) % CITIES.length)}
                     className="h-[46px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-3.5">
                     <Text className="text-[14px] text-ink-primary" numberOfLines={1}>
@@ -152,6 +156,7 @@ function DemoSetup() {
                 <View className="flex-1 gap-1.5">
                   <Text className="text-[13px] font-semibold text-ink-primary">Bậc đào tạo</Text>
                   <Pressable
+                    disabled={!demo}
                     onPress={() => setLevelIdx((i) => (i + 1) % LEVELS.length)}
                     className="h-[46px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-3.5">
                     <Text className="text-[14px] text-ink-primary" numberOfLines={1}>
@@ -167,7 +172,9 @@ function DemoSetup() {
               </Text>
 
               <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-                {filtered.length === 0 ? (
+                {!demo && schools.error ? <Result query={schools}>{() => null}</Result>
+                  : !demo && schools.isLoading ? <Text>Đang tải danh sách trường…</Text>
+                  : filtered.length === 0 ? (
                   <EmptyState
                     icon={<Home size={26} color={NetHocColors.primary} />}
                     title="Không tìm thấy trường phù hợp"
@@ -186,7 +193,7 @@ function DemoSetup() {
                         <Pressable
                           key={school.id}
                           onPress={() => {
-                            updateOnboardingDraft({ school: school.name });
+                            updateOnboardingDraft({ school: school.name, schoolId: demo ? undefined : school.id });
                             setErrorText(undefined);
                           }}
                           className={cn(
@@ -203,7 +210,7 @@ function DemoSetup() {
                               {school.name}
                             </Text>
                             <Text className="text-[12px] text-ink-secondary">
-                              {school.city} · {school.level}
+                              {demo ? school.city + ' · ' + school.level : 'Trường trong danh sách'}
                             </Text>
                           </View>
                           {active ? (

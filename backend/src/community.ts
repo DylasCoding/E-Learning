@@ -134,22 +134,44 @@ export class Community {
       include: {
         class: { select: { name: true } },
         participants: { include: { user: { select: person } } },
-        messages: { orderBy: { seq: "desc" }, take: 1 },
+        messages: {
+          orderBy: { seq: "desc" },
+          take: 1,
+          include: { sender: { select: person } },
+        },
       },
       orderBy: { createdAt: "desc" },
       ...parse(z.strictObject(page), q),
     });
+    const counts = rows.length
+      ? await this.db.message.groupBy({
+          by: ["conversationId"],
+          where: {
+            deleted: false,
+            senderId: { not: u.id },
+            OR: rows.map((c) => ({
+              conversationId: c.id,
+              seq: {
+                gt: c.participants.find((p) => p.userId === u.id)?.cursor ?? 0,
+              },
+            })),
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const unread = new Map(
+      counts.map((c) => [c.conversationId, c._count._all]),
+    );
     return rows.map((c) => ({
       id: c.id,
       group: c.group,
       title: c.group
         ? c.class.name
         : c.participants.find((p) => p.userId !== u.id)?.user.fullName,
+      className: c.class.name,
       latest: c.messages[0],
-      unread:
-        (c.messages[0]?.seq ?? 0) >
-          (c.participants.find((p) => p.userId === u.id)?.cursor ?? 0) &&
-        c.messages[0]?.senderId !== u.id,
+      unread: unread.has(c.id),
+      unreadCount: unread.get(c.id) ?? 0,
     }));
   }
   @Get("conversations/:id/messages") async history(
@@ -383,10 +405,17 @@ export class Community {
     return this.db.notification.count({ where: { userId: u.id, read: false } });
   }
   @Get("notifications") inbox(@Me() u: Actor, @Query() q: unknown) {
+    const { unread, ...pagination } = parse(
+      z.strictObject({
+        ...page,
+        unread: z.enum(["true", "false"]).optional(),
+      }),
+      q,
+    );
     return this.db.notification.findMany({
-      where: { userId: u.id },
-      orderBy: { createdAt: "desc" },
-      ...parse(z.strictObject(page), q),
+      where: { userId: u.id, read: unread === "true" ? false : undefined },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...pagination,
     });
   }
   @Post("notifications/:id/read") seen(

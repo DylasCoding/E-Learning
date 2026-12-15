@@ -1,4 +1,5 @@
-import { ClassList } from '@/features/classes';
+import { useHome } from '@/features/classes/services';
+import { Result } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -17,9 +18,8 @@ import { useAuthStore, useDevScenarioStore } from '@/store';
  * F013 — Trang chủ sinh viên khớp từng chi tiết Figma node 759:18382
  */
 export default function StudentHomeScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList home />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
+  const home = useHome(!demo);
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);
@@ -39,9 +39,16 @@ function DemoScreen() {
   const primaryClass = joinedClasses[0];
 
   const firstName = (user?.fullName ?? 'Nguyễn Minh Anh').split(' ').slice(-2).join(' ');
-  const learnedMinutes = 38;
-  const goalMinutes = 60;
-  const progressPct = Math.round((learnedMinutes / goalMinutes) * 100);
+  const learnedMinutes = demo ? '38 phút' : '—';
+  const goalMinutes = demo ? 60 : undefined;
+  const progressPct = demo ? 63 : 0;
+  const day = new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
+  const today = home.data?.meetings[0];
+  const work = home.data?.assignment;
+  const resume = home.data?.progress;
+  const announcement = home.data?.announcement;
+  const when = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const time = (value: string) => new Date(value).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
 
   return (
     <View className="flex-1 bg-background">
@@ -88,8 +95,8 @@ function DemoScreen() {
             </View>
 
             <View className="flex-row items-baseline gap-1">
-              <Text className="text-[24px] font-bold text-ink-primary">{learnedMinutes} phút</Text>
-              <Text className="text-[12px] text-ink-secondary">/ {goalMinutes} phút</Text>
+              <Text className="text-[24px] font-bold text-ink-primary">{learnedMinutes}</Text>
+              <Text className="text-[12px] text-ink-secondary">{goalMinutes ? '/ ' + goalMinutes + ' phút' : 'Chưa có số liệu'}</Text>
             </View>
 
             <View className="h-[6px] w-full overflow-hidden rounded-full bg-border">
@@ -102,15 +109,15 @@ function DemoScreen() {
         </View>
 
         <View className="mt-4 gap-5 px-5">
-          <Text className="text-[13px] text-ink-secondary">Thứ Tư · 14/10/2026</Text>
+          <Text className="text-[13px] text-ink-secondary">{demo ? 'Thứ Tư · 14/10/2026' : day}</Text>
 
-          {scenario === 'slow' ? (
+          {!demo && home.error ? <Result query={home}>{() => null}</Result> : (demo && scenario === 'slow') || (!demo && home.isLoading) ? (
             <View className="gap-3">
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
             </View>
-          ) : scenario === 'empty' || joinedClasses.length === 0 ? (
+          ) : (demo ? scenario === 'empty' || joinedClasses.length === 0 : home.data?.classCount === 0) ? (
             <Card bordered={false} className="py-4">
               <EmptyState
                 icon={<BookOpen size={28} color={NetHocColors.primary} />}
@@ -131,15 +138,15 @@ function DemoScreen() {
                   </Pressable>
                 </View>
 
-                <Pressable
+                {demo || today ? <Pressable
                   onPress={() =>
                     router.push({
                       pathname: ROUTES.STUDENT_CLASS.SESSION,
-                      params: { id: 'ses-today' },
+                      params: { id: demo ? 'ses-today' : today!.id },
                     })
                   }
                   className="gap-3 rounded-[18px] bg-surface p-4 active:opacity-90">
-                  <Badge label="18:00 – 19:30 · Sắp diễn ra" tone="primary" />
+                  <Badge label={demo ? '18:00 – 19:30 · Sắp diễn ra' : time(today!.startsAt) + ' – ' + time(today!.endsAt)} tone="primary" />
 
                   <View className="flex-row items-center gap-3">
                     <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft">
@@ -151,19 +158,19 @@ function DemoScreen() {
                     </View>
                     <View className="flex-1 gap-0.5">
                       <Text className="text-[15px] font-bold text-ink-primary">
-                        Tư duy thiết kế & Component Variants
+                        {demo ? "Tư duy thiết kế & Component Variants" : today!.title}
                       </Text>
                       <Text className="text-[13px] text-ink-secondary">
-                        {primaryClass?.name ?? 'Thiết kế giao diện UX01'} · Trực tuyến
+                        {demo ? (primaryClass?.name ?? 'Thiết kế giao diện UX01') + ' · Trực tuyến' : [today!.class.name, today!.class.room].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
                     <ChevronRight size={16} color={NetHocColors.primary} />
                   </View>
 
                   <Text className="text-[12px] font-medium text-ink-secondary">
-                    {primaryClass?.lecturerName ?? 'ThS. Trần Quốc Bảo'} · Xem chi tiết buổi học →
+                    {demo ? primaryClass?.lecturerName ?? 'ThS. Trần Quốc Bảo' : today!.class.lecturer.fullName} · Xem chi tiết buổi học →
                   </Text>
-                </Pressable>
+                </Pressable> : <Text className="text-[13px] text-ink-secondary">Hôm nay chưa có buổi học.</Text>}
               </View>
 
               {/* Section 2: Bài tập sắp đến hạn (exact Figma F013 card) */}
@@ -177,11 +184,11 @@ function DemoScreen() {
                   </Pressable>
                 </View>
 
-                <Pressable
+                {demo || work ? <Pressable
                   onPress={() =>
                     router.push({
-                      pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_DETAIL,
-                      params: { id: upcomingAssignment?.id ?? 'asg-1' },
+                      pathname: work?.kind === 'quiz' ? ROUTES.STUDENT_ASSIGNMENTS.QUIZ_INTRO : ROUTES.STUDENT_ASSIGNMENTS.ESSAY_DETAIL,
+                      params: { id: demo ? upcomingAssignment?.id ?? 'asg-1' : work!.id },
                     })
                   }
                   className="gap-3 rounded-[18px] bg-surface p-4 active:opacity-90">
@@ -195,39 +202,39 @@ function DemoScreen() {
                     </View>
                     <View className="flex-1 gap-0.5">
                       <Text className="text-[15px] font-bold text-ink-primary" numberOfLines={2}>
-                        {upcomingAssignment?.title ??
-                          'Bài tập 03: Thiết kế luồng Onboarding & Đăng nhập'}
+                        {demo ? upcomingAssignment?.title ?? 'Bài tập 03: Thiết kế luồng Onboarding & Đăng nhập' : work!.title}
                       </Text>
                       <Text className="text-[13px] text-ink-secondary">
-                        {upcomingAssignment?.className ?? 'Thiết kế giao diện UX01'}
+                        {demo ? upcomingAssignment?.className ?? 'Thiết kế giao diện UX01' : work!.class.name}
                       </Text>
                     </View>
                     <ChevronRight size={16} color={NetHocColors.primary} />
                   </View>
 
                   <Badge
-                    label={`Hạn ${upcomingAssignment?.dueDateLabel ?? '23:59 · 14/10/2026'}`}
+                    label={`Hạn ${demo ? upcomingAssignment?.dueDateLabel ?? '23:59 · 14/10/2026' : when(work!.dueAt)}`}
                     tone="warning"
                   />
-                </Pressable>
+                </Pressable> : <Text className="text-[13px] text-ink-secondary">Không có bài sắp đến hạn.</Text>}
               </View>
 
               {/* Section 3: Tiếp tục học (exact Figma F013 horizontal card with real photo thumb) */}
-              <View className="gap-3">
+              {(demo || resume) && <View className="gap-3">
                 <Text className="text-[18px] font-bold text-ink-primary">Tiếp tục học</Text>
                 <Pressable
                   onPress={() =>
                     router.push({
-                      pathname: ROUTES.STUDENT_LESSONS.VIDEO,
-                      params: { id: 'les-2' },
+                      pathname: demo || resume!.lesson.kind === 'video' ? ROUTES.STUDENT_LESSONS.VIDEO
+                        : resume!.lesson.kind === 'pdf' ? ROUTES.STUDENT_LESSONS.PDF : ROUTES.STUDENT_LESSONS.READING,
+                      params: { id: demo ? 'les-2' : resume!.lesson.id },
                     })
                   }
                   className="flex-row items-center gap-3.5 rounded-[18px] bg-surface p-4 active:opacity-90">
                   <View className="flex-1 gap-1.5">
                     <Text className="text-[15px] font-bold text-ink-primary">
-                      07. Tư duy thiết kế
+                      {demo ? "07. Tư duy thiết kế" : resume!.lesson.title}
                     </Text>
-                    <Text className="text-[12px] text-ink-secondary">Đang xem 01:40 / 12:00</Text>
+                    <Text className="text-[12px] text-ink-secondary">{demo ? 'Đang xem 01:40 / 12:00' : 'Tiến độ đã lưu'}</Text>
                     <Text className="pt-1 text-[13px] font-semibold text-primary">Học tiếp →</Text>
                   </View>
                   <Image
@@ -236,29 +243,29 @@ function DemoScreen() {
                     contentFit="cover"
                   />
                 </Pressable>
-              </View>
+              </View>}
 
               {/* Section 4: Mới từ lớp học */}
-              {latestAnnouncement ? (
+              {(demo ? latestAnnouncement : announcement) ? (
                 <View className="gap-3">
                   <Text className="text-[18px] font-bold text-ink-primary">Mới từ lớp học</Text>
                   <Pressable
                     onPress={() =>
                       router.push({
                         pathname: ROUTES.STUDENT_CLASS.ANNOUNCEMENT,
-                        params: { id: latestAnnouncement.id },
+                        params: { id: demo ? latestAnnouncement!.id : announcement!.id },
                       })
                     }
                     className="gap-2 rounded-[18px] bg-surface p-4 active:opacity-90">
                     <Text className="text-[15px] font-bold text-ink-primary">
-                      {latestAnnouncement.title}
+                      {demo ? latestAnnouncement!.title : announcement!.title}
                     </Text>
                     <Text className="text-[13px] text-ink-secondary">
-                      {latestAnnouncement.authorName} ·{' '}
-                      {latestAnnouncementClass?.name ?? 'Thiết kế giao diện UX01'}
+                      {demo ? latestAnnouncement!.authorName : announcement!.class.lecturer.fullName} ·{' '}
+                      {demo ? latestAnnouncementClass?.name ?? 'Thiết kế giao diện UX01' : announcement!.class.name}
                     </Text>
                     <Text className="text-[12px] font-semibold text-primary">
-                      {latestAnnouncement.createdAt} · {latestAnnouncement.comments.length} bình luận · Xem lớp →
+                      {demo ? latestAnnouncement!.createdAt : when(announcement!.publishAt)} · {demo ? latestAnnouncement!.comments.length : announcement!._count.comments} bình luận · Xem lớp →
                     </Text>
                   </Pressable>
                 </View>

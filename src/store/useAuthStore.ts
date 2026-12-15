@@ -17,6 +17,7 @@ import { appStorage, STORAGE_KEYS } from '@/services/storage';
 export interface OnboardingDraft {
   role: UserRole | null;
   school: string;
+  schoolId?: string;
   notificationsAllowed: boolean;
   cameraAllowed: boolean;
   libraryAllowed: boolean;

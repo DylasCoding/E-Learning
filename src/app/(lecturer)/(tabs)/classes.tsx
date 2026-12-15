@@ -328,6 +328,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
       {/* Filter Bottom Sheets */}
       <BottomSheet
         visible={filterSheet !== null}
+        scrollable
         title={
           filterSheet === 'subject'
             ? 'Chọn học phần'

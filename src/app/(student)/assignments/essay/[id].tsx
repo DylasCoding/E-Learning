@@ -1,4 +1,7 @@
-import { WorkDetail , useAssignmentFlowStore } from '@/features/assignments';
+import { useAssignmentFlowStore } from '@/features/assignments/store/useAssignmentFlowStore';
+import { Attachments, type Meta } from '@/components/ui/Attachments';
+import { Result } from '@/components/layout/Resource';
+import { useResource } from '@/services/api/resources';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,26 +24,44 @@ type EssayPreviewStatus = 'todo' | 'submitted' | 'returned' | 'graded';
  * Khớp Figma node 759:23716
  */
 export default function EssayDetailScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkDetail />;
-}
-function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
+  return <EssayDetail key={id} id={id} />;
+}
+
+function EssayDetail({ id }: { id?: string }) {
+  const demo = APP_CONFIG.useMockApi;
   const assignments = useMockDbStore((s) => s.assignments);
   const drafts = useAssignmentFlowStore((s) => s.essayDrafts);
   const showPreset = useToastStore((s) => s.showPreset);
-
-  const assignment = assignments.find((a) => a.id === id) ?? assignments[0];
+  const demoWork = assignments.find((a) => a.id === id) ?? assignments[0];
+  const details = useResource<{
+    id: string; title: string; instructions: string; dueAt: string; resubmit: boolean;
+    class: { name: string; lecturer: { fullName: string } };
+    submissions: { id: string; content: string; link?: string; createdAt: string; late: boolean;
+      files: Meta[]; grades: { state: string; score: number; feedback: string }[];
+    }[];
+  }>('/assignments/' + id, !demo && !!id, 15000);
+  const latest = details.data?.submissions[0];
+  const grade = latest?.grades[0];
+  const stamp = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   const initialStatus: EssayPreviewStatus =
-    assignment.status === 'graded'
-      ? 'graded'
-      : assignment.status === 'submitted'
-        ? 'submitted'
-        : assignment.status === 'returned'
-          ? 'returned'
-          : 'todo';
-
-  const [viewStatus, setViewStatus] = useState<EssayPreviewStatus>(initialStatus);
-  const savedDraft = drafts[assignment.id];
+    demoWork?.status === 'graded' ? 'graded' : demoWork?.status === 'submitted' ? 'submitted'
+      : demoWork?.status === 'returned' ? 'returned' : 'todo';
+  const [previewStatus, setViewStatus] = useState<EssayPreviewStatus>(initialStatus);
+  const [submissionOpen, setSubmissionOpen] = useState(false);
+  const viewStatus = demo ? previewStatus : grade?.state === 'published' ? 'graded'
+    : grade?.state === 'returned' ? 'returned' : latest ? 'submitted' : 'todo';
+  const assignment = demo ? demoWork : details.data && {
+    id: details.data.id,
+    title: details.data.title,
+    className: details.data.class.name,
+    dueDateLabel: stamp(details.data.dueAt),
+    maxScore: 10,
+    score: grade?.score,
+    feedback: grade?.feedback,
+  };
+  const savedDraft = assignment ? drafts[assignment.id] : undefined;
+  const canCompose = demo || !latest || details.data?.resubmit || viewStatus === 'returned';
 
   return (
     <ScreenContainer className="bg-background">
@@ -59,23 +80,24 @@ function DemoScreen() {
         <Text className="text-[16px] font-bold text-ink-primary">Chi tiết bài tập</Text>
       </View>
 
+      {!assignment ? id ? <Result query={details}>{() => null}</Result> : <Text>Không tìm thấy bài tập.</Text> :
       <View className="flex-1 justify-between">
         <ScrollView
           className="flex-1 px-5"
           contentContainerStyle={{ paddingBottom: 28, gap: 16 }}
           showsVerticalScrollIndicator={false}>
           <View className="gap-2.5 pt-1">
-            <Badge label="Tự luận · Bài tập 03" tone="primary" />
+            <Badge label={demo ? 'Tự luận · Bài tập 03' : 'Tự luận'} tone="primary" />
             <Text className="text-[26px] font-bold leading-[32px] tracking-[-0.5px] text-ink-primary">
               {assignment.title}
             </Text>
             <Text className="text-[13px] text-ink-secondary">
-              {assignment.className} · GV Lý Quỳnh Trân
+              {assignment.className} · {demo ? 'GV Lý Quỳnh Trân' : details.data?.class.lecturer.fullName}
             </Text>
           </View>
 
           {/* State switcher for previewing all 4 F032 Figma states */}
-          <View className="flex-row flex-wrap gap-1.5">
+          {demo && <View className="flex-row flex-wrap gap-1.5">
             {(
               [
                 { key: 'todo', label: 'Chưa nộp' },
@@ -100,7 +122,7 @@ function DemoScreen() {
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </View>}
 
           {/* Meta White Card */}
           <View className="gap-2.5 rounded-[18px] bg-surface p-4">
@@ -128,12 +150,11 @@ function DemoScreen() {
           <View className="gap-2.5">
             <Text className="text-[18px] font-bold text-ink-primary">Đề bài</Text>
             <Text className="text-[14px] leading-[22px] text-ink-primary">
-              Chọn một ứng dụng học tập bạn thường sử dụng. Xây dựng một chân dung người dùng gồm
-              mục tiêu, khó khăn và thói quen học tập. Phác thảo trên giấy hoặc Figma. Giải thích 2
-              quyết định thiết kế giúp giải quyết nhu cầu của người dùng (150–200 từ).
+              {demo ? 'Chọn một ứng dụng học tập bạn thường sử dụng. Xây dựng một chân dung người dùng gồm mục tiêu, khó khăn và thói quen học tập. Phác thảo trên giấy hoặc Figma. Giải thích 2 quyết định thiết kế giúp giải quyết nhu cầu của người dùng (150–200 từ).'
+                : details.data?.instructions}
             </Text>
 
-            <Pressable
+            {demo && <Pressable
               onPress={() => showPreset('pdf')}
               className="mt-1 flex-row items-center gap-3 rounded-[14px] bg-slate-100 p-3.5 active:opacity-85">
               <Paperclip size={18} color={NetHocColors.textSecondary} />
@@ -144,7 +165,7 @@ function DemoScreen() {
                 </Text>
               </View>
               <Check size={18} color={NetHocColors.textMuted} />
-            </Pressable>
+            </Pressable>}
           </View>
 
           {/* Bài làm của tôi */}
@@ -167,7 +188,9 @@ function DemoScreen() {
 
             {viewStatus === 'submitted' ? (
               <View className="gap-2 rounded-[16px] border border-success/30 bg-success-soft/40 p-4">
-                <Badge label="Đã nộp đúng hạn · 20:35 ngày 14/10" tone="success" />
+                <Badge label={demo || !latest ? 'Đã nộp đúng hạn · 20:35 ngày 14/10'
+                  : (latest.late ? 'Đã nộp muộn' : 'Đã nộp đúng hạn') + ' · ' + stamp(latest.createdAt)}
+                  tone={latest?.late ? 'warning' : 'success'} />
                 <Text className="text-[13px] text-ink-primary">
                   Bài làm của bạn đã được gửi tới giảng viên và đang chờ chấm điểm.
                 </Text>
@@ -178,8 +201,8 @@ function DemoScreen() {
               <View className="gap-2 rounded-[16px] border border-danger/30 bg-danger-soft/40 p-4">
                 <Badge label="Giảng viên trả lại để làm lại" tone="danger" />
                 <Text className="text-[13px] leading-[19px] text-ink-primary">
-                  Nhận xét GV: Phần giải thích 2 quyết định thiết kế còn sơ sài. Em bổ sung thêm dẫn
-                  chứng từ khảo sát người dùng và nộp lại nhé.
+                  Nhận xét GV: {demo ? 'Phần giải thích 2 quyết định thiết kế còn sơ sài. Em bổ sung thêm dẫn chứng từ khảo sát người dùng và nộp lại nhé.'
+                    : grade?.feedback}
                 </Text>
               </View>
             ) : null}
@@ -193,11 +216,26 @@ function DemoScreen() {
                   </Text>
                 </View>
                 <Text className="text-[13px] leading-[20px] text-ink-secondary">
-                  Nhận xét GV: {assignment.feedback ?? 'Chân dung người dùng rõ ràng, lý giải quyết định thiết kế thuyết phục.'}
+                  Nhận xét GV: {assignment.feedback ?? (demo ? 'Chân dung người dùng rõ ràng, lý giải quyết định thiết kế thuyết phục.' : '—')}
                 </Text>
               </View>
             ) : null}
           </View>
+          {!demo && latest && <>
+            <View className="gap-2 rounded-[16px] bg-surface p-4">
+              <Text selectable>{latest.content}</Text>
+              {latest.link && <Text selectable>{latest.link}</Text>}
+              <Attachments kind="submission" id={latest.id} files={latest.files} editable={!grade} />
+            </View>
+            {submissionOpen && details.data?.submissions.slice(1).map((submission) => (
+              <View key={submission.id} className="gap-2 rounded-[16px] bg-surface p-4">
+                <Text className="text-[12px] text-ink-secondary">{stamp(submission.createdAt)}</Text>
+                <Text selectable>{submission.content}</Text>
+                {submission.link && <Text selectable>{submission.link}</Text>}
+                <Attachments kind="submission" id={submission.id} files={submission.files} editable={false} />
+              </View>
+            ))}
+          </>}
         </ScrollView>
 
         <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
@@ -211,15 +249,19 @@ function DemoScreen() {
                     ? 'Xem bài đã chấm'
                     : 'Soạn bài làm'
             }
-            onPress={() =>
+            onPress={() => {
+              if (!canCompose) {
+                setSubmissionOpen((open) => !open);
+                return;
+              }
               router.push({
                 pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_COMPOSE,
                 params: { id: assignment.id },
-              })
-            }
+              });
+            }}
           />
         </View>
-      </View>
+      </View>}
     </ScreenContainer>
   );
 }

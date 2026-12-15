@@ -1,4 +1,6 @@
-import { LearningView , MOCK_CLASS_GRADES } from '@/features/grades';
+import { Result } from '@/components/layout/Resource';
+import { useGradeOverview } from '@/features/grades/services';
+import { MOCK_CLASS_GRADES } from '@/features/grades';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -7,7 +9,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { Badge, Card, EmptyState, SkeletonCard } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useDevScenarioStore } from '@/store';
@@ -18,14 +20,20 @@ const SEMESTERS = ['Học kỳ I · 2026–2027', 'Học kỳ II · 2025–2026'
  * F045 — Bảng điểm tổng (Đã có điểm · Chưa có điểm) khớp Figma node 759:24898
  */
 export default function GradesOverviewScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
   const [semIdx, setSemIdx] = useState(0);
   const scenario = useDevScenarioStore((s) => s.scenario);
-
-  const isEmpty = scenario === 'empty';
-  const overallAvg = 8.2;
+  const report = useGradeOverview(!demo);
+  const semesters = demo ? SEMESTERS : [...new Set(report.data?.map((c) => c.semester))];
+  const semester = semesters[semIdx % Math.max(1, semesters.length)];
+  const classes = demo ? MOCK_CLASS_GRADES : (report.data ?? []).flatMap((row) => (
+    row.semester === semester && row.average !== null
+      ? [{ ...row, average: row.average, rank: '' }] : []
+  ));
+  const points = (report.data ?? []).filter((c) => c.semester === semester && c.average !== null);
+  const scored = points.reduce((n, c) => n + c.scored, 0);
+  const overallAvg = demo ? 8.2 : scored ? points.reduce((n, c) => n + (c.average ?? 0) * c.scored, 0) / scored : 0;
+  const isEmpty = demo ? scenario === 'empty' : !classes.length;
 
   return (
     <ScreenContainer className="bg-background">
@@ -54,9 +62,10 @@ function DemoScreen() {
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink-primary">Học kỳ</Text>
           <Pressable
-            onPress={() => setSemIdx((i) => (i + 1) % SEMESTERS.length)}
+            disabled={semesters.length < 2}
+            onPress={() => setSemIdx((i) => (i + 1) % semesters.length)}
             className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-border bg-surface px-4">
-            <Text className="text-[14px] text-ink-primary">{SEMESTERS[semIdx]}</Text>
+            <Text className="text-[14px] text-ink-primary">{semester ?? 'Chưa có học kỳ'}</Text>
             <ChevronDown size={18} color={NetHocColors.textMuted} />
           </Pressable>
         </View>
@@ -83,7 +92,8 @@ function DemoScreen() {
           </Pressable>
         </View>
 
-        {isEmpty ? (
+        {!demo && report.error ? <Result query={report}>{() => null}</Result>
+          : !demo && report.isLoading ? <SkeletonCard /> : isEmpty ? (
           <Card bordered={false}>
             <EmptyState
               icon={<Award size={28} color={NetHocColors.primary} />}
@@ -102,10 +112,10 @@ function DemoScreen() {
                 <Text className="text-[40px] font-bold tracking-[-1px] text-primary">
                   {overallAvg.toFixed(1).replace('.', ',')}
                 </Text>
-                <Badge label="Giỏi" tone="success" />
+                {demo && <Badge label="Giỏi" tone="success" />}
               </View>
               <Text className="text-[12px] text-ink-secondary">
-                {MOCK_CLASS_GRADES.length} lớp có điểm · Cập nhật ngày 16/10
+                {classes.length} lớp có điểm{demo ? ' · Cập nhật ngày 16/10' : ''}
               </Text>
             </View>
 
@@ -115,7 +125,7 @@ function DemoScreen() {
                 Điểm trung bình theo lớp
               </Text>
 
-              {MOCK_CLASS_GRADES.map((cls) => (
+              {classes.map((cls) => (
                 <View key={cls.id} className="gap-1.5">
                   <View className="flex-row items-center justify-between">
                     <Text className="flex-1 text-[14px] font-medium text-ink-primary">
@@ -137,7 +147,7 @@ function DemoScreen() {
 
             {/* Class detail list rows */}
             <View className="overflow-hidden rounded-[20px] bg-surface">
-              {MOCK_CLASS_GRADES.map((cls, idx) => (
+              {classes.map((cls, idx) => (
                 <View key={cls.id}>
                   {idx > 0 ? <View className="mx-4 h-px bg-border" /> : null}
                   <Pressable
@@ -153,7 +163,7 @@ function DemoScreen() {
                     </Text>
                     <View className="flex-row items-center gap-1">
                       <Text className="text-[14px] font-bold text-ink-primary">
-                        {cls.average.toFixed(1).replace('.', ',')} · {cls.rank}
+                        {cls.average.toFixed(1).replace('.', ',')}{cls.rank ? ' · ' + cls.rank : ''}
                       </Text>
                       <ChevronRight size={16} color={NetHocColors.textPrimary} />
                     </View>

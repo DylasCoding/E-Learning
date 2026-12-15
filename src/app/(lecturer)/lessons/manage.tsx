@@ -1,4 +1,7 @@
-import { Library } from '@/features/classes';
+import { useClass, useClasses } from '@/features/classes/services';
+import { useResource } from '@/services/api/resources';
+import { Result } from '@/components/layout/Resource';
+import { Button, SkeletonCard } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,7 +13,7 @@ import {
   Folder,
   PlusCircle,
 } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -81,50 +84,82 @@ const INITIAL_LESSONS: ManagedLesson[] = [
 const CLASS_TABS = ['Bảng tin', 'Bài giảng', 'Bài tập', 'Sinh viên'] as const;
 
 export default function LecturerLessonsManageScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Library />;
-}
-function DemoScreen() {
   const { classId } = useLocalSearchParams<{ classId?: string }>();
+  return <ManageLessons key={classId} initialId={classId} />;
+}
+function ManageLessons({ initialId }: { initialId?: string }) {
+  const demo = APP_CONFIG.useMockApi;
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
 
-  const cls = useMemo(
-    () => classes.find((c) => c.id === classId) ?? classes[0],
-    [classes, classId]
-  );
-
-  const [selectedCourseId, setSelectedCourseId] = useState(COURSE_OPTIONS[0].id);
+  const [selectedCourseId, setSelectedCourseId] = useState(demo ? COURSE_OPTIONS[0].id : (initialId ?? ''));
   const [coursePickerOpen, setCoursePickerOpen] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
-  const [chapters, setChapters] = useState<ManagedChapter[]>(INITIAL_CHAPTERS);
-  const [lessons, setLessons] = useState<ManagedLesson[]>(INITIAL_LESSONS);
+  const [demoChapters, setChapters] = useState<ManagedChapter[]>(INITIAL_CHAPTERS);
+  const [demoLessons, setLessons] = useState<ManagedLesson[]>(INITIAL_LESSONS);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [actionLesson, setActionLesson] = useState<ManagedLesson | null>(null);
-
-  const selectedCourse =
-    COURSE_OPTIONS.find((c) => c.id === selectedCourseId) ?? COURSE_OPTIONS[0];
-  const isEmpty = selectedCourse.empty || lessons.length === 0;
+  const [skip, setSkip] = useState(0);
+  const [catalogTime, updateCatalogTime] = useState(Date.now);
+  useEffect(() => {
+    if (demo) return;
+    const timer = setInterval(() => updateCatalogTime(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [demo]);
+  const owned = useClasses('', 0, undefined, !demo);
+  const options = demo ? COURSE_OPTIONS
+    : (owned.data ?? []).map((c) => ({ id: c.id, label: c.name, empty: false }));
+  const selectedCourse = options.find((c) => c.id === selectedCourseId) ?? options[0];
+  const classId = demo ? classes.find((c) => c.id === initialId)?.id ?? classes[0]?.id ?? ''
+    : selectedCourseId || selectedCourse?.id || '';
+  const query = useResource<{
+    id: string; title: string; order: number; publishAt: string | null;
+    kind: 'video' | 'reading' | 'pdf';
+    chapter: ManagedChapter;
+  }[]>('/classes/' + classId + '/lessons?skip=' + skip, !demo && !!classId, 15000);
+  const chapters = demo ? demoChapters : [...new Map(query.data?.map((l) => [l.chapter.id, l.chapter])).values()];
+  const lessons: ManagedLesson[] = demo ? demoLessons : (query.data ?? []).map((l) => {
+    const status = !l.publishAt ? 'draft' : Date.parse(l.publishAt) > catalogTime ? 'scheduled' : 'published';
+    return {
+      id: l.id,
+      chapterId: l.chapter.id,
+      title: l.title,
+      orderLabel: String(l.order).padStart(2, '0'),
+      status,
+      formatLabel: { video: 'Video', pdf: 'PDF', reading: 'Bài đọc' }[l.kind],
+      metaLine: l.publishAt ? new Date(l.publishAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+        : 'Chỉ giảng viên nhìn thấy · Chưa đăng',
+    };
+  });
+  const isEmpty = selectedCourse?.empty || lessons.length === 0;
+  const course = useClass(demo ? '' : classId);
+  const currentCourseName = demo ? selectedCourse?.label : course.data?.name ?? selectedCourse?.label;
 
   const handleTabPress = (tab: (typeof CLASS_TABS)[number]) => {
+    if (!classId) return;
     if (tab === 'Bài giảng') return;
     if (tab === 'Bảng tin') {
-      router.push({ pathname: ROUTES.LECTURER_CLASS.DETAIL, params: { id: cls?.id ?? 'cls-ux01' } });
+      router.push({ pathname: ROUTES.LECTURER_CLASS.DETAIL, params: { id: classId } });
       return;
     }
     if (tab === 'Sinh viên') {
       router.push({
         pathname: ROUTES.LECTURER_CLASS.STUDENTS,
-        params: { id: cls?.id ?? 'cls-ux01' },
+        params: { id: classId },
       });
       return;
     }
     router.push({
       pathname: ROUTES.LECTURER_ASSIGNMENTS.LIST,
-      params: { classId: cls?.id ?? 'cls-ux01' },
+      params: { classId: classId },
     });
   };
 
   const handleAddChapter = () => {
+    if (!demo) {
+      if (classId) router.push({ pathname: ROUTES.LECTURER_LESSONS.CREATE, params: { classId } });
+      return;
+    }
     const nextNum = chapters.length + 1;
     setChapters((prev) => [
       ...prev,
@@ -181,7 +216,7 @@ function DemoScreen() {
             onPress={() => setCoursePickerOpen(true)}
             className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-4 flex-row items-center justify-between"
           >
-            <Text className="text-[14px] text-[#0f172a]">{selectedCourse.label}</Text>
+            <Text className="text-[14px] text-[#0f172a]">{currentCourseName ?? 'Chọn học phần'}</Text>
             <ChevronDown size={16} color="#94a3b8" />
           </Pressable>
         </View>
@@ -211,7 +246,8 @@ function DemoScreen() {
           })}
         </View>
 
-        {isEmpty ? (
+        {!demo && (owned.error || query.error) ? <Result query={query.error ? query : { ...owned, data: undefined }}>{() => null}</Result>
+          : !demo && (owned.isLoading || query.isLoading) ? <SkeletonCard /> : isEmpty ? (
           /* F063 Empty State matching Figma */
           <View className="pt-8 gap-5">
             <View className="bg-white rounded-[16px] p-6 items-center gap-3">
@@ -230,7 +266,7 @@ function DemoScreen() {
               onPress={() =>
                 router.push({
                   pathname: ROUTES.LECTURER_LESSONS.LIBRARY,
-                  params: { classId: cls?.id ?? 'cls-ux01' },
+                  params: { classId: classId },
                 })
               }
             >
@@ -243,7 +279,7 @@ function DemoScreen() {
         ) : (
           <>
             <Text className="text-[12px] text-[#475569]">
-              Giữ biểu tượng ⠿ để kéo, sắp xếp chương và bài.
+{demo ? 'Giữ biểu tượng ⠿ để kéo, sắp xếp chương và bài.' : 'Mở thao tác bài giảng để chỉnh sửa hoặc xem trước.'}
             </Text>
 
             {/* Chapters & Lessons */}
@@ -301,8 +337,9 @@ function DemoScreen() {
                               router.push({
                                 pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
                                 params: {
+                                  id: demo ? '' : les.id,
                                   title: les.title,
-                                  courseName: selectedCourse.label,
+                                  courseName: currentCourseName,
                                   chapter: chapter.title,
                                 },
                               })
@@ -353,15 +390,18 @@ function DemoScreen() {
             </Pressable>
           </>
         )}
+        {!demo && skip > 0 && <Button label="Trang trước" variant="ghost" onPress={() => setSkip(skip - 50)} />}
+        {!demo && query.data?.length === 50 && <Button label="Trang sau" variant="ghost" onPress={() => setSkip(skip + 50)} />}
       </ScrollView>
 
       {/* Fixed Primary Action Pill */}
       <View className="bg-[#f8fafc] px-5 py-4">
         <Pressable
+          disabled={!classId}
           onPress={() =>
             router.push({
               pathname: ROUTES.LECTURER_LESSONS.CREATE,
-              params: { classId: cls?.id ?? 'cls-ux01' },
+              params: { classId: classId },
             })
           }
           className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
@@ -373,14 +413,16 @@ function DemoScreen() {
       {/* Course Selector BottomSheet */}
       <BottomSheet
         visible={coursePickerOpen}
+        scrollable
         title="Chọn học phần"
         onClose={() => setCoursePickerOpen(false)}
       >
         <View className="gap-2">
-          {COURSE_OPTIONS.map((c) => (
+          {options.map((c) => (
             <Pressable
               key={c.id}
               onPress={() => {
+                setSkip(0);
                 setSelectedCourseId(c.id);
                 setCoursePickerOpen(false);
               }}
@@ -393,7 +435,7 @@ function DemoScreen() {
               <View>
                 <Text className="text-[14px] font-semibold text-[#0f172a]">{c.label}</Text>
                 <Text className="text-[12px] text-[#475569]">
-                  {c.empty ? 'Chưa có bài giảng (xem trạng thái rỗng)' : '2 chương · 3 bài giảng'}
+                  {demo ? c.empty ? 'Chưa có bài giảng' : '2 chương · 3 bài giảng' : ''}
                 </Text>
               </View>
               {selectedCourseId === c.id && (
@@ -416,7 +458,7 @@ function DemoScreen() {
               setHeaderMenuOpen(false);
               router.push({
                 pathname: ROUTES.LECTURER_LESSONS.LIBRARY,
-                params: { classId: cls?.id ?? 'cls-ux01' },
+                params: { classId: classId },
               });
             }}
             className="flex-row items-center gap-3 p-3.5 rounded-[12px] bg-[#f8fafc]"
@@ -456,7 +498,7 @@ function DemoScreen() {
                 setActionLesson(null);
                 router.push({
                   pathname: ROUTES.LECTURER_LESSONS.CREATE,
-                  params: { classId: cls?.id ?? 'cls-ux01', title: t.title },
+                  params: { classId, id: demo ? '' : t.id, title: t.title },
                 });
               }}
               className="p-3.5 rounded-[12px] bg-[#f8fafc]"
@@ -469,7 +511,7 @@ function DemoScreen() {
                 setActionLesson(null);
                 router.push({
                   pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
-                  params: { title: t.title, courseName: selectedCourse.label },
+                  params: { id: demo ? '' : t.id, title: t.title, courseName: currentCourseName },
                 });
               }}
               className="p-3.5 rounded-[12px] bg-[#f8fafc]"
@@ -478,6 +520,7 @@ function DemoScreen() {
                 Xem trước như sinh viên
               </Text>
             </Pressable>
+            {demo && <>
             <Pressable
               onPress={() => handleMoveLesson(actionLesson, -1)}
               className="p-3.5 rounded-[12px] bg-[#f8fafc]"
@@ -499,7 +542,7 @@ function DemoScreen() {
               className="p-3.5 rounded-[12px] bg-[#fee2e2]"
             >
               <Text className="text-[14px] font-semibold text-[#b91c1c]">Xóa bài giảng</Text>
-            </Pressable>
+            </Pressable></>}
           </View>
         )}
       </BottomSheet>

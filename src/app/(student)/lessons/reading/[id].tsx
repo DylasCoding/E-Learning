@@ -15,7 +15,7 @@ import { useToastStore } from '@/store';
  * F026 — Bài học dạng đọc (Đang đọc · Đã học)
  */
 export default function ReadingLessonScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading format="reading" />;
 }
 function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();

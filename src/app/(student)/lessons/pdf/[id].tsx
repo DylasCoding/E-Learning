@@ -15,7 +15,7 @@ const TOTAL_PAGES = 12;
  * F027 (Xem PDF / slide · Trang 3/12) & F027-E (Lỗi tải PDF)
  */
 export default function PdfLessonScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading format="pdf" />;
 }
 function DemoScreen() {
   const [page, setPage] = useState(3);

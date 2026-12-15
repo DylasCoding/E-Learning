@@ -34,12 +34,15 @@ const ROLE_CARDS: {
  * F005 — Chọn vai trò (Thiết lập · 1 / 5) khớp Figma node 759:25726
  */
 export default function SelectRoleScreen(){
-  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
-}
-function DemoSetup() {
-  const selectedRole = useAuthStore((s) => s.onboardingDraft.role);
+  const demo = APP_CONFIG.useMockApi;
+  const user = useAuthStore((s) => s.user);
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const selectedRole = useAuthStore((s) => demo ? s.onboardingDraft.role : s.user?.role);
   const updateOnboardingDraft = useAuthStore((s) => s.updateOnboardingDraft);
   const showPreset = useToastStore((s) => s.showPreset);
+
+  if (!demo && !hydrated) return null;
+  if (!demo && !user) return <Redirect href={ROUTES.AUTH.LOGIN} />;
 
   const handleContinue = () => {
     if (!selectedRole) {
@@ -73,6 +76,8 @@ function DemoSetup() {
               return (
                 <Pressable
                   key={item.role}
+                  disabled={!demo}
+                  accessibilityState={{ selected: active, disabled: !demo }}
                   onPress={() => updateOnboardingDraft({ role: item.role })}
                   className={cn(
                     'gap-3 rounded-[16px] border p-5',
@@ -100,7 +105,8 @@ function DemoSetup() {
           </View>
 
           <Text className="text-[12px] leading-[18px] text-ink-secondary">
-            Bạn chỉ có thể chọn một vai trò. Thông tin hồ sơ sẽ được thiết lập ở bước tiếp theo.
+            {demo ? 'Bạn chỉ có thể chọn một vai trò. Thông tin hồ sơ sẽ được thiết lập ở bước tiếp theo.'
+              : 'Vai trò được thiết lập khi tài khoản được tạo. Hãy tiếp tục để thiết lập hồ sơ.'}
           </Text>
         </View>
 

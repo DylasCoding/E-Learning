@@ -1,4 +1,5 @@
-import { LearningView } from '@/features/grades';
+import { useGradeOverview } from '@/features/grades/services';
+import { Result } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -35,16 +36,22 @@ function BadgeIcon({ name, earned }: { name: AchievementBadge['iconName']; earne
  * F050 — Huy hiệu & thành tích (Bộ sưu tập · Modal nhận huy hiệu mới) khớp Figma node 759:25380
  */
 export default function BadgesScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView report />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
+  const overview = useGradeOverview(!demo);
   const [filter, setFilter] = useState<'all' | 'earned' | 'locked'>('all');
   const [celebrateOpen, setCelebrateOpen] = useState(false);
 
-  const earnedList = STUDENT_BADGES.filter((b) => b.earned);
-  const lockedList = STUDENT_BADGES.filter((b) => !b.earned);
-  const visible =
-    filter === 'earned' ? earnedList : filter === 'locked' ? lockedList : STUDENT_BADGES;
+  const badges: AchievementBadge[] = demo ? STUDENT_BADGES : [{
+    id: 'first-lesson',
+    title: 'Khởi đầu',
+    subtitle: 'Hoàn thành bài học đầu tiên.',
+    iconName: 'cap',
+    accent: NetHocColors.primary,
+    earned: !!overview.data?.some((c) => c.lessonsWatched > 0),
+  }];
+  const earnedList = badges.filter((b) => b.earned);
+  const lockedList = badges.filter((b) => !b.earned);
+  const visible = filter === 'earned' ? earnedList : filter === 'locked' ? lockedList : badges;
 
   return (
     <ScreenContainer className="bg-background">
@@ -75,18 +82,22 @@ function DemoScreen() {
           </Text>
         </View>
 
+        {!demo && overview.error ? <Result query={overview}>{() => null}</Result>
+          : !demo && !overview.data ? <Text>Đang tải huy hiệu…</Text> : <>
         {/* Soft blue hero banner matching Figma F050 */}
         <Pressable
+          disabled={!earnedList.length}
           onPress={() => setCelebrateOpen(true)}
           className="gap-2 rounded-[20px] bg-primary-soft p-5 active:opacity-90">
           <View className="flex-row items-center gap-3">
             <Award size={28} color={NetHocColors.primary} />
             <Text className="text-[26px] font-bold text-ink-primary">
-              {earnedList.length} / {STUDENT_BADGES.length} huy hiệu
+              {earnedList.length} / {badges.length} huy hiệu
             </Text>
           </View>
           <Text className="text-[13px] text-ink-primary">
-            Bạn vừa mở khóa “Điểm số tỏa sáng”! (Chạm để xem)
+            {demo ? 'Bạn vừa mở khóa “Điểm số tỏa sáng”! (Chạm để xem)'
+              : earnedList.length ? 'Bạn đã mở khóa “Khởi đầu”!' : 'Hoàn thành một bài học để mở khóa.'}
           </Text>
         </Pressable>
 
@@ -94,7 +105,7 @@ function DemoScreen() {
         <View className="flex-row gap-2.5">
           {(
             [
-              { key: 'all', label: `Tất cả · ${STUDENT_BADGES.length}` },
+              { key: 'all', label: `Tất cả · ${badges.length}` },
               { key: 'earned', label: `Đã đạt · ${earnedList.length}` },
               { key: 'locked', label: `Chưa đạt · ${lockedList.length}` },
             ] as const
@@ -151,6 +162,7 @@ function DemoScreen() {
             </Pressable>
           ))}
         </View>
+        </>}
       </ScrollView>
 
       {/* F050 — Modal nhận huy hiệu mới */}
@@ -170,14 +182,14 @@ function DemoScreen() {
             </View>
             <View className="flex-row items-center gap-1 rounded-full bg-warning-soft px-3 py-1">
               <Sparkles size={13} color={NetHocColors.warning} />
-              <Text className="text-[12px] font-bold text-warning">Huy hiệu mới mở khóa!</Text>
+              <Text className="text-[12px] font-bold text-warning">{demo ? 'Huy hiệu mới mở khóa!' : 'Huy hiệu đã đạt'}</Text>
             </View>
             <Text className="text-center text-[22px] font-bold text-ink-primary">
-              Điểm số tỏa sáng
+              {demo ? 'Điểm số tỏa sáng' : 'Khởi đầu'}
             </Text>
             <Text className="text-center text-[13px] leading-[20px] text-ink-secondary">
-              Chúc mừng bạn đạt từ 8,0 điểm trong bài kiểm tra Tư duy thiết kế. Tiếp tục giữ vững
-              phong độ nhé!
+              {demo ? 'Chúc mừng bạn đạt từ 8,0 điểm trong bài kiểm tra Tư duy thiết kế. Tiếp tục giữ vững phong độ nhé!'
+                : 'Chúc mừng bạn đã hoàn thành bài học đầu tiên.'}
             </Text>
             <View className="mt-2 w-full">
               <Button label="Tuyệt vời!" size="md" onPress={() => setCelebrateOpen(false)} />

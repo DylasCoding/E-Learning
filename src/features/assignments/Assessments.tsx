@@ -8,7 +8,6 @@ import { ROUTES as R } from '@/constants/routes';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useResource, useWrite } from '@/services/api/resources';
 import { useClasses, useRoster } from '@/features/classes';
-import { useAssignmentFlowStore } from './store/useAssignmentFlowStore';
 
 type Question = {
   type: string;
@@ -50,6 +49,7 @@ type Work = {
   opensAt: string;
   published: boolean;
   released: boolean;
+  resubmit: boolean;
   submittedCount: number;
   submissions: Submission[];
   attempts: Attempt[];
@@ -381,36 +381,16 @@ function Grade({ s }: { s: Submission }) {
     </>
   );
 }
-function Essay({ w, teacher }: { w: Work; teacher: boolean }) {
-  const draft = useAssignmentFlowStore((s) => s.essayDrafts[w.id]);
-  const save = useAssignmentFlowStore((s) => s.saveEssayDraft);
-  const [content, c] = useState(draft?.text ?? ''),
-    [link, l] = useState(draft?.link ?? '');
-  const [requestId, renew] = useState(() => Date.now().toString(36));
-  const submit = useWrite<{ id: string }>('/assignments/' + w.id + '/submissions', (submitted) => {
-    renew(Date.now().toString(36));
-    save(w.id, { text: '', link: '', attachments: [] });
-    c('');
-    l('');
-    go(R.STUDENT_ASSIGNMENTS.ESSAY_SUCCESS, undefined, { id: w.id, submissionId: submitted.id }, true);
-  });
+function Essay({ w, teacher, submissionId }: { w: Work; teacher: boolean; submissionId?: string }) {
+  const canCompose = !w.submissions.length || w.resubmit || w.submissions[0]?.grades[0]?.state === 'returned';
   return (
     <>
       {teacher ? (
         <Heading>Đã nộp · {w.submittedCount}</Heading>
-      ) : (
-        <>
-          <TextField multiline label="Bài làm" placeholder="Bài làm" value={content} onChangeText={c} />
-          <TextField label="Liên kết HTTPS" value={link} onChangeText={l} autoCapitalize="none" />
-          <Button
-            label="Lưu bản nháp"
-            variant="soft"
-            onPress={() => save(w.id, { text: content, link, attachments: [] })}
-          />
-          <Action task={submit} label="Nộp bài" body={{ content, link: link || undefined, requestId }} />
-        </>
+      ) : canCompose && (
+        <Button label="Soạn bài làm" onPress={() => go(R.STUDENT_ASSIGNMENTS.ESSAY_COMPOSE, w.id)} />
       )}
-      {w.submissions.map((s) => (
+      {w.submissions.filter((s) => !teacher || !submissionId || s.id === submissionId).map((s) => (
         <Card className="gap-3" key={s.id}>
           <Heading>
             {s.student.fullName}
@@ -486,7 +466,7 @@ function Quiz({ w, teacher }: { w: Work; teacher: boolean }) {
   );
 }
 export function WorkDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, submissionId } = useLocalSearchParams<{ id: string; submissionId?: string }>();
   const teacher = useTeacher();
   const query = useResource<Work>('/assignments/' + id, true, 15000);
   const publish = useWrite('/assignments/' + id + '/publish');
@@ -514,7 +494,7 @@ export function WorkDetail() {
             {!w.published ? (
               <Action label="Giao bài" task={publish} />
             ) : w.kind === 'essay' ? (
-              <Essay w={w} teacher={teacher} />
+              <Essay w={w} teacher={teacher} submissionId={submissionId} />
             ) : (
               <Quiz w={w} teacher={teacher} />
             )}

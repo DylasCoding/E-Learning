@@ -1,4 +1,7 @@
-import { WorkList } from '@/features/assignments';
+import { useClasses } from '@/features/classes/services';
+import { Result, go } from '@/components/layout/Resource';
+import { Button, SkeletonCard } from '@/components/ui';
+import { useResource } from '@/services/api/resources';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -23,31 +26,50 @@ const SORT_FILTERS = ['Hạn sớm nhất', 'Mới nộp nhất'] as const;
  * F077 — Hàng đợi chấm bài (Tab 3 Giảng viên: 20 bài chờ chấm & Trạng thái rỗng sau khi chấm hết)
  */
 export default function LecturerGradingQueueTab() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <WorkList tab />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showToast = useToastStore((s) => s.show);
-
-  const [classFilter, setClassFilter] = useState<(typeof CLASS_FILTERS)[number]>('Tất cả lớp');
+  const [classFilter, setClassFilter] = useState('Tất cả lớp');
   const [sortBy, setSortBy] = useState<(typeof SORT_FILTERS)[number]>('Hạn sớm nhất');
   const [simulateEmpty, setSimulateEmpty] = useState(false);
   const [sheetOpen, setSheetOpen] = useState<'class' | 'sort' | 'menu' | null>(null);
-
-  const pendingItems = useMemo(() => {
+  const [skip, setSkip] = useState(0);
+  const classes = useClasses('', 0, false, !demo);
+  const options = demo ? CLASS_FILTERS.map((name) => ({ id: name, name })) : [
+    { id: 'Tất cả lớp', name: 'Tất cả lớp' }, ...(classes.data ?? []),
+  ];
+  const params = new URLSearchParams({
+    sort: sortBy === 'Hạn sớm nhất' ? 'deadline' : 'submitted',
+    skip: String(skip),
+  });
+  if (classFilter !== 'Tất cả lớp') params.set('classId', classFilter);
+  const query = useResource<{ total: number; rows: {
+    id: string; createdAt: string; late: boolean;
+    student: { fullName: string; studentCode?: string };
+    work: { id: string; title: string; dueAt: string; class: { id: string; name: string } };
+  }[] }>('/grading-queue?' + params, !demo, 15000);
+  const demoItems = useMemo(() => {
     if (scenario === 'empty' || simulateEmpty) return [];
     return INITIAL_TRACKING_SUBMISSIONS.filter((item) => {
       const needsGrade = item.status === 'submitted' || item.status === 'late';
-      if (!needsGrade) return false;
-      if (classFilter !== 'Tất cả lớp' && item.classCode !== classFilter) return false;
-      return true;
+      return needsGrade && (classFilter === 'Tất cả lớp' || item.classCode === classFilter);
     });
   }, [scenario, simulateEmpty, classFilter]);
-
-  const uxQueue = pendingItems.filter((i) => i.classCode === 'UX01');
-  const fgQueue = pendingItems.filter((i) => i.classCode === 'FG01');
-  const isEmpty = pendingItems.length === 0;
-  const totalCountDisplay = isEmpty ? 0 : classFilter === 'UX01' ? 12 : classFilter === 'FG01' ? 8 : 20;
+  const uxQueue = demoItems.filter((i) => i.classCode === 'UX01');
+  const fgQueue = demoItems.filter((i) => i.classCode === 'FG01');
+  const pending = query.data?.rows ?? [];
+  const groups = new Map<string, typeof pending>();
+  for (const item of pending) {
+    const group = groups.get(item.work.id) ?? [];
+    group.push(item);
+    groups.set(item.work.id, group);
+  }
+  const isEmpty = demo ? !demoItems.length : !!query.data && query.data.total === 0;
+  const totalCountDisplay = demo ? isEmpty ? 0 : classFilter === 'UX01' ? 12 : classFilter === 'FG01' ? 8 : 20
+    : query.data?.total ?? 0;
+  const open = (item: (typeof pending)[number]) =>
+    go(ROUTES.LECTURER_ASSIGNMENTS.GRADE_ESSAY, item.work.id, { submissionId: item.id });
+  const timestamp = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -60,6 +82,7 @@ function DemoScreen() {
         </Pressable>
         <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Chấm bài</Text>
         <Pressable
+          disabled={!demo}
           onPress={() => setSheetOpen('menu')}
           className="h-[44px] w-[44px] items-end justify-center">
           <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
@@ -76,7 +99,7 @@ function DemoScreen() {
             {isEmpty ? 'Đã chấm xong hết!' : 'Ưu tiên bài gần hạn.'}
           </Text>
           <Text className="text-[13px] text-[#475569]">
-            Tất cả lớp học phần · Cập nhật 16/10, 09:41
+            {demo ? 'Tất cả lớp học phần · Cập nhật 16/10, 09:41' : options.find((c) => c.id === classFilter)?.name}
           </Text>
         </View>
 
@@ -100,7 +123,7 @@ function DemoScreen() {
           <Pressable
             onPress={() => setSheetOpen('class')}
             className="h-[36px] flex-row items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3.5">
-            <Text className="text-[13px] font-medium text-[#475569]">{classFilter}</Text>
+            <Text className="text-[13px] font-medium text-[#475569]">{options.find((c) => c.id === classFilter)?.name ?? 'Tất cả lớp'}</Text>
             <ChevronDown size={14} color="#64748b" />
           </Pressable>
 
@@ -113,7 +136,7 @@ function DemoScreen() {
         </View>
 
         <View className="gap-4 px-5 pt-4">
-          {isEmpty ? (
+          {!demo && query.error ? <Result query={query}>{() => null}</Result> : !demo && query.isLoading ? <SkeletonCard /> : isEmpty ? (
             /* F077 Empty State matching Figma 759:20552 */
             <View className="mt-4 items-center gap-3 rounded-[20px] bg-white p-6">
               <View className="h-[52px] w-[52px] items-center justify-center rounded-full bg-[#dcfce7]">
@@ -135,13 +158,40 @@ function DemoScreen() {
                   {totalCountDisplay} bài đang chờ bạn
                 </Text>
                 <Text className="text-[13px] leading-[19px] text-[#475569]">
-                  12 bài UI/UX · UX01 và 8 bài Figma · FG01. Điểm chỉ lưu nội bộ cho tới khi bạn
-                  trả bài.
+                  {demo ? '12 bài UI/UX · UX01 và 8 bài Figma · FG01. ' : ''}Điểm chỉ lưu nội bộ cho tới khi bạn trả bài.
                 </Text>
               </View>
 
+              {!demo && [...groups].map(([id, items]) => (
+                <View key={id} className="gap-3 rounded-[20px] bg-white p-4">
+                  <View className="self-start rounded-full bg-[#fef3c7] px-3 py-1">
+                    <Text className="text-[12px] font-bold text-[#a45309]">Hạn {timestamp(items[0].work.dueAt)}</Text>
+                  </View>
+                  <View className="gap-0.5">
+                    <Text className="text-[17px] font-bold text-[#0f172a]">{items[0].work.title}</Text>
+                    <Text className="text-[13px] text-[#475569]">{items[0].work.class.name}</Text>
+                  </View>
+                  {items.map((item) => (
+                    <Pressable key={item.id} accessibilityRole="button" onPress={() => open(item)}
+                      className="flex-row items-center gap-3 border-b border-[#f1f5f9] py-2.5">
+                      <View className="h-[40px] w-[40px] items-center justify-center rounded-full bg-[#dbeafe]">
+                        <Text className="text-[13px] font-bold text-[#2563eb]">
+                          {item.student.fullName.trim().split(/\s+/).slice(-2).map((n) => n[0]).join('').toUpperCase()}
+                        </Text>
+                      </View>
+                      <View className="flex-1 gap-0.5">
+                        <Text className="text-[14px] font-bold text-[#0f172a]">{item.student.fullName}</Text>
+                        <Text className="text-[12px] text-[#475569]">{[item.student.studentCode, timestamp(item.createdAt)].filter(Boolean).join(' · ')}</Text>
+                      </View>
+                      <Text className={item.late ? 'font-bold text-[#a45309]' : 'font-bold text-[#2563eb]'}>Chấm ›</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+              {!demo && skip > 0 && <Button label="Trang trước" variant="ghost" onPress={() => setSkip(skip - 50)} />}
+              {!demo && skip + pending.length < totalCountDisplay && <Button label="Trang sau" variant="ghost" onPress={() => setSkip(skip + 50)} />}
               {/* Group 1: UX01 */}
-              {uxQueue.length > 0 ? (
+              {demo && uxQueue.length > 0 ? (
                 <View className="gap-3 rounded-[20px] bg-white p-4">
                   <View className="self-start rounded-full bg-[#fef3c7] px-3 py-1">
                     <Text className="text-[12px] font-bold text-[#a45309]">
@@ -195,7 +245,7 @@ function DemoScreen() {
               ) : null}
 
               {/* Group 2: FG01 */}
-              {fgQueue.length > 0 ? (
+              {demo && fgQueue.length > 0 ? (
                 <View className="gap-3 rounded-[20px] bg-white p-4">
                   <View className="self-start rounded-full bg-[#dbeafe] px-3 py-1">
                     <Text className="text-[12px] font-bold text-[#2563eb]">
@@ -255,12 +305,17 @@ function DemoScreen() {
           </Pressable>
         ) : (
           <Pressable
-            onPress={() =>
+            disabled={!demo && !pending[0]}
+            onPress={() => {
+              if (!demo) {
+                if (pending[0]) open(pending[0]);
+                return;
+              }
               router.push({
                 pathname: ROUTES.LECTURER_ASSIGNMENTS.GRADE_ESSAY,
-                params: { id: pendingItems[0]?.id ?? 'sub-ma' },
-              })
-            }
+                params: { id: demoItems[0]?.id ?? 'sub-ma' },
+              });
+            }}
             className="h-[52px] items-center justify-center rounded-full bg-[#2563eb]">
             <Text className="text-[14px] font-semibold text-white">
               Bắt đầu chấm · {totalCountDisplay} bài
@@ -271,6 +326,7 @@ function DemoScreen() {
 
       <BottomSheet
         visible={sheetOpen !== null}
+        scrollable
         title={
           sheetOpen === 'class'
             ? 'Lọc theo lớp'
@@ -281,17 +337,18 @@ function DemoScreen() {
         onClose={() => setSheetOpen(null)}>
         <View className="gap-2 pb-2">
           {sheetOpen === 'class' &&
-            CLASS_FILTERS.map((c) => (
+            options.map((c) => (
               <Pressable
-                key={c}
+                key={c.id}
                 onPress={() => {
-                  setClassFilter(c);
+                  setSkip(0);
+                  setClassFilter(c.id);
                   setSheetOpen(null);
                 }}
                 className={`rounded-[12px] border p-3.5 ${
-                  classFilter === c ? 'border-[#2563eb] bg-[#dbeafe]' : 'border-[#e2e8f0] bg-white'
+                  classFilter === c.id ? 'border-[#2563eb] bg-[#dbeafe]' : 'border-[#e2e8f0] bg-white'
                 }`}>
-                <Text className="text-[14px] font-semibold text-[#0f172a]">{c}</Text>
+                <Text className="text-[14px] font-semibold text-[#0f172a]">{c.name}</Text>
               </Pressable>
             ))}
 
@@ -300,6 +357,7 @@ function DemoScreen() {
               <Pressable
                 key={s}
                 onPress={() => {
+                  setSkip(0);
                   setSortBy(s);
                   setSheetOpen(null);
                 }}
@@ -310,7 +368,7 @@ function DemoScreen() {
               </Pressable>
             ))}
 
-          {sheetOpen === 'menu' && (
+          {demo && sheetOpen === 'menu' && (
             <>
               <Pressable
                 onPress={() => {

@@ -1,9 +1,16 @@
-import { Reading } from '@/features/classes';
+import { useEvent, useEventListener } from 'expo';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { apiClient } from '@/services/api/client';
+import { ticket, type Meta } from '@/components/ui/Attachments';
+import { useResource } from '@/services/api/resources';
+import { useAuthStore } from '@/store/useAuthStore';
+import { Button } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
-import { router } from 'expo-router';
 import { Minimize2, Pause, Play, RotateCcw, RotateCw } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NetHocColors } from '@/constants/theme';
@@ -12,7 +19,7 @@ import { NetHocColors } from '@/constants/theme';
  * F025 — Video player – ngang (Hiện điều khiển · Ẩn điều khiển tự động · Chạm để hiện)
  */
 export default function VideoLandscapeScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LandscapeMedia />;
 }
 function DemoScreen() {
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -91,5 +98,210 @@ function DemoScreen() {
         </View>
       </SafeAreaView>
     </Pressable>
+  );
+}
+
+function LandscapeMedia() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const lesson = useResource<{ title: string; progress: { seconds: number }[] }>('/lessons/' + id, !!id);
+  const files = useResource<Meta[]>('/files/lesson/' + id + '/list', !!id);
+  const videoId = files.data?.find((file) => file.mime === 'video/mp4')?.id;
+  const owner = useAuthStore((s) => s.user?.id);
+  const [media, setMedia] = useState<{ id: string; uri: string; token: string | null }>();
+  const [error, setError] = useState(false);
+  const [attempt, reload] = useState(0);
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    let previous: ScreenOrientation.OrientationLock | undefined;
+    void ScreenOrientation.getOrientationLockAsync().then(async (lock) => {
+      if (!active) return;
+      previous = lock;
+      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+      if (!active) await ScreenOrientation.lockAsync(lock);
+    }).catch(() => {});
+    return () => {
+      active = false;
+      if (previous !== undefined) void ScreenOrientation.lockAsync(previous).catch(() => {});
+    };
+  }, []));
+  useEffect(() => {
+    if (!videoId || !owner) return;
+    const cancel = new AbortController();
+    let objectUrl: string | undefined;
+    void (async () => {
+      const url = await ticket(videoId);
+      const session = useAuthStore.getState();
+      if (!session.accessToken || session.user?.id !== owner || cancel.signal.aborted) return;
+      const token = session.accessToken;
+      if (Platform.OS === 'web') {
+        const response = await fetch(url, {
+          headers: { Authorization: 'Bearer ' + token },
+          signal: cancel.signal,
+        });
+        if (!response.ok) throw Error();
+        objectUrl = URL.createObjectURL(await response.blob());
+        if (cancel.signal.aborted || useAuthStore.getState().user?.id !== owner) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+      }
+      if (!cancel.signal.aborted) setMedia({ id: videoId, uri: objectUrl ?? url, token });
+    })().catch(() => {
+      if (!cancel.signal.aborted) setError(true);
+    });
+    return () => {
+      cancel.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [attempt, owner, videoId]);
+  const retry = () => {
+    setError(false);
+    setMedia(undefined);
+    reload((n) => n + 1);
+    if (lesson.error) void lesson.refetch();
+    if (files.error) void files.refetch();
+  };
+  const close = () => router.canGoBack() ? router.back() : router.replace('/lessons');
+  if (media && media.id === videoId && lesson.data && id) return (
+    <LandscapePlayer
+      key={media.uri}
+      media={media}
+      title={lesson.data.title}
+      resume={lesson.data.progress[0]?.seconds ?? 0}
+      lessonId={id}
+      close={close}
+      retry={retry}
+    />
+  );
+  return (
+    <SafeAreaView className="flex-1 justify-center gap-4 bg-[#020617] p-6">
+      <Text className="text-center text-[15px] text-white">
+        {error || lesson.error || files.error ? 'Không thể phát video'
+          : files.data && !videoId ? 'Bài học chưa có video' : 'Đang tải video…'}
+      </Text>
+      {(error || lesson.error || files.error) && <Button label="Thử lại" onPress={retry} />}
+      <Button label="Thu nhỏ" variant="secondary" onPress={close} />
+    </SafeAreaView>
+  );
+}
+
+function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
+  media: { uri: string; token: string | null };
+  title: string;
+  resume: number;
+  lessonId: string;
+  close: () => void;
+  retry: () => void;
+}) {
+  const player = useVideoPlayer(Platform.OS === 'web' ? media.uri
+    : { uri: media.uri, headers: { Authorization: 'Bearer ' + media.token } },
+    (v) => { v.timeUpdateEventInterval = 0.5; },
+  );
+  const position = useEvent(player, 'timeUpdate');
+  const currentTime = position?.currentTime ?? 0;
+  const duration = Number.isFinite(player.duration) ? player.duration : 0;
+  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: false });
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+  const [controlsVisible, setControls] = useState(true);
+  const [ended, setEnded] = useState(false);
+  const restored = useRef(false);
+  // The native player can change status at the end of a clip.
+  const finished = ended || (duration > 0 && Math.max(player.currentTime, currentTime) >= duration - 0.08);
+  const ready = status !== 'error' && (status === 'readyToPlay' || !!position);
+  useEventListener(player, 'playToEnd', () => {
+    setEnded(true);
+    setControls(true);
+  });
+  useEffect(() => {
+    if (ready && !restored.current) {
+      restored.current = true;
+      if (resume > 0 && resume < duration) player.seekBy(resume);
+    }
+  }, [duration, player, ready, resume]);
+  useEffect(() => {
+    if (!controlsVisible || !isPlaying) return;
+    const hide = setTimeout(() => setControls(false), 3200);
+    return () => clearTimeout(hide);
+  }, [controlsVisible, isPlaying]);
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = setInterval(() => {
+      void apiClient.post('/lessons/' + lessonId + '/progress', {
+        seconds: Math.floor(player.currentTime),
+      }).catch(() => {});
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [player, isPlaying, lessonId]);
+  const stamp = (seconds: number) =>
+    [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((v) => String(v).padStart(2, '0')).join(':');
+  const seek = (delta: number) => {
+    if (!ready) return;
+    setEnded(false);
+    player.seekBy(Math.min(duration, Math.max(0, player.currentTime + delta)) - player.currentTime);
+  };
+  const togglePlayback = () => {
+    if (isPlaying) {
+      player.pause();
+      return;
+    }
+    if (finished) {
+      setEnded(false);
+      player.replay();
+      return;
+    }
+    player.play();
+  };
+  return (
+    <View className="flex-1 bg-[#020617]">
+      <VideoView
+        player={player}
+        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+        nativeControls={false}
+        contentFit="contain"
+        playsInline
+      />
+      <Pressable
+        accessibilityLabel="Hiện hoặc ẩn điều khiển"
+        style={StyleSheet.absoluteFill}
+        onPress={() => setControls((shown) => !shown)}
+      />
+      {(controlsVisible || !ready) && (
+        <SafeAreaView
+          pointerEvents="box-none"
+          style={{ flex: 1, justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 16 }}
+        >
+          <View className="flex-row items-center justify-between gap-4">
+            <Text className="flex-1 text-[15px] font-bold text-white" numberOfLines={2}>{title}</Text>
+            <Pressable onPress={close} className="flex-row items-center gap-1.5 rounded-[10px] bg-black/70 px-3 py-2">
+              <Minimize2 size={16} color={NetHocColors.white} />
+              <Text className="text-[12px] font-semibold text-white">Thu nhỏ</Text>
+            </Pressable>
+          </View>
+          <View className="items-center justify-center">
+            {status === 'error' ? <Button label="Không thể phát video · Thử lại" onPress={retry} /> : !ready
+              ? <Text className="text-white">Đang tải video…</Text> : (
+              <View className="flex-row items-center gap-8">
+                <Pressable accessibilityRole="button" accessibilityLabel="Lùi 10 giây" onPress={() => seek(-10)} className="h-12 w-12 items-center justify-center rounded-full bg-black/55">
+                  <RotateCcw size={22} color={NetHocColors.white} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Tạm dừng' : 'Phát video'} onPress={togglePlayback} className="h-16 w-16 items-center justify-center rounded-full bg-primary">
+                  {isPlaying ? <Pause size={30} color={NetHocColors.white} /> : <Play size={30} color={NetHocColors.white} />}
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Tiến 10 giây" onPress={() => seek(10)} className="h-12 w-12 items-center justify-center rounded-full bg-black/55">
+                  <RotateCw size={22} color={NetHocColors.white} />
+                </Pressable>
+              </View>
+            )}
+          </View>
+          <View className="gap-2">
+            <View className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
+              <View className="h-full rounded-full bg-primary" style={{ width: `${duration > 0 ? Math.min(100, 100 * currentTime / duration) : 0}%` }} />
+            </View>
+            <Text className="text-[12px] font-semibold text-white">{stamp(currentTime)} / {stamp(duration)}</Text>
+          </View>
+        </SafeAreaView>
+      )}
+    </View>
   );
 }

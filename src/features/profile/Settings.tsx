@@ -9,6 +9,29 @@ import { ROUTES as R } from '@/constants/routes';
 import { apiClient, HttpClientError } from '@/services/api';
 import { clearCredentials, useAuthStore } from '@/store/useAuthStore';
 
+export async function registerDeviceNotifications(userId: string) {
+  const projectId = Constants.easConfig?.projectId;
+  if (Platform.OS === 'web' || !projectId)
+    throw new HttpClientError({
+      status: 0,
+      message: 'Thông báo đẩy cần bản dựng thiết bị với EAS Project ID.',
+    });
+  const n = await import('expo-notifications');
+  if (Platform.OS === 'android')
+    await n.setNotificationChannelAsync('default', {
+      name: 'Nét Học',
+      importance: n.AndroidImportance.DEFAULT,
+    });
+  if (!(await n.requestPermissionsAsync()).granted)
+    throw new HttpClientError({
+      status: 0,
+      message: 'Bạn chưa cấp quyền. Thông báo trong ứng dụng vẫn hoạt động.',
+    });
+  const token = (await n.getExpoPushTokenAsync({ projectId })).data;
+  if (useAuthStore.getState().user?.id !== userId) throw new Error('Session changed');
+  await apiClient.post('/devices', { token });
+}
+
 export function SettingsView({ mode }: { mode: 'password' | 'notifications' | 'support' | 'settings' }) {
   const [current, c] = useState(''),
     [password, p] = useState('');
@@ -23,25 +46,9 @@ export function SettingsView({ mode }: { mode: 'password' | 'notifications' | 's
   const pref = useMutation<void, Error, unknown>({
     mutationFn: async () => {
       if (!user?.push) {
-        const projectId = Constants.easConfig?.projectId;
-        if (Platform.OS === 'web' || !projectId)
-          throw new HttpClientError({
-            status: 0,
-            message: 'Thông báo đẩy cần bản dựng thiết bị với EAS Project ID.',
-          });
-        const n = await import('expo-notifications');
-        if (Platform.OS === 'android')
-          await n.setNotificationChannelAsync('default', {
-            name: 'Nét Học',
-            importance: n.AndroidImportance.DEFAULT,
-          });
-        if (!(await n.requestPermissionsAsync()).granted)
-          throw new HttpClientError({
-            status: 0,
-            message: 'Bạn chưa cấp quyền. Thông báo trong ứng dụng vẫn hoạt động.',
-          });
-        const token = (await n.getExpoPushTokenAsync({ projectId })).data;
-        await apiClient.post('/devices', { token });
+        if (!user) return;
+        await registerDeviceNotifications(user.id);
+        if (useAuthStore.getState().user?.id !== user.id) return;
       }
       await updateCurrentUser({ push: !user?.push });
     },

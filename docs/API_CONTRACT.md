@@ -40,3 +40,11 @@ POST /files {kind,resourceId,requestId} creates a private upload intent (lesson,
 - Socket.IO handshake auth.token carries the access JWT. Emit join with a conversation ID and Boolean acknowledgment. Send via POST or socket send with {id,body:{content,clientMessageId}}. The server acknowledges a saved ID. On changed or reconnect retrieve canonical history and advance the per-user read cursor. Never cache sender or grade data in push payloads.
 
 GET /classes/{id}/export/{format} supports an optional comma-separated sections value with grades, attendance and submissions. The default includes all three and retains the original workbook columns. Invalid or duplicate sections return 400. The report remains lecturer-owned and uses the same filtered date range as the overview.
+
+GET /conversations returns unreadCount from the caller's cursor, excluding the caller's messages and deleted messages. A reply leaves earlier unread messages unread until the read cursor advances. GET /notifications?unread=true filters the caller's notifications before pagination.
+
+GET /grades/overview is student-only. Returns per-class and semester summaries for the current student, using eligible assignments, published scores, active enrollment and published lesson completion. Grade averages use available released scores. Late work reflects essay submission records. Quiz answers are cut off at the server deadline.
+
+GET /grading-queue is lecturer-only, pageable and optionally filtered by classId. Sort accepts deadline or submitted. Returns the latest ungraded essay submission per active student and assignment in owned, unarchived classes. A saved draft grade removes that submission from the queue without releasing the result.
+
+GET /home returns today's class meetings by Vietnam local time, using the caller's owned or enrolled classes. The student result also includes the nearest unfinished assignment, latest published announcement and last uncompleted lesson with progress. The lecturer result includes pending leave for active students in the corresponding class. GET /sessions/{id} exposes a meeting's time and related class summary to that class's authorized members. These endpoints do not return sample meeting URLs or simulated analytics.

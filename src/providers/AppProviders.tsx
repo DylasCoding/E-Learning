@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/services/api/query';
 import {
@@ -30,7 +30,8 @@ cssInterop(ExpoImage, { className: 'style' });
 
 function WebResponsiveShell({ children }: PropsWithChildren) {
   const { width } = useWindowDimensions();
-  const isWideWeb = width > 480;
+  const pathname = usePathname();
+  const isWideWeb = width > 480 && !pathname.startsWith('/lessons/video-landscape/');
 
   if (!isWideWeb) {
     return (

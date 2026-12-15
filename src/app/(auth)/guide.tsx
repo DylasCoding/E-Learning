@@ -51,13 +51,13 @@ const LECTURER_STEPS = [
  * F009 (Hướng dẫn sinh viên) & F010 (Hướng dẫn giảng viên) khớp Figma node 759:26051
  */
 export default function QuickGuideScreen(){
-  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
-}
-function DemoSetup() {
+  const demo = APP_CONFIG.useMockApi;
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const user = useAuthStore((s) => s.user);
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
 
-  const role = useAuthStore((s) => s.onboardingDraft.role ?? s.user?.role ?? 'student');
+  const role = useAuthStore((s) => (demo ? s.onboardingDraft.role : undefined) ?? s.user?.role ?? 'student');
   const completeOnboarding = useAuthStore((s) => s.completeOnboarding);
   const showToast = useToastStore((s) => s.show);
 
@@ -74,10 +74,13 @@ function DemoSetup() {
     { label: isLecturer ? 'Tài khoản' : 'Cá nhân', icon: require('@/assets/figma/tab-profile-inactive.svg'), activeIcon: require('@/assets/figma/tab-profile-inactive.svg') },
   ];
 
+  if (!demo && !hydrated) return null;
+  if (!demo && !user) return <Redirect href={ROUTES.AUTH.LOGIN} />;
+  if (!demo && !user?.schoolId && !user?.schoolRequest) return <Redirect href={ROUTES.AUTH.SCHOOL} />;
   const finishGuide = async () => {
     setSaving(true);
     try {
-      await completeOnboarding();
+      if (demo) await completeOnboarding();
       showToast('Thiết lập hoàn tất! Chào mừng đến với Nét Học.', 'success');
       router.replace(isLecturer ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME);
     } finally {

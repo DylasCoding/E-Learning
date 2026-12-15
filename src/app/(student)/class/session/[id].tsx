@@ -1,9 +1,11 @@
-import { LearningView } from '@/features/grades';
+import { useResource } from '@/services/api/resources';
+import { Result, go } from '@/components/layout/Resource';
+import type { MeetingSummary } from '@/features/classes/services';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, ChevronRight, MoreVertical, Paperclip, User } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
@@ -24,10 +26,24 @@ const AGENDA_ITEMS = [
  * F020 — Chi tiết buổi học khớp từng chi tiết Figma (nodes 759:18992, 759:19057, 759:19123)
  */
 export default function SessionDetailScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
-}
-function DemoScreen() {
-  const [status, setStatus] = useState<ClassSessionDetail['status']>('upcoming');
+  const demo = APP_CONFIG.useMockApi;
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const data = useResource<MeetingSummary>('/sessions/' + id, !demo && !!id);
+  const meeting = data.data;
+  const [demoStatus, setStatus] = useState<ClassSessionDetail['status']>('upcoming');
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (demo) return;
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [demo]);
+  const status = demo ? demoStatus : !meeting || Date.parse(meeting.startsAt) > now ? 'upcoming'
+    : Date.parse(meeting.endsAt) <= now ? 'ended' : 'live';
+  const detail = (when: string, opts: Intl.DateTimeFormatOptions) =>
+    new Date(when).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ...opts });
+  const hours = { hour: '2-digit', minute: '2-digit' } as const;
+  const sessionTime = meeting ? detail(meeting.startsAt, hours) + ' – ' + detail(meeting.endsAt, hours) : '';
+  const minutes = meeting ? Math.round((Date.parse(meeting.endsAt) - Date.parse(meeting.startsAt)) / 60000) : 0;
   const [menuOpen, setMenuOpen] = useState(false);
 
   const showToast = useToastStore((s) => s.show);
@@ -58,6 +74,7 @@ function DemoScreen() {
         </View>
 
         <Pressable
+          disabled={!demo}
           onPress={() => setMenuOpen(true)}
           hitSlop={10}
           accessibilityLabel="Đổi trạng thái buổi học"
@@ -66,7 +83,7 @@ function DemoScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
+      {!demo && !meeting ? id ? <Result query={data}>{() => null}</Result> : <Text>Không tìm thấy buổi học.</Text> : <ScrollView
         className="flex-1 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: 36, gap: 20 }}
         showsVerticalScrollIndicator={false}>
@@ -74,9 +91,9 @@ function DemoScreen() {
         <View className="gap-2.5">
           <Badge label={statusBadge.label} tone={statusBadge.tone} />
           <Text className="text-[28px] font-bold leading-[34px] tracking-[-0.6px] text-ink-primary">
-            Tư duy thiết kế
+            {demo ? "Tư duy thiết kế" : meeting?.title}
           </Text>
-          <Text className="text-[14px] text-ink-secondary">Thiết kế UI/UX căn bản</Text>
+          <Text className="text-[14px] text-ink-secondary">{demo ? 'Thiết kế UI/UX căn bản' : meeting?.class.name}</Text>
         </View>
 
         {/* Soft-blue 3-row info card matching Figma F020 */}
@@ -86,8 +103,8 @@ function DemoScreen() {
               <Calendar size={22} color={NetHocColors.textMuted} />
             </View>
             <View className="flex-1 gap-0.5">
-              <Text className="text-[15px] font-bold text-ink-primary">Thứ Tư, 14/10/2026</Text>
-              <Text className="text-[13px] text-ink-secondary">18:00 – 19:30 · 90 phút</Text>
+              <Text className="text-[15px] font-bold text-ink-primary">{demo || !meeting ? 'Thứ Tư, 14/10/2026' : detail(meeting.startsAt, { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' })}</Text>
+              <Text className="text-[13px] text-ink-secondary">{demo ? '18:00 – 19:30 · 90 phút' : sessionTime + ' · ' + minutes + ' phút'}</Text>
             </View>
             <ChevronRight size={16} color={NetHocColors.primary} />
           </View>
@@ -97,13 +114,13 @@ function DemoScreen() {
               <User size={22} color={NetHocColors.textMuted} />
             </View>
             <View className="flex-1 gap-0.5">
-              <Text className="text-[15px] font-bold text-ink-primary">GV Lý Quỳnh Trân</Text>
-              <Text className="text-[13px] text-ink-secondary">Giảng viên UI/UX</Text>
+              <Text className="text-[15px] font-bold text-ink-primary">{demo ? 'GV Lý Quỳnh Trân' : meeting?.class.lecturer.fullName}</Text>
+              <Text className="text-[13px] text-ink-secondary">{demo ? 'Giảng viên UI/UX' : 'Giảng viên'}</Text>
             </View>
             <ChevronRight size={16} color={NetHocColors.primary} />
           </View>
 
-          <Pressable
+          {demo ? <Pressable
             onPress={() => showPreset('copy', 'Đã sao chép liên kết meet.google.com/net-hoc')}
             className="flex-row items-center gap-4 active:opacity-80">
             <View className="h-7 w-7 items-center justify-center">
@@ -118,9 +135,10 @@ function DemoScreen() {
               <Text className="text-[13px] text-ink-secondary">meet.google.com/net-hoc</Text>
             </View>
             <ChevronRight size={16} color={NetHocColors.primary} />
-          </Pressable>
+          </Pressable> : meeting?.class.room ? <Text className="text-[14px] text-ink-primary">{meeting.class.room}</Text> : null}
         </View>
 
+        {demo ? <>
         {/* Section: Nội dung buổi học */}
         <View className="gap-3">
           <Text className="text-[18px] font-bold text-ink-primary">Nội dung buổi học</Text>
@@ -224,7 +242,11 @@ function DemoScreen() {
             />
           </View>
         )}
-      </ScrollView>
+        </> : meeting && <Button
+          label={status === 'ended' ? 'Xem lại bài học →' : 'Bài học của lớp'}
+          onPress={() => go(ROUTES.STUDENT_LESSONS.LIST, undefined, { classId: meeting.classId })}
+        />}
+      </ScrollView>}
 
       {/* State switcher hidden cleanly inside ⋮ menu */}
       <BottomSheet

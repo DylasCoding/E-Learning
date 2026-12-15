@@ -4,7 +4,7 @@ import { Platform , Text, Switch } from 'react-native';
 import { Attachments } from '@/components/ui/Attachments';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Button, Card, TextField } from '@/components/ui';
+import { Badge, Button, Card, TextField } from '@/components/ui';
 import { Page, Heading, Hint, Result, Action, go } from '@/components/layout/Resource';
 import { ROUTES as R } from '@/constants/routes';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -127,14 +127,6 @@ function Comments({ id }: { id: string }) {
         </>
       )}
     </Result>
-  );
-}
-export function AnnouncementView() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return (
-    <Page title="Thông báo">
-      <Comments id={id} />
-    </Page>
   );
 }
 export function Library() {
@@ -260,7 +252,7 @@ export function LessonEditor() {
     </Page>
   );
 }
-export function Reading() {
+export function Reading({ format = 'default' }: { format?: 'default' | 'reading' | 'pdf' }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const teacher = useTeacher();
   const path = '/lessons/' + id;
@@ -273,16 +265,32 @@ export function Reading() {
       else throw Error();
     },
   });
+  const complete = query.data?.progress[0]?.completed;
+  const reading = format === 'reading';
+  const pdf = format === 'pdf';
   return (
-    <Page title={teacher ? 'Xem trước' : 'Bài học'}>
+    <Page
+      title={teacher ? 'Xem trước' : reading ? 'Bài học dạng đọc' : pdf ? 'Tài liệu bài học' : 'Bài học'}
+      right={reading && query.data ? <Badge label={complete ? 'Đã học' : 'Đang đọc'} tone={complete ? 'success' : 'primary'} /> : undefined}
+    >
       <Result query={query}>
         {(l) => (
           <>
-            <Hint>
-              {l.chapter.title} · Bài {l.order}
-            </Hint>
-            <Heading>{l.title}</Heading>
-            <Text className="text-[16px] leading-7 text-ink-primary">{l.content}</Text>
+            {reading || pdf ? (
+              <>
+                <Text className="text-[12px] font-semibold text-primary">{l.chapter.title}</Text>
+                <Text className="text-[22px] font-bold leading-[30px] text-ink-primary">{l.title}</Text>
+                {reading && <Card className="gap-3.5">
+                  <Text className="text-[14px] leading-[23px] text-ink-secondary">{l.content}</Text>
+                </Card>}
+              </>
+            ) : (
+              <>
+                <Hint>{l.chapter.title} · Bài {l.order}</Hint>
+                <Heading>{l.title}</Heading>
+                <Text className="text-[16px] leading-7 text-ink-primary">{l.content}</Text>
+              </>
+            )}
             {!teacher && Platform.OS !== 'web' && (
               <>
                 <Button
@@ -300,7 +308,11 @@ export function Reading() {
               title={l.title}
               seconds={l.progress[0]?.seconds}
               editable={teacher}
+              mediaType={pdf ? 'application/pdf' : undefined}
             />
+            {!teacher && l.kind === 'video' && (
+              <Button label="Toàn màn hình" variant="soft" onPress={() => go(R.STUDENT_LESSONS.VIDEO_LANDSCAPE, id)} />
+            )}
             <Button
               label="Hỏi đáp"
               variant="soft"

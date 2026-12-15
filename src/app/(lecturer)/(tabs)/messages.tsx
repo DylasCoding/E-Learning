@@ -1,8 +1,12 @@
-import { Inbox } from '@/features/messages';
+import { NewChat, type ConversationSummary } from '@/features/messages/Community';
+import { useResource } from '@/services/api/resources';
+import { useClasses } from '@/features/classes/services';
+import { Result } from '@/components/layout/Resource';
+import { BottomSheet, Button, SkeletonCard } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
 import { router } from 'expo-router';
 import { MessageSquare, Search } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,43 +19,46 @@ import { useAuthStore, useDevScenarioStore } from '@/store';
  * F087 — Tin nhắn — Danh sách (GV) & Trống (GV) khớp Figma 759:22075 & 759:22152
  */
 export default function LecturerMessagesTab() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Inbox />;
-}
-function DemoScreen() {
-  const user = useAuthStore((s) => s.user);
+  const demo = APP_CONFIG.useMockApi;
+  const { id: userId } = useAuthStore((s) => s.user) ?? {};
   const conversations = useMockDbStore((s) => s.conversations);
   const markConversationRead = useMockDbStore((s) => s.markConversationRead);
-  const scenario = useDevScenarioStore((s) => s.scenario);
-
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [query, setQuery] = useState('');
-
-  const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
-
-  const myConversations = useMemo(
-    () => conversations.filter((c) => c.participantIds.includes(lecturerId)),
-    [conversations, lecturerId]
-  );
-
-  const unreadCount = useMemo(
-    () => myConversations.filter((c) => c.unreadForLecturer > 0).length,
-    [myConversations]
-  );
-
-  const visible = useMemo(() => {
-    if (scenario === 'empty') return [];
-    const q = query.trim().toLowerCase();
-    return myConversations.filter((c) => {
-      const matchTab = tab === 'all' || c.unreadForLecturer > 0;
-      const lastText = c.messages[c.messages.length - 1]?.content ?? '';
-      const matchQuery =
-        !q ||
-        c.title.toLowerCase().includes(q) ||
-        c.subtitle.toLowerCase().includes(q) ||
-        lastText.toLowerCase().includes(q);
-      return matchTab && matchQuery;
-    });
-  }, [myConversations, tab, query, scenario]);
+  const [skip, setSkip] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [selectedClass, selectClass] = useState('');
+  const roster = useClasses('', 0, false, !demo && creating);
+  const inbox = useResource<ConversationSummary[]>('/conversations?skip=' + skip, !demo, 15000);
+  const actor = userId ?? 'lec-1';
+  const scenario = useDevScenarioStore((s) => s.scenario);
+  const myConversations = demo
+    ? conversations.filter((c) => c.participantIds.includes(actor))
+    : (inbox.data ?? []).map((c) => ({
+        id: c.id,
+        title: c.title,
+        lecturerName: c.title,
+        type: c.group ? 'group' : 'direct',
+        subtitle: c.className,
+        initials: c.title.trim().split(/\s+/).slice(-2).map((n) => n[0]).join('').toUpperCase(),
+        unreadForLecturer: c.unreadCount,
+        messages: c.latest ? [{
+          senderId: c.latest.senderId,
+          senderName: c.latest.senderId === actor ? 'Bạn' : c.latest.sender.fullName,
+          content: c.latest.deleted ? 'Đã xóa' : c.latest.content,
+          time: new Date(c.latest.createdAt).toLocaleTimeString('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
+          }),
+        }] : [],
+      }));
+  const unreadCount = myConversations.filter((c) => c.unreadForLecturer > 0).length;
+  const normalized = query.trim().toLowerCase();
+  const visible = myConversations.filter((c) => {
+    if (demo && scenario === 'empty') return false;
+    const matchesTab = tab === 'all' || c.unreadForLecturer > 0;
+    return matchesTab && [c.title, c.subtitle, c.messages.at(-1)?.content ?? '']
+      .some((v) => v.toLowerCase().includes(normalized));
+  });
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -117,7 +124,8 @@ function DemoScreen() {
         </View>
 
         {/* Conversations List or Empty State (F087 Trống GV) */}
-        {visible.length === 0 ? (
+        {!demo && inbox.error ? <Result query={inbox}>{() => null}</Result>
+          : !demo && inbox.isLoading ? <SkeletonCard /> : visible.length === 0 ? (
           <View className="mt-4 items-center gap-3 rounded-[20px] bg-white p-6">
             <View className="h-[48px] w-[48px] items-center justify-center rounded-[14px] bg-[#dbeafe]">
               <MessageSquare size={22} color={NetHocColors.primary} />
@@ -134,7 +142,7 @@ function DemoScreen() {
             {visible.map((conv) => {
               const lastMsg = conv.messages[conv.messages.length - 1];
               const previewText = lastMsg
-                ? lastMsg.senderId === 'lec-1' && conv.type === 'direct'
+                ? lastMsg.senderId === actor && conv.type === 'direct'
                   ? `Bạn: ${lastMsg.content}`
                   : conv.type === 'group' && !lastMsg.content.startsWith(lastMsg.senderName)
                     ? `${lastMsg.senderName}: ${lastMsg.content}`
@@ -145,7 +153,7 @@ function DemoScreen() {
                 <Pressable
                   key={conv.id}
                   onPress={() => {
-                    markConversationRead(conv.id, 'lecturer');
+                    if (demo) markConversationRead(conv.id, 'lecturer');
                     router.push({
                       pathname:
                         conv.type === 'group'
@@ -172,7 +180,7 @@ function DemoScreen() {
                   </View>
 
                   <View className="items-end gap-2">
-                    <Text className="text-[12px] text-[#475569]">{lastMsg?.time ?? '09:35'}</Text>
+                    <Text className="text-[12px] text-[#475569]">{lastMsg?.time ?? (demo ? '09:35' : '')}</Text>
                     {conv.unreadForLecturer > 0 ? (
                       <View className="h-[24px] min-w-[24px] items-center justify-center rounded-full bg-[#2563eb] px-1.5">
                         <Text className="text-[12px] font-bold text-white">
@@ -200,7 +208,19 @@ function DemoScreen() {
             <Text className="text-[13px] font-semibold text-[#2563eb]">Lịch dạy tháng</Text>
           </Pressable>
         </View>
+        {!demo && skip > 0 && <Button label="Trang trước" variant="ghost" onPress={() => setSkip(skip - 50)} />}
+        {!demo && inbox.data?.length === 50 && <Button label="Trang sau" variant="ghost" onPress={() => setSkip(skip + 50)} />}
+        {!demo && <Button label="Trò chuyện theo lớp" variant="outline" onPress={() => setCreating(true)} />}
       </ScrollView>
+      {!demo && <BottomSheet visible={creating} title="Trò chuyện theo lớp" onClose={() => { setCreating(false); selectClass(''); }}>
+        <ScrollView style={{ maxHeight: 400 }} contentContainerStyle={{ gap: 8 }}>
+          {selectedClass ? <NewChat id={selectedClass} onOpen={() => { setCreating(false); selectClass(''); }} /> : (
+            <Result query={roster}>
+              {(rows) => rows.map((c) => <Button key={c.id} label={c.name} variant="soft" onPress={() => selectClass(c.id)} />)}
+            </Result>
+          )}
+        </ScrollView>
+      </BottomSheet>}
     </SafeAreaView>
   );
 }

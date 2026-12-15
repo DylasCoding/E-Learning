@@ -265,12 +265,79 @@ export class Assessments {
       };
     });
   }
+  @Get("grading-queue") async queue(@Me() u: Actor, @Query() query: unknown) {
+    requireRole(u, "lecturer");
+    const { classId, sort, skip, take } = parse(
+      z.strictObject({
+        ...page,
+        classId: id.optional(),
+        sort: z.enum(["deadline", "submitted"]).default("deadline"),
+      }),
+      query,
+    );
+    if (classId) await access(this.db, u, classId, false, true);
+    const assignments = await this.db.assignment.findMany({
+      where: {
+        kind: "essay",
+        published: true,
+        classId,
+        class: { lecturerId: u.id, archived: false },
+      },
+      select: {
+        id: true,
+        title: true,
+        dueAt: true,
+        class: { select: { id: true, name: true } },
+        submissions: {
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: {
+            id: true,
+            createdAt: true,
+            late: true,
+            student: { select: { ...person, studentCode: true } },
+            _count: { select: { grades: true } },
+          },
+        },
+      },
+    });
+    const scopedClassIds = [...new Set(assignments.map((a) => a.class.id))];
+    const enrollments = await this.db.enrollment.findMany({
+      where: { classId: { in: scopedClassIds }, status: "active" },
+      select: { classId: true, studentId: true },
+    });
+    const active = new Set(
+      enrollments.map((e) => e.classId + ":" + e.studentId),
+    );
+    const rows = assignments.flatMap(({ submissions, ...work }) => {
+      const seen = new Set<string>();
+      return submissions.flatMap(({ _count, student, ...entry }) => {
+        if (seen.has(student.id)) return [];
+        seen.add(student.id);
+        if (_count.grades || !active.has(work.class.id + ":" + student.id))
+          return [];
+        return [{ ...entry, student, work }];
+      });
+    });
+    rows.sort((a, b) => {
+      const order =
+        sort === "submitted"
+          ? b.createdAt.getTime() - a.createdAt.getTime()
+          : a.work.dueAt.getTime() - b.work.dueAt.getTime();
+      return order || a.id.localeCompare(b.id);
+    });
+    return { total: rows.length, rows: rows.slice(skip, skip + take) };
+  }
   @Get("assignments/:id") async detail(
     @Me() u: Actor,
     @Param("id") id: string,
   ) {
     const a = found(
-      await this.db.assignment.findFirst({ where: { id, ...eligible(u) } }),
+      await this.db.assignment.findFirst({
+        where: { id, ...eligible(u) },
+        include: {
+          class: { select: { name: true, lecturer: { select: person } } },
+        },
+      }),
     );
     const teacher = u.role === "lecturer";
     const where = { assignmentId: id, studentId: teacher ? undefined : u.id };

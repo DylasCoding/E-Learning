@@ -29,3 +29,23 @@ export const useClasses = (search = '', skip = 0, archived?: boolean, enabled = 
 export const useClass = (id: string) => useResource<Course>('/classes/' + id, !!id);
 export const useRoster = (id: string, status = 'active', enabled = true, skip = 0) =>
   useResource<Member[]>('/classes/' + id + '/enrollments?status=' + status + '&skip=' + skip, enabled);
+
+export type MeetingSummary = {
+  id: string;
+  classId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  class: { name: string; room: string; lecturer: { fullName: string } };
+};
+type Home = {
+  classCount: number;
+  meetings: MeetingSummary[];
+  pendingLeaves?: number;
+  assignment?: { id: string; title: string; kind: string; dueAt: string; class: { name: string } };
+  announcement?: { id: string; title: string; publishAt: string; class: { name: string; lecturer: { fullName: string } }; _count: { comments: number } };
+  progress?: { seconds: number; lesson: { id: string; title: string; kind: string } };
+};
+export function useHome(enabled = true) {
+  return useResource<Home>('/home', enabled, 30000);
+}

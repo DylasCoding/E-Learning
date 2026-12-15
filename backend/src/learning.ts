@@ -192,6 +192,206 @@ export async function report(
 @Controller()
 export class Learning {
   constructor(private db: Db) {}
+  @Get("home") async home(@Me() u: Actor) {
+    const now = new Date();
+    const vietnam = new Date(now.getTime() + 7 * 3600000);
+    const start = new Date(
+      Date.UTC(
+        vietnam.getUTCFullYear(),
+        vietnam.getUTCMonth(),
+        vietnam.getUTCDate(),
+        -7,
+      ),
+    );
+    const end = new Date(start.getTime() + 86400000);
+    const owned = { ...scope(u), archived: false };
+    const [classCount, meetings] = await Promise.all([
+      this.db.class.count({ where: owned }),
+      this.db.meeting.findMany({
+        where: { class: owned, startsAt: { lt: end }, endsAt: { gt: start } },
+        orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+        include: {
+          class: {
+            select: {
+              id: true,
+              name: true,
+              room: true,
+              lecturer: { select: person },
+            },
+          },
+        },
+      }),
+    ]);
+    if (u.role === "lecturer") {
+      const [pending, active] = await Promise.all([
+        this.db.leave.findMany({
+          where: { status: "pending", meeting: { class: owned } },
+          select: { studentId: true, meeting: { select: { classId: true } } },
+        }),
+        this.db.enrollment.findMany({
+          where: { status: "active", class: owned },
+          select: { classId: true, studentId: true },
+        }),
+      ]);
+      const roster = new Set(active.map((r) => r.classId + ":" + r.studentId));
+      const pendingLeaves = pending.filter((l) =>
+        roster.has(l.meeting.classId + ":" + l.studentId),
+      ).length;
+      return { classCount, meetings, pendingLeaves };
+    }
+    const [announcement, assignment, progress] = await Promise.all([
+      this.db.announcement.findFirst({
+        where: { class: owned, publishAt: { lte: now } },
+        orderBy: [{ publishAt: "desc" }, { id: "desc" }],
+        include: {
+          class: {
+            select: { name: true, lecturer: { select: { fullName: true } } },
+          },
+          _count: { select: { comments: true } },
+        },
+      }),
+      this.db.assignment.findFirst({
+        where: {
+          ...eligible(u),
+          class: owned,
+          dueAt: { gte: now },
+          submissions: { none: { studentId: u.id } },
+          attempts: { none: { studentId: u.id, finishedAt: { not: null } } },
+        },
+        orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          kind: true,
+          dueAt: true,
+          class: { select: { name: true } },
+        },
+      }),
+      this.db.progress.findFirst({
+        where: {
+          studentId: u.id,
+          completed: false,
+          lesson: { publishAt: { lte: now }, chapter: { class: owned } },
+        },
+        orderBy: [{ updatedAt: "desc" }, { lessonId: "asc" }],
+        select: {
+          seconds: true,
+          lesson: { select: { id: true, title: true, kind: true } },
+        },
+      }),
+    ]);
+    return { classCount, meetings, announcement, assignment, progress };
+  }
+
+  @Get("sessions/:id") async meeting(@Me() u: Actor, @Param("id") id: string) {
+    return found(
+      await this.db.meeting.findFirst({
+        where: { id, class: scope(u) },
+        include: {
+          class: {
+            select: {
+              id: true,
+              name: true,
+              room: true,
+              lecturer: { select: person },
+            },
+          },
+        },
+      }),
+    );
+  }
+
+  @Get("grades/overview") async overview(@Me() u: Actor) {
+    requireRole(u, "student");
+    const classes = await this.db.class.findMany({
+      where: scope(u),
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        semester: true,
+        assignments: {
+          where: eligible(u),
+          select: {
+            kind: true,
+            released: true,
+            submissions: {
+              where: { studentId: u.id },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: {
+                late: true,
+                grades: {
+                  where: { state: { not: "draft" } },
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { state: true, score: true },
+                },
+              },
+            },
+            attempts: {
+              where: { studentId: u.id, finishedAt: { not: null } },
+              orderBy: { number: "desc" },
+              take: 1,
+              select: { score: true },
+            },
+          },
+        },
+        chapters: {
+          select: {
+            lessons: {
+              where: { publishAt: { lte: new Date() } },
+              select: {
+                progress: {
+                  where: { studentId: u.id },
+                  select: { completed: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    return classes.map(({ assignments, chapters, ...cls }) => {
+      let submitted = 0,
+        late = 0,
+        scored = 0,
+        score = 0;
+      for (const task of assignments) {
+        const submission = task.submissions[0];
+        const attempt = task.attempts[0];
+        const grade = submission?.grades[0];
+        if (submission || attempt) submitted++;
+        // Quiz answers are cut off by the server. Delayed automatic finalization is not a late submission.
+        if (submission?.late) late++;
+        const points =
+          task.kind === "quiz"
+            ? task.released
+              ? attempt?.score
+              : null
+            : grade?.state === "published"
+              ? grade.score
+              : null;
+        if (points != null) {
+          score += points;
+          scored++;
+        }
+      }
+      const lessons = chapters.flatMap((c) => c.lessons);
+      return {
+        ...cls,
+        className: cls.name,
+        average: scored ? score / scored : null,
+        scored,
+        submitted,
+        late,
+        onTime: submitted - late,
+        totalAssignments: assignments.length,
+        lessonsWatched: lessons.filter((l) => l.progress[0]?.completed).length,
+        lessonsTotal: lessons.length,
+      };
+    });
+  }
   @Get("classes/:id/report") summary(
     @Me() u: Actor,
     @Param("id") cid: string,

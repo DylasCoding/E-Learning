@@ -1,3 +1,4 @@
+import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -18,7 +19,9 @@ export default function SplashScreenView() {
 
   const [progress] = useState(() => new Animated.Value(0.25));
 
+  const needsSetup = !APP_CONFIG.useMockApi && user && !user.schoolId && !user.schoolRequest;
   const navigateNext = () => {
+    if (needsSetup) return router.replace(ROUTES.AUTH.ROLE);
     if (user && hasCompletedOnboarding) {
       router.replace(
         user.role === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME
@@ -43,7 +46,9 @@ export default function SplashScreenView() {
   useEffect(() => {
     if (!hydrated) return;
     const timer = setTimeout(() => {
-      if (user && hasCompletedOnboarding) {
+      if (needsSetup) {
+        router.replace(ROUTES.AUTH.ROLE);
+      } else if (user && hasCompletedOnboarding) {
         router.replace(
           user.role === 'lecturer' ? ROUTES.LECTURER_TABS.HOME : ROUTES.STUDENT_TABS.HOME
         );
@@ -54,7 +59,7 @@ export default function SplashScreenView() {
       }
     }, 1500);
     return () => clearTimeout(timer);
-  }, [hydrated, user, hasSeenIntro, hasCompletedOnboarding]);
+  }, [hydrated, user, hasSeenIntro, hasCompletedOnboarding, needsSetup]);
 
   const barWidth = progress.interpolate({
     inputRange: [0, 1],

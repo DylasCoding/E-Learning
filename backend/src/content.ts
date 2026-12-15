@@ -135,6 +135,7 @@ export class Content {
       await this.db.announcement.findFirst({
         where: { id, class: scope(u), ...visible(u) },
         include: {
+          class: { select: { lecturer: { select: person } } },
           comments: {
             include: { author: { select: person } },
             orderBy: { createdAt: "asc" },

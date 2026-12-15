@@ -2,7 +2,7 @@ import { io } from 'socket.io-client';
 import { queryClient } from '@/services/api/query';
 import { APP_CONFIG } from '@/constants/config';
 import { Attachments, type Meta } from '@/components/ui/Attachments';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, TextField } from '@/components/ui';
@@ -23,6 +23,11 @@ type Message = {
   deleted: boolean;
 };
 type Chat = { id: string; title: string; group: boolean; unread: boolean; latest?: Message };
+export type ConversationSummary = Chat & {
+  className: string;
+  unreadCount: number;
+  latest?: Message & { createdAt: string };
+};
 type History = {
   attachments: (Meta & { resourceId: string })[];
   messages: Message[];
@@ -32,40 +37,14 @@ type History = {
 };
 const useUser = () => useAuthStore((s) => s.user);
 const open = (c: Chat) => go(c.group ? R.SHARED.CHAT_GROUP : R.SHARED.CHAT_DIRECT, c.id);
-export function Inbox() {
-  const rows = useResource<Chat[]>('/conversations', true, 15000);
-  const classes = useClasses();
-  const [id, set] = useState('');
-  return (
-    <Page title="Tin nhắn" tab>
-      <Result query={rows} empty="Chưa có tin nhắn">
-        {(list) =>
-          list.map((c) => (
-            <Card key={c.id} onPress={() => open(c)}>
-              <Heading>
-                {c.unread ? '● ' : ''}
-                {c.title}
-              </Heading>
-              <Hint>{c.latest?.content}</Hint>
-            </Card>
-          ))
-        }
-      </Result>
-      <Heading>Trò chuyện theo lớp</Heading>
-      <Result query={classes}>
-        {(list) =>
-          list.map((c) => <Button variant="soft" label={c.name} key={c.id} onPress={() => set(c.id)} />)
-        }
-      </Result>
-      {id && <NewChat key={id} id={id} />}
-    </Page>
-  );
-}
-function NewChat({ id }: { id: string }) {
+export function NewChat({ id, onOpen }: { id: string; onOpen: () => void }) {
   const user = useUser();
   const roster = useRoster(id);
   const cls = useClass(id);
-  const task = useWrite<Chat>('/classes/' + id + '/conversations', open);
+  const task = useWrite<Chat>('/classes/' + id + '/conversations', (conversation) => {
+    onOpen();
+    open(conversation);
+  });
   return (
     <Card className="gap-2">
       <Action label="Chat nhóm lớp" task={task} />
@@ -253,32 +232,6 @@ export function Discussion() {
           ))
         }
       </Result>
-    </Page>
-  );
-}
-type Notice = { id: string; title: string; read: boolean; path: string };
-function NoticeCard({ n }: { n: Notice }) {
-  const mark = useWrite('/notifications/' + n.id + '/read', () => router.push(n.path as Href));
-  return (
-    <Card onPress={() => mark.mutate({})}>
-      <Heading>
-        {n.read ? '' : '● '}
-        {n.title}
-      </Heading>
-      {mark.isError && <Hint>Không thể mở, thử lại</Hint>}
-    </Card>
-  );
-}
-export function Notifications() {
-  const [skip, page] = useState(0);
-  const rows = useResource<Notice[]>('/notifications?skip=' + skip, true, 20000);
-  const all = useWrite('/notifications/all/read');
-  return (
-    <Page title="Thông báo">
-      <Action label="Đánh dấu đã đọc" task={all} soft />
-      <Result query={rows}>{(list) => list.map((n) => <NoticeCard n={n} key={n.id} />)}</Result>
-      {skip > 0 && <Button label="Trang trước" onPress={() => page(skip - 50)} />}
-      {rows.data?.length === 50 && <Button label="Trang sau" onPress={() => page(skip + 50)} />}
     </Page>
   );
 }

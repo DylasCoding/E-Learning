@@ -1,4 +1,6 @@
-import { ClassList } from '@/features/classes';
+import { useClasses, useHome } from '@/features/classes/services';
+import { useResource } from '@/services/api/resources';
+import { Result } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -51,9 +53,11 @@ function ProgressRing({ progress = 0.25 }: { progress?: number }) {
 }
 
 export default function LecturerHomeScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassList home />;
-}
-function DemoScreen() {
+  const demo = APP_CONFIG.useMockApi;
+  const home = useHome(!demo);
+  const owned = useClasses('', 0, false, !demo);
+  const unread = useResource<number>('/notifications/unread', !demo);
+  const queue = useResource<{ total: number }>('/grading-queue?take=1', !demo);
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);
@@ -65,38 +69,44 @@ function DemoScreen() {
   const [welcomeToastVisible, setWelcomeToastVisible] = useState(true);
 
   useEffect(() => {
-    if (scenario !== 'slow') return;
+    if (!demo || scenario !== 'slow') return;
     const t = setTimeout(() => setSlowFinished(true), 900);
     return () => {
       clearTimeout(t);
       setSlowFinished(false);
     };
-  }, [scenario]);
+  }, [demo, scenario]);
 
-  const loading = scenario === 'slow' && !slowFinished;
-
+  const loading = demo ? scenario === 'slow' && !slowFinished : home.isLoading;
   const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
-  const activeClasses = classes.filter(
-    (c) => c.status === 'active' && c.lecturerId === lecturerId
-  );
+  const activeClasses = demo ? classes.filter((c) => c.status === 'active' && c.lecturerId === lecturerId)
+    : (owned.data ?? []).map((c) => ({ ...c, studentCount: c._count.enrollments }));
   const lecturerClassIds = new Set(activeClasses.map((c) => c.id));
-  const isEmpty = scenario === 'empty' || activeClasses.length === 0;
-  const pendingLeavesCount = leaveRequests.filter(
-    (lv) => lv.status === 'pending' && lecturerClassIds.has(lv.classId)
-  ).length;
-  const unreadNotiCount = notifications.filter(
-    (n) => n.targetRole === 'lecturer' && !n.read
-  ).length;
+  const isEmpty = demo ? scenario === 'empty' || !activeClasses.length : home.data?.classCount === 0;
+  const pendingLeavesCount = demo ? leaveRequests.filter(
+    (lv) => lv.status === 'pending' && lecturerClassIds.has(lv.classId),
+  ).length : home.data?.pendingLeaves ?? '—';
+  const unreadNotiCount = demo ? notifications.filter((n) => n.targetRole === 'lecturer' && !n.read).length
+    : unread.data ?? 0;
   const lecturerAssignments = assignments.filter((a) => lecturerClassIds.has(a.classId));
-  const pendingGradingCount = Math.max(
-    12,
-    lecturerAssignments.reduce((sum, a) => sum + (a.status === 'graded' ? 0 : a.submittedCount), 0)
-  );
+  const pendingGradingCount = demo ? Math.max(
+    12, lecturerAssignments.reduce((sum, a) => sum + (a.status === 'graded' ? 0 : a.submittedCount), 0),
+  ) : queue.data?.total ?? '—';
+  const [timestamp] = useState(Date.now);
+  const time = (date: string) => new Date(date).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+  const schedule = demo ? TODAY_SCHEDULE : (home.data?.meetings ?? []).map((m) => ({
+    id: m.id, classId: m.classId, title: m.title, done: Date.parse(m.endsAt) <= timestamp,
+    time: time(m.startsAt) + '–' + time(m.endsAt),
+    detail: [m.class.name, m.class.room].filter(Boolean).join(' · '),
+  }));
+  const finished = demo ? (isEmpty ? 0 : 2) : schedule.filter((m) => m.done).length;
+  const planned = demo ? (isEmpty ? 0 : 4) : schedule.length;
+  const progress = planned ? Math.round((100 * finished) / planned) : 0;
 
   const lecturerFullName = user?.role === 'lecturer' ? user.fullName : 'ThS. Trần Quốc Bảo';
   const nameWords = lecturerFullName.replace(/^(ThS\.|TS\.|PGS\.|GS\.|GV)\s*/i, '').trim().split(/\s+/);
   const lastName = nameWords[nameWords.length - 1] || 'Bảo';
-  const greetingName = `thầy ${lastName}`;
+  const greetingName = demo ? `thầy ${lastName}` : lecturerFullName;
   const avatarInitials = nameWords
     .slice(-2)
     .map((w) => w[0])
@@ -190,17 +200,17 @@ function DemoScreen() {
 
                 <View className="flex-row items-baseline gap-1">
                   <Text className="text-[24px] font-bold text-[#0f172a] leading-[30px]">
-                    {isEmpty ? '0' : '2'}
+                    {finished}
                   </Text>
                   <Text className="text-[12px] text-[#475569]">
-                    {isEmpty ? 'tiết' : '/ 4 tiết'}
+                    {planned ? '/ ' + planned + ' tiết' : 'tiết'}
                   </Text>
                 </View>
 
                 <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
                   <View
                     className="h-full rounded-full bg-[#2563eb]"
-                    style={{ width: isEmpty ? '0%' : '50%' }}
+                    style={{ width: `${progress}%` }}
                   />
                 </View>
               </Pressable>
@@ -208,7 +218,7 @@ function DemoScreen() {
           </View>
 
           {/* Body Content */}
-          {loading ? (
+          {!demo && home.error ? <Result query={home}>{() => null}</Result> : loading ? (
             <View className="px-5 pt-5 gap-4">
               <Skeleton className="h-12 w-full rounded-[12px]" />
               <Skeleton className="h-12 w-full rounded-[12px]" />
@@ -294,7 +304,8 @@ function DemoScreen() {
               <View className="gap-3">
                 <Text className="text-[19px] font-bold text-[#0f172a]">Lịch dạy hôm nay</Text>
 
-                {TODAY_SCHEDULE.map((item) => (
+                {!schedule.length && <Text className="text-[13px] text-ink-secondary">Hôm nay chưa có buổi học.</Text>}
+                {schedule.map((item) => (
                   <Pressable
                     key={item.id}
                     onPress={() =>
@@ -363,12 +374,12 @@ function DemoScreen() {
                       {recentClass.studentCount} sinh viên
                     </Text>
 
-                    <View className="gap-1.5">
+                    {demo && <View className="gap-1.5">
                       <Text className="text-[12px] text-[#475569]">Đã chấm 70%</Text>
                       <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
                         <View className="h-full rounded-full bg-[#2563eb] w-[70%]" />
                       </View>
-                    </View>
+                    </View>}
                   </View>
                 </View>
               )}

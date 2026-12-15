@@ -11,6 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from './Button';
 import { apiClient } from '@/services/api';
 import { useResource, useWrite } from '@/services/api/resources';
+import { uploadAttachment } from '@/services/storage/upload';
 import { APP_CONFIG } from '@/constants/config';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { ApiResponse } from '@/types';
@@ -25,6 +26,7 @@ type Props = {
   title?: string;
   seconds?: number;
   files?: Meta[];
+  mediaType?: string;
 };
 const web = Platform.OS === 'web';
 function mediaHeaders() {
@@ -253,24 +255,9 @@ export function Attachments(props: Props) {
       }
       if (!pending.current) return;
       const { form, requestId } = pending.current;
-      const result = await apiClient.post<ApiResponse<{ id: string }>>('/files', {
-        kind,
-        resourceId: id,
-        requestId,
-      });
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
+      await uploadAttachment({ kind, resourceId: id, requestId }, form, useAuthStore.getState, (xhr) => {
         active.current = xhr;
-        xhr.open('POST', APP_CONFIG.apiBaseUrl + '/files/' + result.data.id + '/bytes');
-        xhr.setRequestHeader('Authorization', 'Bearer ' + useAuthStore.getState().accessToken);
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) set(Math.round((100 * e.loaded) / e.total));
-        };
-        xhr.timeout = 120000;
-        xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(Error());
-        xhr.onload = () => (xhr.status === 201 ? resolve() : reject(Error()));
-        xhr.send(form);
-      });
+      }, set);
       pending.current = null;
       retry(false);
       await queryClient.invalidateQueries({ queryKey: [] });
@@ -278,8 +265,12 @@ export function Attachments(props: Props) {
   });
   return (
     <View className="gap-2">
-      <Result query={props.files ? { ...query, data: props.files, error: null } : query} empty="">
-        {(files) => files.map((f) => <Attachment key={f.id} item={f} parent={props} />)}
+      <Result query={props.files ? { ...query, data: props.files, error: null } : query} empty={props.mediaType ? 'Chưa có tài liệu phù hợp.' : ''}>
+        {(files) => {
+          const visible = props.mediaType ? files.filter((file) => file.mime === props.mediaType) : files;
+          return visible.length ? visible.map((f) => <Attachment key={f.id} item={f} parent={props} />)
+            : props.mediaType ? <Hint>Chưa có tài liệu phù hợp.</Hint> : null;
+        }}
       </Result>
       {editable && (
         <>

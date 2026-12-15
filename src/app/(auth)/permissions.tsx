@@ -2,7 +2,10 @@ import { APP_CONFIG } from '@/constants/config';
 import { Redirect , router } from 'expo-router';
 import { Bell, PlaySquare } from 'lucide-react-native';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
+import * as Picker from 'expo-image-picker';
+import { errorMessage } from '@/services/api/query';
+import { registerDeviceNotifications } from '@/features/profile/Settings';
 
 import { ScreenContainer } from '@/components/layout';
 import { Button, ConfirmModal } from '@/components/ui';
@@ -15,9 +18,11 @@ import { useAuthStore, useToastStore } from '@/store';
  * F007 (Nhắc bạn đúng lúc · 4/5) & F008 (Ảnh, QR & tệp · 5/5) khớp Figma nodes 759:25918 & 759:25558
  */
 export default function PermissionsScreen(){
-  return APP_CONFIG.useMockApi ? <DemoSetup/> : <Redirect href={ROUTES.AUTH.SPLASH}/>;
-}
-function DemoSetup() {
+  const demo = APP_CONFIG.useMockApi;
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const user = useAuthStore((s) => s.user);
+  const updateCurrentUser = useAuthStore((s) => s.updateCurrentUser);
+  const [busy, setBusy] = useState(false);
   const [subStep, setSubStep] = useState<'notification' | 'media'>('notification');
   const [promptVisible, setPromptVisible] = useState(false);
 
@@ -34,8 +39,36 @@ function DemoSetup() {
     }
   };
 
-  const handleAllowConfirm = () => {
+  if (!demo && !hydrated) return null;
+  if (!demo && !user) return <Redirect href={ROUTES.AUTH.LOGIN} />;
+  const handleAllowConfirm = async () => {
     setPromptVisible(false);
+    if (busy) return;
+    if (!demo) {
+      if (!user) return;
+      setBusy(true);
+      try {
+        if (isNotification) {
+          await registerDeviceNotifications(user.id);
+          if (useAuthStore.getState().user?.id !== user.id) return;
+          await updateCurrentUser({ push: true });
+        } else if (Platform.OS !== 'web') {
+          const camera = await Picker.requestCameraPermissionsAsync();
+          const library = await Picker.requestMediaLibraryPermissionsAsync();
+          updateOnboardingDraft({ cameraAllowed: camera.granted, libraryAllowed: library.granted });
+          if (!camera.granted || !library.granted)
+            showToast('Bạn có thể cấp lại quyền trong cài đặt thiết bị.', 'info');
+        } else {
+          showToast('Chọn tệp từ thiết bị khi bạn cần đính kèm.', 'info');
+        }
+      } catch (e) {
+        showToast(errorMessage(e), 'info');
+      } finally {
+        setBusy(false);
+        proceedNext();
+      }
+      return;
+    }
     if (isNotification) {
       updateOnboardingDraft({ notificationsAllowed: true });
       showToast('Đã bật thông báo nhắc lịch học', 'success');
@@ -107,12 +140,12 @@ function DemoSetup() {
               </Text>
             </View>
 
-            <Button label="Cho phép" onPress={() => setPromptVisible(true)} />
+            <Button label="Cho phép" loading={busy} onPress={() => setPromptVisible(true)} />
           </View>
         </View>
 
         <View className="gap-2.5 pt-3">
-          <Button label="Để sau" variant="outline" onPress={proceedNext} />
+          <Button label="Để sau" variant="outline" disabled={busy} onPress={proceedNext} />
           <Text className="text-center text-[12px] text-ink-secondary">
             {isNotification
               ? 'Bạn có thể bật thông báo sau trong Cài đặt.'
@@ -135,7 +168,7 @@ function DemoSetup() {
         }
         confirmLabel="Cho phép"
         cancelLabel="Từ chối"
-        onConfirm={handleAllowConfirm}
+        onConfirm={() => void handleAllowConfirm()}
         onCancel={() => {
           setPromptVisible(false);
           proceedNext();

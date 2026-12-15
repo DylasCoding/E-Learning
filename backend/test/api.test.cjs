@@ -272,11 +272,18 @@ test("targeted essay, retry and graded revision", async () => {
     409,
   );
   const target = "submissions/" + s.id;
+  const clsId = root.split("/")[1];
+  const queue = () => api("grading-queue?classId=" + clsId, null, x);
+  assert.equal((await queue()).rows[0].id, s.id);
+  assert.equal((await queue()).total, 1);
+  await api("grading-queue", null, a, 403);
+  await api("grading-queue?classId=" + clsId, null, y, 404);
   const grade = { score: 8, feedback: "Good" };
   await api(target + "/grade", grade, y, 404);
   await api(target + "/grade", { ...grade, score: 11 }, x, 400);
   await api(target + "/grade", grade, x);
   assert.deepEqual((await api(path, null, a)).submissions[0].grades, []);
+  assert.equal((await queue()).total, 0);
   const workList = () => api(root + "/assignments", null, a);
   const beforeRelease = (await workList()).find((row) => row.id === task.id);
   assert.equal(beforeRelease.status, "submitted");
@@ -401,6 +408,10 @@ test("attendance, leave and calculated reports", async () => {
     x,
   );
   const path = "sessions/" + m.id;
+  assert.equal((await api(path, null, a)).id, m.id);
+  await api(path, null, y, 404);
+  assert.ok((await api("home", null, a)).meetings.some((meeting) => meeting.id === m.id));
+  assert.ok(!(await api("home", null, y)).meetings.some((meeting) => meeting.id === m.id));
   const records = [
     { studentId, status: "absent" },
     { studentId: other, status: "present" },
@@ -444,6 +455,16 @@ test("attendance, leave and calculated reports", async () => {
   assert.equal(full.submitted, 1);
   assert.equal(full.expected, 2);
   assert.deepEqual(full.distribution, [1, 0, 0]);
+  const clsId = root.split("/")[1];
+  const summary = (await api("grades/overview", null, a)).find((c) => c.id === clsId);
+  assert.equal(summary.average, 4);
+  assert.equal(summary.scored, 1);
+  assert.equal(summary.submitted, 1);
+  assert.equal(summary.onTime, 1);
+  const otherSummary = (await api("grades/overview", null, b)).find((c) => c.id === clsId);
+  assert.equal(otherSummary.average, null);
+  assert.equal(otherSummary.submitted, 0);
+  await api("grades/overview", null, x, 403);
   for (const skip of [0, 1]) {
     const page = await api(root + "/report?take=1&skip=" + skip, null, x);
     assert.equal(page.rows.length, 1);
@@ -473,11 +494,18 @@ test("private chat, group restrictions, Q&A, calendar and notifications", async 
   await api(path(group), null, y, 404);
   await api("messages/" + msg.id, null, a, 404, "DELETE");
   const unread = async () =>
-    (await api("conversations", null, a)).find((c) => c.id === direct.id)
-      .unread;
-  assert.equal(await unread(), true);
+    (await api("conversations", null, a)).find((c) => c.id === direct.id);
+  assert.equal((await unread()).unreadCount, 1);
+  const more = await api(path(direct), { ...body, clientMessageId: randomUUID() }, x);
+  const reply = await api(path(direct), { content: "Reply", clientMessageId: randomUUID() }, a);
+  assert.equal((await unread()).unread, true);
+  assert.equal((await unread()).unreadCount, 2);
   await api("conversations/" + direct.id + "/read", { seq: msg.seq }, a);
-  assert.equal(await unread(), false);
+  assert.equal((await unread()).unreadCount, 1);
+  await api("conversations/" + direct.id + "/read", { seq: reply.seq }, a);
+  assert.equal((await unread()).unread, false);
+  assert.equal((await unread()).unreadCount, 0);
+  assert.ok(more.seq < reply.seq);
   const notice = (await api("notifications", null, a)).find(
     (n) => n.event === "message:" + msg.id,
   );
@@ -485,6 +513,8 @@ test("private chat, group restrictions, Q&A, calendar and notifications", async 
     (await api("notifications/" + notice.id + "/read", {}, b)).count,
     0,
   );
+  const newNotices = await api("notifications?unread=true", null, a);
+  assert.ok(newNotices.every((n) => !n.read));
   const count = await api("notifications/unread", null, a);
   await api("notifications/" + notice.id + "/read", {}, a);
   assert.equal(await api("notifications/unread", null, a), count - 1);
