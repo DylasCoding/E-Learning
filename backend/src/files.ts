@@ -41,7 +41,8 @@ import {
 import { Me } from "./auth";
 import { access } from "./classes";
 import { room } from "./community";
-import { loadLesson } from "./content";
+import { docx, validateDocx } from "./docx";
+import { loadLesson, visiblePost } from "./content";
 import { eligible } from "./assessments";
 const target = z.strictObject({
   kind: z.enum([
@@ -53,6 +54,7 @@ const target = z.strictObject({
     "avatar",
     "cover",
     "announcement",
+    "announcementDraft",
     "meeting",
   ]),
   resourceId: id,
@@ -116,6 +118,8 @@ export class Files {
     { kind, resourceId: id }: { kind: string; resourceId: string },
     write = false,
   ) {
+    if (kind === "announcementDraft")
+      return access(this.db, u, id, write, true);
     if (kind === "cover") return access(this.db, u, id, write, write);
     if (kind === "avatar") {
       found(id === u.id ? u : null);
@@ -131,8 +135,7 @@ export class Files {
           : await this.db.announcement.findFirst({
               where: {
                 id,
-                publishAt:
-                  u.role === "student" ? { lte: new Date() } : undefined,
+                ...visiblePost(u),
               },
               select: { classId: true },
             });
@@ -240,9 +243,13 @@ export class Files {
     if (!file?.buffer) throw new BadRequestException();
     if (a.kind === "essayDraft" && file.size > 20 * 1024 * 1024)
       throw new PayloadTooLargeException();
-    if (a.kind === "cover" && file.size > 10 * 1024 * 1024)
+    const post = ["announcementDraft", "announcement"].includes(a.kind);
+    if ((post || a.kind === "cover") && file.size > 10 * 1024 * 1024)
       throw new PayloadTooLargeException();
-    const mime = detect(file.buffer);
+    const mime =
+      post && file.mimetype === docx
+        ? await validateDocx(file.buffer)
+        : detect(file.buffer);
     if (a.kind === "cover" && !["image/jpeg", "image/png"].includes(mime))
       throw new UnsupportedMediaTypeException();
     if (
@@ -312,6 +319,7 @@ export class Files {
             size: file.size,
             filename: [
               "announcement",
+              "announcementDraft",
               "meeting",
               "lesson",
               "essayDraft",
@@ -407,7 +415,13 @@ export class Files {
         "Accept-Ranges": "bytes",
         "Cross-Origin-Resource-Policy": "cross-origin",
         "Content-Disposition":
-          'inline; filename="nethoc-' + id + "." + a.mime!.split("/")[1] + '"',
+          a.mime === docx
+            ? 'attachment; filename="nethoc-' + id + '.docx"'
+            : 'inline; filename="nethoc-' +
+              id +
+              "." +
+              a.mime!.split("/")[1] +
+              '"',
       })
       .end(bytes);
   }

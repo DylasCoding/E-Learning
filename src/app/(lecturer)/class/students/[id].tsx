@@ -28,7 +28,7 @@ type Row = Pick<LecturerStudentItem, 'id' | 'name' | 'requestedAt'>;
 export default function LecturerStudentsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const demo = APP_CONFIG.useMockApi;
-  const course = useClass(demo ? '' : id);
+  const course = useClass(demo ? '' : id, true);
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
   const cls = demo ? classes.find((c) => c.id === id) ?? classes[0]
@@ -65,7 +65,7 @@ export default function LecturerStudentsScreen() {
   const base = '/classes/' + id;
   const rows = useResource<Member[]>(base + '/enrollments?' + new URLSearchParams({
     status: tab === 'all' ? 'active' : 'pending', skip: String(skip), search: query.trim(),
-  }), !!course.data && !demo);
+  }), !!course.data && !demo, undefined, true);
   const pending = demo ? pendingStudents.length : course.data?.pendingCount ?? 0;
   const visibleStudents: Row[] = demo ? mockRows : (rows.data ?? []).map((m) => ({
     id: m.studentId, name: m.student.fullName,

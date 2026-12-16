@@ -357,7 +357,7 @@ test("roster search, private lecturer notes and removal stay within the class", 
 });
 
 test("visibility, notes, progress and archive", async () => {
-  const { x, a, b, root, join } = await joined();
+  const { x, a, b, root, join, studentId, cls } = await joined();
   const input = { title: "Topic", content: "Private class text" };
   const future = new Date(Date.now() + 86400000).toISOString();
   const hidden = await api(
@@ -407,6 +407,60 @@ test("visibility, notes, progress and archive", async () => {
   assert.equal(badges.badges.length,6);
   await api("grades/achievements", null, x, 403);
   await join(b);
+  const board = root + "/announcements";
+  const restricted = { ...input, recipientIds: [studentId], commentsDisabled: true };
+  await api(board, { ...input, recipientIds: [] }, x, 400);
+  await api(board, { ...input, recipientIds: [randomUUID()] }, x, 409);
+  await api(board, { ...input, recipientIds: [studentId, studentId] }, x, 409);
+  await api(board, { ...input, publishAt: new Date(0).toISOString() }, x, 409);
+  const draftFile = { kind: "announcementDraft", resourceId: cls.id, requestId: randomUUID() };
+  await api("files", draftFile, a, 403);
+  const { id: fileId } = await api("files", draftFile, x);
+  const { docx } = require("../dist/docx");
+  const upload = async (bytes) => {
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: docx }), "Homework.docx");
+    return (await fetch(url + "/v1/files/" + fileId + "/bytes", {
+      method: "POST", body: form, headers: { Authorization: "Bearer " + x },
+    })).status;
+  };
+  assert.equal(await upload(Buffer.from("not a word document")), 415);
+  const zip = new (require("jszip"))();
+  const ns = "http://schemas.openxmlformats.org/";
+  zip.file("[Content_Types].xml", '<Types xmlns="' + ns + 'package/2006/content-types"><Override PartName="/word/document.xml" ContentType="' + docx + '.main+xml"/></Types>');
+  zip.file("_rels/.rels", '<Relationships xmlns="' + ns + 'package/2006/relationships"><Relationship Id="rId1" Type="' + ns + 'officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file("word/document.xml", '<w:document xmlns:w="' + ns + 'wordprocessingml/2006/main"><w:body><w:p/></w:body></w:document>');
+  zip.file("word/vbaProject.bin", "blocked");
+  assert.equal(await upload(await zip.generateAsync({type: "nodebuffer"})), 415);
+  zip.remove("word/vbaProject.bin");
+  assert.equal(await upload(await zip.generateAsync({type: "nodebuffer"})), 201);
+  const ticket = "files/" + fileId + "/ticket";
+  await api(ticket, {}, a, 403);
+  const target = await api(board, { ...restricted, fileId, publishAt: future }, x);
+  await api(board, { ...restricted, fileId }, x, 409);
+  const item = "announcements/" + target.id;
+  await api(item, null, a, 404);
+  await api(ticket, {}, a, 404);
+  const event = "announcement:" + target.id;
+  assert.equal(await db.notification.count({where: {event}}), 0);
+  await db.announcement.update({where: {id: target.id}, data: {publishAt: new Date()}});
+  const delivery = app.get(require("../dist/delivery").Delivery);
+  await delivery.tick();
+  await delivery.tick();
+  assert.deepEqual((await db.notification.findMany({where: {event}})).map(n => n.userId), [studentId]);
+  await api(item, null, b, 404);
+  await api(item + "/comments", { content: "no access" }, b, 404);
+  await api(item + "/comments", { content: "disabled" }, a, 409);
+  await api(ticket, {}, b, 404);
+  await api(ticket, {}, a);
+  assert.equal((await api(item, null, a)).recipientIds, undefined);
+  assert.equal((await api(item, null, a)).commentsDisabled, true);
+  assert.equal((await api(board, null, a)).find(p => p.id === target.id).recipientIds, undefined);
+  assert.ok(!(await api(board, null, b)).some(p => p.id === target.id));
+  assert.notEqual((await api("home", null, b)).announcement?.id, target.id);
+  assert.equal((await api("home", null, a)).announcement?.id, target.id);
+  const instant = await api(board, restricted, x);
+  assert.deepEqual((await db.notification.findMany({where: {event: "announcement:" + instant.id}})).map(n => n.userId), [studentId]);
   const other = await api(path, null, b);
   const page = await api(outline + "&skip=1&take=1", null, a);
   assert.equal(page.total, 2);

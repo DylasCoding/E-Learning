@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, module 6, 2026-12-16.** F051–061 reviewed, 24/26 module comparisons and 154/254 overall. All originals available locally, hashes in FIGMA_REFERENCES.csv. 1,262 interaction occurrences. Remaining 100 captures and full interaction and pixel acceptance open.
+**Current · Phase 14, module 6 integration, 2026-12-16.** 26/26 Module 6 states compared. 156/254 overall with 98 captures outstanding. All references local, 1,262 prototype actions inventoried. Pixel and interaction acceptance open.
 
-**Next** · F062 announcement composer and scheduling 759:27834 and 27868. Verify individual targeting, attachments, comments, scheduling and delivery, then module integration checks and F063 onward. Revisit F082 weights and rank, F032 materials and earlier discrepancies before acceptance.
+**Next** · Check backend/.local/phase14/m6-smoke.log for the rerun of node scripts/web-smoke.cjs. Then run node scripts/visual-fixtures.cjs against the existing web export, refresh python scripts/compare-figma.py and review differences. Continue the remaining Module 6 fidelity checks and F063–068. Retain F082 weights and rank, F032 materials and earlier discrepancies on the review list.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -232,3 +232,11 @@ An initial async iterator assumption failed for the installed JSZip stream. Swit
 - Review found a concurrent attendance save could race leave approval. Both now lock the meeting before checking marks and leave in their transactions. Regression verifies only one competing write succeeds and the final status is consistent. Student drafts, cancellations, foreign classes and inactive memberships stay out of the queue.
 - Backend npm run build and npm run lint passed. node --test --test-name-pattern="attendance, leave|published class files" test/api.test.cjs passed 3/3. node scripts/openapi.cjs produced 89 paths. Frontend npm run lint, npx tsc --noEmit, Expo web export for localhost:3049/v1 and node scripts/visual-fixtures.cjs --teaching passed after fixes. Seven captures, python scripts/compare-figma.py 154 comparisons. Evidence in backend/.local/phase14. Updated the smoke and shared fixture routes for the new controls. Their full runs are due after F062.
 - Continue with F062 from this checkout. Existing announce publishAt and delivery tick are reusable. Ensure new targeting applies to home, board, details, comments, files and notifications. Native and external staging gates still open.
+
+## Phase 14 · F062 and first Module 6 integration · 2026-12-16
+
+- F059–061 checkpoint df486b6557287b791c2aeb1f843dd123c70ce5ab verified on GitHub. Correction to its race finding above — access(tx, ..., true) already serializes both writes with a PostgreSQL class lock. Removed the extra meeting lock. The competing write test still passes.
+- Restored F062 content-first composer with optional title and reminder in the overflow control. Added real recipient selection, pin, disabled comments and Vietnam schedule. Migration 017 applied to local nethoc_test and nethoc_dev via Prisma migrate deploy followed by generate. An empty stored audience represents the entire class. A supplied recipient list must be nonempty, unique and active. The server rechecks membership on delivery and hides recipient IDs in student responses.
+- One attachment up to 10 MiB is staged privately and transferred in the publish transaction. Abandoned staged files expire after a day through existing cleanup. Word support accepts bounded ordinary DOCX packages and rejects macro, embedded and unsupported parts. Native DOCX sharing remains unverified.
+- Passed node scripts/visual-fixtures.cjs --announcements twice, 5/5 focused API cases, backend npm run lint, npm test 23/23, node scripts/openapi.cjs 89 paths, root npm test 5/5, npm run lint and npx tsc --noEmit. Expo export --platform web used localhost:3049/v1. Expo export --platform android --platform ios --output-dir dist-native --max-workers 3 succeeded against an inert HTTPS placeholder before the roster cache fix. Bundle evidence only. python scripts/compare-figma.py produced 156 pairs.
+- Integrated smoke first caught a real stale roster count. Refetch on roster entry fixed it. Next run verified membership, lesson, private notes, essay and quiz release then found an ambiguous pending badge between stacked screens. Scoped that assertion to the submitted Medical leave. Latest lint and tsc passed. Retain m6-smoke-roster-fail.log and m6-smoke-leave-fail.log locally. Smoke and full visual integration still pending at this checkpoint. Native runtime, signed builds and external staging remain open.

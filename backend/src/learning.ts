@@ -17,7 +17,7 @@ import {
   id,
   check,
 } from "./core";
-import { notify } from "./content";
+import { notify, visiblePost } from "./content";
 import { eligible } from "./assessments";
 export const period = z
   .strictObject({ title: name, startsAt: date, endsAt: date })
@@ -28,9 +28,6 @@ async function session(tx: Tx, u: Actor, id: string, owner = false) {
     await tx.meeting.findFirst({ where: { id, class: scope(u) } }),
   );
   await access(tx, u, meeting.classId, true, owner);
-  // Serialize approvals with roll-call edits before either reads the other record.
-  if (owner)
-    await tx.$queryRaw`SELECT id FROM "Meeting" WHERE id = ${id} FOR UPDATE`;
   return meeting;
 }
 const filters = z
@@ -268,7 +265,8 @@ export class Learning {
     }
     const [announcement, assignment, progress] = await Promise.all([
       this.db.announcement.findFirst({
-        where: { class: owned, publishAt: { lte: now } },
+        where: { class: owned, ...visiblePost(u) },
+        omit: { recipientIds: true },
         orderBy: [{ publishAt: "desc" }, { id: "desc" }],
         include: {
           class: {

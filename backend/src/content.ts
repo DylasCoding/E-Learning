@@ -15,6 +15,8 @@ import {
   Actor,
   Db,
   Tx,
+  check,
+  id,
   found,
   name,
   text,
@@ -29,6 +31,9 @@ const announcement = z.strictObject({
   content: text,
   pinned: z.boolean().default(false),
   reminder: text.optional(),
+  recipientIds: z.array(id).min(1).max(1000).optional(),
+  commentsDisabled: z.boolean().default(false),
+  fileId: id.optional(),
   publishAt: date.optional(),
 });
 const lesson = z.strictObject({
@@ -43,6 +48,17 @@ const seconds = z.number().int().min(0).max(86400);
 const note = z.strictObject({ seconds, content: text.max(1000) });
 const visible = (u: Actor) =>
   u.role === "lecturer" ? {} : { publishAt: { lte: new Date() } };
+export const visiblePost = (u: Actor) =>
+  u.role === "lecturer"
+    ? {}
+    : {
+        publishAt: { lte: new Date() },
+        OR: [
+          { recipientIds: { isEmpty: true } },
+          { recipientIds: { has: u.id } },
+        ],
+      };
+
 export async function notify(
   tx: Tx,
   userIds: string[],
@@ -62,9 +78,14 @@ export async function notifyClass(
   event: string,
   title: string,
   path: string,
+  recipientIds?: string[],
 ) {
   const members = await tx.enrollment.findMany({
-    where: { classId, status: "active" },
+    where: {
+      classId,
+      status: "active",
+      studentId: recipientIds?.length ? { in: recipientIds } : undefined,
+    },
     select: { studentId: true },
   });
   await notify(
@@ -95,14 +116,17 @@ export class Content {
   ) {
     await access(this.db, u, classId);
     return this.db.announcement.findMany({
-      where: { classId, ...visible(u) },
+      where: { classId, ...visiblePost(u) },
+      omit: { recipientIds: u.role === "student" },
       include: {
         _count: {
           select: {
             comments: true,
             reads: u.role === "lecturer" && {
               where: {
-                student: { memberships: { some: { classId, status: "active" } } },
+                student: {
+                  memberships: { some: { classId, status: "active" } },
+                },
               },
             },
           },
@@ -117,10 +141,24 @@ export class Content {
     @Param("id") classId: string,
     @Body() body: unknown,
   ) {
-    const input = parse(announcement, body);
+    const { fileId, ...input } = parse(announcement, body);
     return this.db.$transaction(async (tx) => {
       await access(tx, u, classId, true, true);
+      if (input.recipientIds) {
+        check(
+          (await tx.enrollment.count({
+            where: {
+              classId,
+              status: "active",
+              studentId: { in: input.recipientIds },
+            },
+          })) === input.recipientIds.length,
+          "Vui lòng kiểm tra lại người nhận.",
+        );
+      }
       const publishAt = input.publishAt ?? new Date();
+      if (input.publishAt)
+        check(publishAt > new Date(), "Giờ đăng phải ở tương lai.");
       const a = await tx.announcement.create({
         data: {
           ...input,
@@ -129,6 +167,23 @@ export class Content {
           notified: publishAt <= new Date(),
         },
       });
+      if (fileId) {
+        check(
+          (
+            await tx.attachment.updateMany({
+              where: {
+                id: fileId,
+                ownerId: u.id,
+                resourceId: classId,
+                kind: "announcementDraft",
+                status: "ready",
+              },
+              data: { resourceId: a.id, kind: "announcement" },
+            })
+          ).count === 1,
+          "Vui lòng chọn lại tệp đính kèm.",
+        );
+      }
       if (a.notified)
         await notifyClass(
           tx,
@@ -136,6 +191,7 @@ export class Content {
           "announcement:" + a.id,
           a.title,
           "/class/announcement/" + a.id,
+          a.recipientIds,
         );
       return a;
     });
@@ -146,7 +202,8 @@ export class Content {
   ) {
     const post = found(
       await this.db.announcement.findFirst({
-        where: { id, class: scope(u), ...visible(u) },
+        where: { id, class: scope(u), ...visiblePost(u) },
+        omit: { recipientIds: u.role === "student" },
         include: {
           class: { select: { name: true, lecturer: { select: person } } },
           comments: {
@@ -174,10 +231,11 @@ export class Content {
     return this.db.$transaction(async (tx) => {
       const a = found(
         await tx.announcement.findFirst({
-          where: { id: announcementId, ...visible(u) },
+          where: { id: announcementId, class: scope(u), ...visiblePost(u) },
         }),
       );
       await access(tx, u, a.classId, true);
+      check(!a.commentsDisabled, "Thông báo đã tắt bình luận.");
       return tx.comment.create({
         data: { ...data, announcementId, authorId: u.id },
       });

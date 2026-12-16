@@ -304,8 +304,9 @@ async function main() {
     await a.getByText('Bảng tin lớp', { exact: true }).waitFor();
     await x.goto(space);
     await click(x, 'Đăng bài');
+    await button(x, 'Tùy chọn thông báo');
     await fill(x, 'Tiêu đề', 'Welcome');
-    await fill(x, 'Nội dung', 'Hello class');
+    await x.getByLabel('Nội dung', { exact: true }).fill('Hello class');
     await click(x, 'Đăng');
     await x.getByText('Welcome', { exact: true }).waitFor();
     await a.goto(space);
@@ -671,7 +672,8 @@ async function main() {
     await a.getByLabel('Lý do xin nghỉ',{exact:true}).fill('Medical');
     await button(a, 'Gửi đơn xin nghỉ');
     await a.getByText('Medical',{exact:true}).waitFor();
-    await a.getByText('Chờ duyệt',{exact:true}).waitFor();
+    const leaveCard = a.getByText('Medical', { exact: true }).locator('xpath=../..');
+    await leaveCard.getByText('Chờ duyệt', { exact: true }).waitFor();
     await x.reload();
     await button(x, 'Tùy chọn điểm danh');
     await button(x, 'Duyệt đơn xin nghỉ');
@@ -680,7 +682,7 @@ async function main() {
     await x.getByText('Đã duyệt · Nghỉ có phép', { exact: true }).waitFor();
     await x.getByText('Lý do: Medical', { exact: true }).waitFor();
     await a.reload();
-    await a.getByText('Đã duyệt', { exact: true }).waitFor();
+    await leaveCard.getByText('Đã duyệt', { exact: true }).waitFor();
     await screenshot(a,'F049-approved-current');
     await button(a,'Về điểm danh của tôi');
     await a.getByText('Có phép', { exact: true }).waitFor();

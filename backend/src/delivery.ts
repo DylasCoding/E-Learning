@@ -146,6 +146,7 @@ export class Delivery implements OnModuleDestroy {
               "announcement:" + a.id,
               a.title,
               "/class/announcement/" + a.id,
+              a.recipientIds,
             );
         });
       for (const l of await db.lesson.findMany({
@@ -181,6 +182,15 @@ export class Delivery implements OnModuleDestroy {
             await tx.attempt.findUniqueOrThrow({ where: { id: a.id } }),
           );
         });
+      // Claim only abandoned, unattached uploads. Publishing transfers them atomically.
+      await db.attachment.updateMany({
+        where: {
+          kind: "announcementDraft",
+          status: "ready",
+          createdAt: { lt: new Date(Date.now() - 86400000) },
+        },
+        data: { status: "deleting" },
+      });
       for (const a of await db.attachment.findMany({
         where: {
           status: { in: ["pending", "writing", "deleting"] },

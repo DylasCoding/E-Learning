@@ -42,6 +42,7 @@ export default function AnnouncementDetailScreen() {
     content: string;
     publishAt: string;
     pinned: boolean;
+    commentsDisabled: boolean;
     reminder?: string;
     class: { name: string; lecturer: { fullName: string } };
     comments: { id: string; author: { fullName: string }; createdAt: string; content: string }[];
@@ -229,6 +230,7 @@ export default function AnnouncementDetailScreen() {
             <Text className="text-[12px] leading-[17px] text-ink-secondary">
               {announcement.comments.length} bình luận
             </Text>
+            {!demo && remote.data?.commentsDisabled ? <Text className="text-ink-secondary">Đã tắt bình luận</Text> : <>
             <TextInput
               value={draft}
               editable={!send.isPending}
@@ -243,6 +245,7 @@ export default function AnnouncementDetailScreen() {
               </Text>
             )}
             <Button label="Gửi bình luận" loading={send.isPending} onPress={handleSend} />
+            </>}
           </ScrollView>
         </KeyboardAvoidingView>
       )}

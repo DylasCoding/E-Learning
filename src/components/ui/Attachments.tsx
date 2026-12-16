@@ -20,6 +20,7 @@ import type { ApiResponse } from '@/types';
 import { queryClient, errorMessage } from '@/services/api/query';
 import { Action, Hint, Result } from '@/components/layout/Resource';
 
+export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export type Meta = { filename?: string | null; id: string; mime: string; size: number; ownerId: string };
 type Props = {
   kind: 'lesson' | 'message' | 'leave' | 'submission' | 'announcement' | 'meeting';
@@ -191,9 +192,16 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
       if (web) {
         const response = await fetch(path, { headers: mediaHeaders() });
         if (!response.ok || useAuthStore.getState().user?.id !== uid) throw Error();
-        open(URL.createObjectURL(await response.blob()));
-      } else if (item.mime === 'application/pdf') {
-        const f = await File.downloadFileAsync(path, new File(Paths.cache, item.id + '.pdf'), {
+        const url = URL.createObjectURL(await response.blob());
+        if (item.mime === DOCX) {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = item.filename || 'Tai_lieu.docx';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+        } else open(url);
+      } else if (item.mime === 'application/pdf' || item.mime === DOCX) {
+        const f = await File.downloadFileAsync(path, new File(Paths.cache, item.id + (item.mime === DOCX ? '.docx' : '.pdf')), {
           idempotent: true,
           headers: mediaHeaders(),
         });
@@ -238,7 +246,7 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
           {parent.kind==='leave'?<Check size={20} color="#aaa"/>:<Text className="text-primary">›</Text>}
         </Pressable>
       ) : <Button
-        label={item.mime + ' · ' + Math.ceil(item.size / 1024) + ' KB'}
+        label={(item.mime === DOCX ? item.filename || 'DOCX' : item.mime) + ' · ' + Math.ceil(item.size / 1024) + ' KB'}
         variant="soft"
         loading={show.isPending}
         onPress={() => show.mutate()}
@@ -316,12 +324,12 @@ export function Attachments(props: Props) {
             type:
               kind === 'lesson'
                 ? ['image/png', 'image/jpeg', 'application/pdf', 'video/mp4']
-                : ['image/png', 'image/jpeg', 'application/pdf'],
+                : ['image/png', 'image/jpeg', 'application/pdf', ...(kind === 'announcement' ? [DOCX] : [])],
             copyToCacheDirectory: true,
           });
           if (doc.canceled) return;
           const a = doc.assets[0];
-          if ((a.size ?? 0) > 32 * 1024 * 1024) throw Error('size');
+          if ((a.size ?? 0) > (kind === 'announcement' ? 10 : 32) * 1024 * 1024) throw Error('size');
           form.append(
             'file',
             a.file ?? ({ uri: a.uri, name: a.name, type: a.mimeType } as unknown as Blob),
@@ -363,7 +371,7 @@ export function Attachments(props: Props) {
           )}
           {upload.isError && (
             <>
-              <Text>Kiểm tra quyền, kết nối và định dạng tệp (tối đa 32 MB).</Text>
+              <Text>Kiểm tra quyền, kết nối và định dạng tệp (tối đa {kind === 'announcement' ? 10 : 32} MB).</Text>
               {canRetry && <Button label="Thử lại" onPress={() => upload.mutate(null)} />}
             </>
           )}

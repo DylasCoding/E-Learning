@@ -112,7 +112,7 @@ function DemoScreen() {
 
 type Post = {
   id: string; authorName: string; createdAt: string; title: string; content: string;
-  pinned?: boolean; commentCount: number; seenCount: number;
+  recipientIds?: string[]; pinned?: boolean; commentCount: number; seenCount: number;
 };
 type BoardClass = {
   id: string; name: string; code: string; lecturerName?: string; lecturer?: { fullName: string };
@@ -136,7 +136,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
   const show = useToastStore((s) => s.show);
   const posts = useResource<{
     id: string; title: string; content: string; pinned: boolean; publishAt: string;
-    _count: { comments: number; reads: number };
+    recipientIds: string[]; _count: { comments: number; reads: number };
   }[]>('/classes/' + cls.id + '/announcements?skip=' + skip, !demoPosts, 30000);
   const classAnnouncements: Post[] = demoPosts ?? (posts.data ?? []).map((post) => ({
     ...post, authorName: cls.lecturer?.fullName ?? '',
@@ -322,7 +322,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
                 </View>
 
                 <Text className="text-[12px] leading-[17px] text-[#475569]">
-                  Đã xem {ann.seenCount}/{cls.studentCount} · {ann.commentCount} bình luận
+                  Đã xem {ann.seenCount}/{ann.recipientIds?.length || cls.studentCount} · {ann.commentCount} bình luận
                 </Text>
                 </Pressable>
                 {selected === ann.id && <View className="bg-white p-4 rounded-[20px] gap-3">

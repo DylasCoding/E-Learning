@@ -4,12 +4,13 @@ import type { ApiResponse } from '@/types';
 import { apiClient } from './client';
 import { keys, queryClient } from './query';
 
-export function useResource<T>(path: string, enabled = true, interval?: number) {
+export function useResource<T>(path: string, enabled = true, interval?: number, refreshOnMount = false) {
   const uid = useAuthStore((s) => s.user?.id);
   return useQuery({
     queryKey: [...keys.account(uid ?? ''), path],
     queryFn: async () => (await apiClient.get<ApiResponse<T>>(path)).data,
     enabled: !!uid && enabled,
+    refetchOnMount: refreshOnMount ? 'always' : true,
     refetchInterval: interval || false,
   });
 }

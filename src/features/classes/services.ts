@@ -36,7 +36,8 @@ export const useClasses = (search = '', skip = 0, archived?: boolean, enabled = 
       (search.trim() ? '&search=' + encodeURIComponent(search.trim()) : ''),
     enabled,
   );
-export const useClass = (id: string) => useResource<Course>('/classes/' + id, !!id);
+export const useClass = (id: string, refreshOnMount = false) =>
+  useResource<Course>('/classes/' + id, !!id, undefined, refreshOnMount);
 export const useRoster = (id: string, status = 'active', enabled = true, skip = 0) =>
   useResource<Member[]>('/classes/' + id + '/enrollments?status=' + status + '&skip=' + skip, enabled);
 

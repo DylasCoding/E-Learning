@@ -561,7 +561,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching'].some((flag) => process.argv.includes(flag));
+    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -735,6 +735,74 @@ async function main() {
     }
     if (process.argv.includes('--roster')) {
       await roster();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    async function announcements() {
+      const db = app.get(Db);
+      const { creator } = await lecturerFixtures(db);
+      const { studentId } = await lecturerFixtures(db, true);
+      const cls = await db.class.create({ data: {
+        lecturerId: creator.id, code: require('node:crypto').randomBytes(4).toString('hex').toUpperCase(),
+        name: 'Toán cao cấp', subject: 'Toán cao cấp', courseCode: 'MAT101.01', semester: '2026–2027',
+        enrollments: { create: [{ studentId, status: 'active' }] },
+      } });
+      const content = 'Các em ôn tập chương Hàm số và hoàn thành phiếu bài tập trước tiết học tới nhé. Cô sẽ giải đáp những câu hỏi khó trên lớp.';
+      const input = label => page.getByLabel(label, { exact: true }).and(page.locator(':not([inert] *)')).last();
+      await page.context().clearCookies();
+      await page.clock.setFixedTime(new Date('2026-10-14T08:00:00+07:00'));
+      await login(creator);
+      await exact('Vào lớp →').click();
+      await exact('Đăng bài').click();
+      await button('Đăng');
+      await exact('Vui lòng nhập nội dung.').waitFor();
+      await input('Nội dung').fill(content);
+      await exact('Vui lòng nhập nội dung.').waitFor({ state: 'hidden' });
+      await capture('F062', 'Gửi điều cần nhắn');
+      await input('Hẹn giờ đăng').click();
+      await capture('F062-scheduled', 'Đăng lúc 07:00, 15/10');
+      await input('Ngày đăng').fill('31/02/2030');
+      await button('Hẹn giờ');
+      await exact('Chọn ngày DD/MM/YYYY và giờ HH:mm trong tương lai (giờ Việt Nam).').waitFor();
+      const year = new Date().getFullYear() + 1;
+      await input('Ngày đăng').fill('15/10/' + year);
+      await button('Hẹn giờ');
+      await exact('Đăng bài').waitFor();
+      const scheduled = await db.announcement.findFirstOrThrow({ where: { classId: cls.id } });
+      assert.equal(scheduled.content, content);
+      assert.equal(scheduled.publishAt.toISOString(), year + '-10-15T00:00:00.000Z');
+      assert(scheduled.pinned && !scheduled.notified && !scheduled.commentsDisabled);
+      await page.clock.setFixedTime(new Date());
+      await exact('Đăng bài').click();
+      await input('Nội dung').fill('Bài tập riêng. Hoàn thành trước buổi học.');
+      await input('Tắt bình luận').click();
+      await input('Ghim thông báo').click();
+      await exact('Từng sinh viên').click();
+      await button('Đăng');
+      await exact('Vui lòng chọn sinh viên.').waitFor();
+      await exact('Nguyễn Minh Anh · SV001').click();
+      await exact('Đã chọn 1 sinh viên').waitFor();
+      const pick = page.waitForEvent('filechooser');
+      await button('Thêm ảnh hoặc tài liệu đính kèm');
+      await (await pick).setFiles('assets/images/favicon.png');
+      await exact('favicon.png').waitFor();
+      await button('Đăng');
+      await exact('Bài tập riêng').waitFor();
+      const post = await db.announcement.findFirstOrThrow({ where: { classId: cls.id, title: 'Bài tập riêng' } });
+      assert.deepEqual(post.recipientIds, [studentId]);
+      assert(post.notified && post.commentsDisabled && !post.pinned);
+      assert.equal(await db.attachment.count({where: {kind: 'announcement', resourceId: post.id, status: 'ready'}}), 1);
+      await page.context().clearCookies();
+      await login(await db.user.findUniqueOrThrow({ where: { id: studentId } }));
+      await page.goto(base + '/class/' + cls.id);
+      await exact('Bài tập riêng').click();
+      await exact('Đã tắt bình luận').waitFor();
+      assert.equal(await page.getByPlaceholder('Viết bình luận cho lớp...').count(), 0);
+      await exact('favicon.png').click();
+      await page.locator('img[src^="blob:"]').last().waitFor();
+    }
+    if (process.argv.includes('--announcements')) {
+      await announcements();
       assert.deepEqual(errors, []);
       return;
     }
@@ -1819,6 +1887,7 @@ async function main() {
     await roster();
     await invitations();
     await teaching();
+    await announcements();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

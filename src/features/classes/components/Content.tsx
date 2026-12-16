@@ -7,7 +7,7 @@ import { PortraitPlayer } from '@/features/lessons/components/PortraitPlayer';
 import { LessonCompleteModal } from '@/features/lessons/components/LessonCompleteModal';
 import { saveReading } from '@/services/storage/lessons';
 import { useMutation } from '@tanstack/react-query';
-import { Platform, Pressable, ScrollView, Text, Switch, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Attachments, type Meta } from '@/components/ui/Attachments';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -23,6 +23,7 @@ type Post = {
   title: string;
   content: string;
   pinned: boolean;
+  commentsDisabled: boolean;
   publishAt: string;
   comments: { id: string; content: string; author: { fullName: string } }[];
 };
@@ -42,7 +43,7 @@ type Lesson = {
   notes: { id: string; content: string; seconds: number }[];
 };
 const when = (s: string) => new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
-const iso = (s: string) => {
+export const iso = (s: string) => {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return;
   const date = Date.parse(s + ':00+07:00');
   if (Number.isFinite(date) && new Date(date + 7 * 3600000).toISOString().slice(0, 16) === s)
@@ -92,43 +93,6 @@ export function Board({ id, compact = false }: { id: string; compact?: boolean }
     </>
   );
 }
-export function PostForm() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [title, t] = useState(''),
-    [content, c] = useState(''),
-    [at, set] = useState(''),
-    [pinned, pin] = useState(false);
-  const [reminder, remind] = useState('');
-  const task = useWrite('/classes/' + id + '/announcements', () => router.back());
-  return (
-    <Page title="Đăng thông báo">
-      <TextField label="Tiêu đề" placeholder="Tiêu đề" value={title} onChangeText={t} />
-      <TextField
-        label="Nội dung"
-        placeholder="Nội dung"
-        multiline
-        value={content}
-        onChangeText={c}
-      />
-      <TextField label="Lưu ý khi vào lớp" value={reminder} onChangeText={remind} multiline />
-      <Hint>Ghim lên đầu bảng tin</Hint>
-      <Switch value={pinned} onValueChange={pin} />
-      <Schedule value={at} change={set} />
-      <Action
-        label="Đăng"
-        task={task}
-        body={{
-          title,
-          content,
-          reminder: reminder.trim() || undefined,
-          pinned,
-          publishAt: iso(at),
-        }}
-        disabled={!!at && !iso(at)}
-      />
-    </Page>
-  );
-}
 export function Comments({ id, archived = false }: { id: string; archived?: boolean }) {
   const [content, set] = useState('');
   const post = useResource<Post>('/announcements/' + id);
@@ -147,7 +111,7 @@ export function Comments({ id, archived = false }: { id: string; archived?: bool
               <Text>{m.content}</Text>
             </Card>
           ))}
-          {!archived && <>
+          {p.commentsDisabled ? <Hint>Đã tắt bình luận</Hint> : !archived && <>
           <TextField placeholder="Viết bình luận" value={content} onChangeText={set} />
           <Action label="Gửi bình luận" task={task} body={{ content }} disabled={!content.trim()} />
           </>}

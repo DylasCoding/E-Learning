@@ -2,7 +2,7 @@
 
 ## Reference and evidence
 
-**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The most recent gallery matches 129 app captures to 129 Figma originals. 125 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Initial recovery counts by module are in the latest log below.
+**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 156 app captures to 156 Figma originals. 98 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
 
 The official Figma connector now reads **UI (Fixed Test)**, node `567:14855`. It supersedes the initial 403 from the web and embed clients. The frame inventory below uses the live canvas. The [interaction inventory](FIGMA_INTERACTIONS.csv) records 1,262 occurrences including repeated component actions, with 904 navigations, 266 back actions, 32 overlay opens, 26 closes, two external URLs, one NONE and 31 UNSUPPORTED. Those 31 require inspection in the prototype. The connector also returned UNSUPPORTED for a detailed sample at 759:19693. Runtime interaction acceptance remains open. [Figma source](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=567-14855)
 
@@ -498,7 +498,7 @@ After connector recovery the first inventory refresh measured 220 available rend
 
 The latest node scripts/visual-fixtures.cjs --attendance passed after repairing a fixture collision. Timestamp text reflects the server, attachment metadata is real, and typography, dropdown icons, system bars and content beneath the modal still differ. The card layout and approval flow need device verification. Next compare the grade overview and details, progress and collection on the same student fixture.
 
-## Reference recovery · 20:29 local time
+## Reference recovery · 20:29 local time, counts updated through F062
 
 The 129 original source images were retained. The other 125 were retrieved from the same Figma file and page with the original MCP session. All decode as PNG. The 241 full screens match the source metadata including 844 × 390 landscape and the taller F054. The 13 toast PNGs are either 350 × 72 or 382 × 78 including shadow. Compare those against corresponding overlay bounds. No stretching or replacement of source files.
 
@@ -508,8 +508,8 @@ The 129 original source images were retained. The other 125 were retrieved from 
 | 2 | 24 | 24 |
 | 3 | 14 | 20 |
 | 4 | 34 | 34 |
-| 5 | 10 | 12 |
-| 6 | 1 | 26 |
+| 5 | 12 | 12 |
+| 6 | 26 | 26 |
 | 7 | 0 | 13 |
 | 8 | 1 | 24 |
 | 9 | 3 | 9 |
@@ -517,7 +517,7 @@ The 129 original source images were retained. The other 125 were retrieved from 
 | 11 | 2 | 14 |
 | Toasts | 0 | 13 |
 
-The comparison gallery now includes every source. These are counts of paired files, independent of quality. Review the newly matched module 4 variants and resolve outstanding differences. For module 5 capture F045 empty and F050 celebration next. Keep live browser verification separate from synthetic, deterministic PostgreSQL fixture checks.
+The comparison gallery now includes every source. These are counts of paired files, independent of quality. Review the newly matched module 4 variants and resolve outstanding differences. F045 empty and F050 celebration have now been compared. Keep live browser verification separate from synthetic, deterministic PostgreSQL fixture checks.
 
 ## Module 5 · grades, progress and badges
 
@@ -568,3 +568,10 @@ F057 759:27023 changed 8.31% and F057-error 759:27075 changed 7.26%. Two actual 
 At 390×844, --teaching compared F059 759:27172 5.63% changed, saved 27333 5.94%, unsaved 27495 5.93%, F060 27657 6.79%, F061 27715 8.22%, approved 28014 8.76%, empty 27799 8.84%. 154/254 compared. Source card geometry lined up after fixing the identity and action heights. Dynamic names, 11 resolved requests vs 8 in the empty source, evidence filenames, icons, type and device chrome still differ. No pixel signoff.
 
 Real API and browser evidence includes 40 saved records, changed mark after reload, a protected back action, four sessions with 150/160 present, an empty prior month, exact meeting navigation, material picker entry, opening a private image, both decision types and approved leave surviving all-present. Recheck actual uploads and creation in module integration, native back and share on devices. Next F062 default and scheduled variants.
+
+
+## Module 6 · F062 · 2026-12-16
+
+F062 759:27834 measured 7.37% changed, scheduled 759:27868 measured 7.35%. 26/26 Module 6 references now paired, 156/254 overall. Repaired a 20 px inset retained from loading, matched the input and upload heights, replaced mismatched platform switches with 44×24 tracks and checked the separate scheduled footer. The 390×844 comparison still shows font metrics, line wrapping, name casing, icon and device chrome differences. See fixture/F062-current.png and fixture/F062-scheduled-current.png under backend/.local/phase14. No pixel signoff.
+
+The --announcements run tested a missing body, invalid date, future Vietnam schedule, all versus selected recipients, required selection, pinning, comments disabled and a real PNG opened under the student's session. Restricted delivery and file denial verified independently by backend tests. First integrated smoke exposed a cached zero pending count after another account requested access. The roster now refreshes the class summary and membership rows on entry. The rerun passed approval and student reload. Further integration evidence follows below.
