@@ -348,6 +348,167 @@ async function main() {
         release();
       }
     }
+    async function attendance() {
+      const db = app.get(Db);
+      // Only the synthetic student and this dedicated meeting in nethoc_test.
+      const meetingId =
+        (
+          await db.meeting.findFirst({
+            where: { classId: fixture.course.id, title: 'Buổi học tháng 10' },
+          })
+        )?.id ?? require('node:crypto').randomUUID();
+      const lessonTime = {
+        classId: fixture.course.id,
+        title: 'Buổi học tháng 10',
+        startsAt: new Date('2026-10-19T18:00:00+07:00'),
+        endsAt: new Date('2026-10-19T19:30:00+07:00'),
+      };
+      const existingMeeting = await db.meeting.findUnique({ where: { id: meetingId } });
+      if (existingMeeting) assert.equal(existingMeeting.classId, fixture.course.id);
+      await db.meeting.upsert({
+        where: { id: meetingId },
+        create: { id: meetingId, ...lessonTime },
+        update: lessonTime,
+      });
+      const studentMeeting = { meetingId, studentId: fixture.student.id };
+      assert.equal(fixture.student.email, 'phase14-student@test.invalid');
+      // Restore only this QA case's starting state, leaving unrelated meetings untouched.
+      await db.$transaction([
+        db.leave.updateMany({
+          where: { ...studentMeeting, status: { in: ['draft', 'pending', 'approved'] } },
+          data: { status: 'cancelled' },
+        }),
+        db.attendance.deleteMany({where: {...studentMeeting, status:'excused'}}),
+      ]);
+      const api = 'http://127.0.0.1:3049/v1/';
+      const auth = await fetch(api + 'auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: fixture.lecturer.email,
+          password: process.env.SEED_PASSWORD,
+        }),
+      });
+      assert.equal(auth.status, 201);
+      const token = (await auth.json()).data.tokens.accessToken;
+      const teacherPost = async (path, data) => {
+        const response = await fetch(api + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify(data),
+        });
+        assert.equal(response.status, 201, path);
+        return (await response.json()).data;
+      };
+      const addProof = async () => {
+        const proofChooser = page.waitForEvent('filechooser');
+        await button('Thêm minh chứng');
+        await (
+          await proofChooser
+        ).setFiles({
+          name: 'Lich_hen_kham.jpg',
+          mimeType: 'image/jpeg',
+          buffer: await page
+            .evaluate(() =>
+              Array.from(
+                Uint8Array.from(
+                  atob(document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]),
+                  (c) => c.charCodeAt(0),
+                ),
+              ),
+            )
+            .then((bytes) => Buffer.from(bytes)),
+        });
+        await exact('Lich_hen_kham.jpg').waitFor();
+      };
+      const dates = [1, 2, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16];
+      for (const d of dates) {
+        const day = '2026-10-' + String(d).padStart(2, '0');
+        const id = 'a765ea14-5da2-41ce-a9b6-9c63000001' + String(d).padStart(2, '0');
+        const info = {
+          classId: fixture.course.id,
+          title: 'Buổi học ' + day,
+          startsAt: new Date(day + 'T18:00:00+07:00'),
+          endsAt: new Date(day + 'T19:30:00+07:00'),
+        };
+        const existing = await db.meeting.findUnique({ where: { id } });
+        if (existing) assert.equal(existing.classId, fixture.course.id);
+        await db.meeting.upsert({ where: { id }, create: { id, ...info }, update: info });
+        const key = { meetingId: id, studentId: fixture.student.id };
+        const status =
+          d === 9 ? 'excused' : d === 15 ? 'absent' : [6, 13].includes(d) ? 'late' : 'present';
+        await db.attendance.upsert({
+          where: { meetingId_studentId: key },
+          create: { ...key, status },
+          update: { status },
+        });
+      }
+      const calendar = base + '/grades/attendance?month=2026-10&classId=' + fixture.course.id;
+      // Match the prototype day on the client. Server time and decisions remain real.
+      await page.clock.setFixedTime(new Date('2026-10-16T21:00:00+07:00'));
+      await page.goto(calendar);
+      await exact('12 buổi').waitFor();
+      await exact('8 có mặt').waitFor();
+      await capture('F048', 'Tháng 10, 2026');
+      await page.clock.setFixedTime(new Date());
+      if (process.argv.includes('--calendar')) return;
+      await button('Tháng trước');
+      await exact('Tháng 9, 2026').waitFor();
+      await button('Tháng sau');
+      await button('2026-10-19');
+      const reason =
+        'Em có lịch tái khám theo hẹn của bác sĩ. Em sẽ xem lại bài và hoàn thành bài tập sau buổi học.';
+      const reasonField = page.getByLabel('Lý do xin nghỉ', { exact: true });
+      await reasonField.fill(reason);
+      await capture('F049-compose', '19/10/2026 · Thứ Hai');
+      await addProof();
+      await button('Gửi đơn xin nghỉ');
+      await capture('F049-pending', 'Đang chờ giảng viên phê duyệt');
+      await button('Thu hồi đơn');
+      await capture('F049-cancel', 'Hủy đơn xin nghỉ?');
+      await button('Giữ đơn');
+      await button('Thu hồi đơn');
+      await button('Hủy đơn');
+      await exact('Đơn xin nghỉ của tôi').waitFor();
+      assert.equal(await db.leave.count({ where: { ...studentMeeting, status: 'pending' } }), 0);
+      await button('+ Gửi đơn xin nghỉ');
+      await button('Ngày nghỉ');
+      await button('19/10/2026');
+      await reasonField.fill(reason);
+      await addProof();
+      await button('Gửi đơn xin nghỉ');
+      await exact('Chờ duyệt').waitFor();
+      const sentLeave = await db.leave.findFirstOrThrow({
+        where: { ...studentMeeting, status: 'pending' },
+      });
+      await teacherPost('leave/' + sentLeave.id, {
+        status: 'rejected',
+        feedback: 'Ảnh lịch hẹn chưa rõ.',
+      });
+      await page.reload();
+      await capture('F049-rejected', 'Tạo đơn mới');
+      await button('Tạo đơn mới');
+      await exact('Xin nghỉ có kế hoạch.').waitFor();
+      assert.equal(await exact('Lich_hen_kham.jpg').count(), 0);
+      await reasonField.fill(reason);
+      await addProof();
+      await button('Gửi đơn xin nghỉ');
+      await exact('Chờ duyệt').waitFor();
+      const approved = await db.leave.findFirstOrThrow({
+        where: { ...studentMeeting, status: 'pending' },
+      });
+      await teacherPost('leave/' + approved.id, { status: 'approved' });
+      await page.reload();
+      await capture('F049-approved', 'Đã duyệt');
+      await button('Về điểm danh của tôi');
+      await exact('2 có phép').waitFor();
+    }
+    if (process.argv.includes('--attendance')) {
+      await login(fixture.student);
+      await attendance();
+      assert.deepEqual(errors, []);
+      return;
+    }
     const codeField = page.getByRole('textbox', { name: 'Mã lớp', exact: true });
     const enterCode = (code) => codeField.fill(code);
     const materialIds = await app.get(Db).attachment.findMany({
@@ -696,9 +857,12 @@ async function main() {
     await button('Hủy nộp bài');
     await exact('Soạn bài làm').waitFor();
     await exact('Bản nháp cần kiểm tra trước khi nộp.').waitFor();
-    assert.equal(await db.submission.count({
-      where: { assignmentId: fixture.today.id, withdrawnAt: null },
-    }), 0);
+    assert.equal(
+      await db.submission.count({
+        where: { assignmentId: fixture.today.id, withdrawnAt: null },
+      }),
+      0,
+    );
     await db.assignment.update({ where: { id: fixture.essay.id }, data: { published: true } });
     await page.goto(base + '/assignments/compose/' + fixture.essay.id);
     await page
@@ -712,8 +876,12 @@ async function main() {
     await capture('F033-draft', 'Bản nháp');
     const large = page.waitForEvent('filechooser');
     await exact('Thêm tệp bài làm').click();
-    await (await large).setFiles({
-      name: 'large.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(20 * 1024 * 1024 + 1),
+    await (
+      await large
+    ).setFiles({
+      name: 'large.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.alloc(20 * 1024 * 1024 + 1),
     });
     await capture('F033-large', 'Tệp large.pdf vượt quá giới hạn 20 MB cho phép.');
     const chooseFile = page.waitForEvent('filechooser');
@@ -727,11 +895,18 @@ async function main() {
     doc.end();
     await ended;
     const picker = await chooseFile;
-    await duringLoad('**/v1/files/*/bytes', () => picker.setFiles({
-      name: 'Bai_lam_Minh_Anh.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.concat(chunks),
-    }).then(() => page.getByText(/^Đang tải tệp lên… \d+%$/).waitFor()), 'F033-uploading');
+    await duringLoad(
+      '**/v1/files/*/bytes',
+      () =>
+        picker
+          .setFiles({
+            name: 'Bai_lam_Minh_Anh.pdf',
+            mimeType: 'application/pdf',
+            buffer: Buffer.concat(chunks),
+          })
+          .then(() => page.getByText(/^Đang tải tệp lên… \d+%$/).waitFor()),
+      'F033-uploading',
+    );
     await exact('Bai_lam_Minh_Anh.pdf').waitFor();
     await button('Kiểm tra trước khi nộp');
     await capture('F035-late', 'Xác nhận nộp muộn?');
@@ -746,16 +921,21 @@ async function main() {
       ['published', 'F032-graded', 'Đã chấm điểm'],
       ['returned', 'F032-returned', 'Giảng viên trả lại để làm lại'],
     ]) {
-      await db.grade.create({ data: {
-        authorId: fixture.lecturer.id, submissionId: essayResult.id, state,
-        score: 9, feedback: 'Hãy bổ sung dẫn chứng từ khảo sát người dùng.',
-      }});
+      await db.grade.create({
+        data: {
+          authorId: fixture.lecturer.id,
+          submissionId: essayResult.id,
+          state,
+          score: 9,
+          feedback: 'Hãy bổ sung dẫn chứng từ khảo sát người dùng.',
+        },
+      });
       await page.goto(base + '/assignments/essay/' + fixture.essay.id);
       await capture(tag, label);
     }
     await db.assignment.update({
       where: { id: fixture.closed.id },
-      data: { opensAt: new Date(Date.now()+3600000), dueAt: new Date(Date.now()+7200000) },
+      data: { opensAt: new Date(Date.now() + 3600000), dueAt: new Date(Date.now() + 7200000) },
     });
     await page.goto(base + '/assignments/quiz/' + fixture.closed.id);
     await capture('F037-upcoming', 'Chưa tới giờ mở bài');
@@ -796,7 +976,7 @@ async function main() {
     await button(questions[1].key[1]);
     await button('Câu tiếp theo →');
     await capture('F040', '8 / 200 ký tự · Đã lưu tự động');
-    const short = page.getByLabel('Câu trả lời của bạn', { exact:true });
+    const short = page.getByLabel('Câu trả lời của bạn', { exact: true });
     await short.fill('');
     await capture('F040-blank', '0 / 200 ký tự · Đã lưu tự động');
     await short.fill(questions[2].key[0]);
@@ -845,6 +1025,8 @@ async function main() {
     assert.ok(result.finishedAt);
     assert.deepEqual(result.answers[0], questions[0].key);
     assert.equal(result.score, 9);
+
+    await attendance();
     await page.goto(base + '/class/' + fixture.course.id);
     await exact('Chuẩn bị cho buổi học tối nay').waitFor();
     await button('Tùy chọn lớp học');

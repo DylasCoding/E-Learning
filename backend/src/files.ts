@@ -191,11 +191,19 @@ export class Files {
     }
     const l = found(
       await this.db.leave.findFirst({
-        where: { id, studentId: u.role === "student" ? u.id : undefined },
+        where: {
+          id,
+          studentId: u.role === "student" ? u.id : undefined,
+          status:
+            u.role === "student"
+              ? undefined
+              : { notIn: ["draft", "cancelled"] },
+        },
         include: { meeting: true },
       }),
     );
-    if (write) check(l.studentId === u.id && l.status === "pending");
+    if (write)
+      check(l.studentId === u.id && ["draft", "pending"].includes(l.status));
     return access(this.db, u, l.meeting.classId, write);
   }
   @Post() async intent(@Me() u: Actor, @Body() body: unknown) {
@@ -301,6 +309,7 @@ export class Files {
               "meeting",
               "lesson",
               "essayDraft",
+              "leave",
             ].includes(a.kind)
               ? file.originalname
                   .replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, "_")

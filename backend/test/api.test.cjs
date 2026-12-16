@@ -610,7 +610,7 @@ test("quiz attempts never trust client scores, deadlines or forged keys", async 
   );
 });
 
-test("attendance, leave and calculated reports", async () => {
+test("attendance, leave and calculated reports", async (t) => {
   const { root, x, a, b, y, join, studentId } = await joined();
   const { studentId: other } = await join(b);
   const m = await api(
@@ -694,6 +694,48 @@ test("attendance, leave and calculated reports", async () => {
   await api(root + "/report?studentId=" + other, null, a, 409);
   await api(root + "/report", null, y, 404);
   await api(root + "/report?from=bad", null, x, 400);
+  await t.test("Vietnam attendance month, private leave proof and separate revisions", async () => {
+    const sessions = root + "/sessions";
+    const create = (title, start) => api(sessions, {
+      title,
+      startsAt: new Date(start).toISOString(),
+      endsAt: new Date(Date.parse(start) + 1800000).toISOString(),
+    }, x);
+    await create("September", "2098-09-30T23:00:00+07:00");
+    const m = await create("October", "2098-10-01T00:00:00+07:00");
+    await create("November", "2098-11-01T00:00:00+07:00");
+    const month = sessions + "?month=2098-10";
+    await api(month, null, x, 403);
+    await api(sessions + "?month=2098-13", null, a, 400);
+    assert.deepEqual((await api(month, null, a)).map(s => s.id), [m.id]);
+    const path = "sessions/" + m.id + "/leave";
+    const draft = await api(path, { reason: "", draft: true }, a);
+    const proof = "files/leave/" + draft.id + "/list";
+    await api(proof, null, x, 404);
+    await api(proof, null, b, 404);
+    assert.deepEqual((await api(month, null, b))[0].leaves, []);
+    const teacher = async () => (await api(sessions, null, x)).find(row => row.id === m.id).leaves;
+    assert.deepEqual(await teacher(), []);
+    await api(path, {reason:"Forged", draftId:draft.id}, b, 409);
+    await api(path, {reason:"Missing id"}, a, 409);
+    const body = { reason:"Appointment", draftId:draft.id };
+    const pending = await api(path, body, a);
+    assert.equal(pending.id, draft.id);
+    assert.ok(pending.submittedAt);
+    assert.equal((await teacher())[0].reason, body.reason);
+    await api(proof, null, x);
+    await api("leave/" + draft.id, {status:"cancelled"}, b, 404);
+    await api("leave/" + draft.id, {status:"cancelled"}, a);
+    await api(proof, null, x, 404);
+    const next = await api(path, {reason:"New appointment"}, a);
+    assert.notEqual(next.id, pending.id);
+    await api("leave/" + next.id, {status:"rejected",feedback:"Need evidence"}, x);
+    const latest = await api(path, {reason:"With evidence"}, a);
+    assert.notEqual(latest.id, next.id);
+    const history = (await api(month, null, a))[0].leaves;
+    assert.equal(history.find(l=>l.id === next.id).feedback, "Need evidence");
+    assert.deepEqual(history.map(l=>l.status), ["pending","rejected","cancelled"]);
+  });
 });
 
 test("private chat, group restrictions, Q&A, calendar and notifications", async () => {

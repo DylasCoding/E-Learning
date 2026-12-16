@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Paperclip } from 'lucide-react-native';
+import { Check, Paperclip } from 'lucide-react-native';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
@@ -213,19 +213,20 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   });
   return (
     <View className="gap-2">
-      {!parent.editable && (parent.kind === 'announcement' || parent.kind === 'meeting') ? (
+      {!parent.editable && (parent.kind === 'announcement' || parent.kind === 'meeting' || parent.kind === 'leave') ? (
         <Pressable accessibilityRole="button" disabled={show.isPending} onPress={() => show.mutate()}
           className="flex-row items-center gap-3">
-          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
+          {parent.kind==='leave' ? <Paperclip size={20} color="#aaa"/> : <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
             <Paperclip size={20} color="#64748b" />
-          </View>
+          </View>}
           <View className="flex-1 gap-1">
             <Text className="text-[14px] font-semibold leading-5 text-ink-primary">{item.filename || item.mime}</Text>
             <Text className="text-[12px] leading-[17px] text-ink-secondary">
-              {Math.ceil(item.size / 1024)} KB · {show.isPending ? 'Đang tải…' : 'Xem tệp ↓'}
+              {parent.kind==='leave' && !show.isPending ? (item.mime==='image/jpeg'?'JPG':item.mime.split('/')[1].toUpperCase())+' · '+Math.ceil(item.size/1024)+' KB' :
+                Math.ceil(item.size / 1024)+' KB · '+(show.isPending ? 'Đang tải…' : 'Xem tệp ↓')}
             </Text>
           </View>
-          <Text className="text-primary">›</Text>
+          {parent.kind==='leave'?<Check size={20} color="#aaa"/>:<Text className="text-primary">›</Text>}
         </Pressable>
       ) : <Button
         label={item.mime + ' · ' + Math.ceil(item.size / 1024) + ' KB'}

@@ -427,15 +427,42 @@ export class Learning {
     @Query() q: unknown,
   ) {
     await access(this.db, u, classId);
+    const { month, ...paging } = parse(
+      z.strictObject({
+        ...page,
+        month: z
+          .string()
+          .regex(/^20\d\d-(0[1-9]|1[0-2])$/)
+          .optional(),
+      }),
+      q,
+    );
+    let startsAt;
+    if (month) {
+      requireRole(u, "student");
+      const gte = new Date(month + "-01T00:00:00+07:00");
+      const [year, number] = month.split("-").map(Number);
+      startsAt = { gte, lt: new Date(Date.UTC(year, number, 1, -7)) };
+    }
     const where = { studentId: u.role === "student" ? u.id : undefined };
     const meetings = await this.db.meeting.findMany({
-      where: { classId },
+      where: { classId, startsAt },
       include: {
         attendance: { where },
-        leaves: { where, include: { student: { select: person } } },
+        leaves: {
+          where: {
+            ...where,
+            status:
+              u.role === "student"
+                ? undefined
+                : { notIn: ["draft", "cancelled"] },
+          },
+          orderBy: { updatedAt: "desc" },
+          include: { student: { select: person } },
+        },
       },
-      orderBy: { startsAt: "desc" },
-      ...parse(z.strictObject(page), q),
+      orderBy: [{ startsAt: "desc" }, { id: "asc" }],
+      ...(month ? {} : paging),
     });
     const leaves = await withFiles(
       this.db,
@@ -498,18 +525,43 @@ export class Learning {
     @Body() body: unknown,
   ) {
     requireRole(u, "student");
-    const { reason } = parse(z.strictObject({ reason: text }), body);
+    const input = parse(
+      z.union([
+        z.strictObject({
+          draft: z.literal(true),
+          reason: z.string().trim().max(10000),
+        }),
+        z.strictObject({ reason: text, draftId: id.optional() }),
+      ]),
+      body,
+    );
     return this.db.$transaction(async (tx) => {
       const m = await session(tx, u, meetingId);
       const key = { studentId: u.id, meetingId };
-      const where = { meetingId_studentId: key };
-      const old = await tx.leave.findUnique({ where });
-      check(!old || old.status === "cancelled");
-      const item = await tx.leave.upsert({
-        where,
-        create: { ...key, reason },
-        update: { reason, status: "pending" },
+      const old = await tx.leave.findFirst({
+        where: { ...key, status: { in: ["draft", "pending", "approved"] } },
       });
+      check(!old || old.status === "draft", "Buổi học này đã có đơn xin nghỉ.");
+      if ("draft" in input) {
+        return (
+          old ??
+          tx.leave.create({
+            data: { ...key, reason: input.reason, status: "draft" },
+          })
+        );
+      }
+      check(
+        input.draftId === old?.id,
+        "Bản nháp đã thay đổi. Vui lòng tải lại.",
+      );
+      const data = {
+        reason: input.reason,
+        status: "pending",
+        submittedAt: new Date(),
+      };
+      const item = old
+        ? await tx.leave.update({ where: { id: old.id }, data })
+        : await tx.leave.create({ data: { ...key, ...data } });
       const cls = await tx.class.findUniqueOrThrow({
         where: { id: m.classId },
       });
@@ -528,8 +580,13 @@ export class Learning {
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
-    const { status } = parse(
-      z.strictObject({ status: z.enum(["approved", "rejected", "cancelled"]) }),
+    const { status, feedback } = parse(
+      z
+        .strictObject({
+          status: z.enum(["approved", "rejected", "cancelled"]),
+          feedback: text.optional(),
+        })
+        .refine((input) => input.status === "rejected" || !input.feedback),
       body,
     );
     return this.db.$transaction(async (tx) => {
@@ -552,7 +609,7 @@ export class Learning {
         (
           await tx.leave.updateMany({
             where: { id, status: "pending" },
-            data: { status },
+            data: { status, feedback },
           })
         ).count,
       );

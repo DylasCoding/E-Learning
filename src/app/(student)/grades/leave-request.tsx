@@ -1,4 +1,4 @@
-import { LearningView } from '@/features/grades';
+import { StudentLeave } from '@/features/grades/StudentLeave';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -18,7 +18,7 @@ import { cn } from '@/utils';
  * Khớp Figma node 759:25233
  */
 export default function LeaveRequestScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <StudentLeave />;
 }
 function DemoScreen() {
   const [tab, setTab] = useState<'compose' | 'history'>('compose');

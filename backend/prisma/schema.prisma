@@ -471,9 +471,12 @@ model Leave {
   id        String   @id @default(uuid())
   reason    String
   status    String   @default("pending")
+  submittedAt DateTime?
+  feedback String?
   updatedAt DateTime @updatedAt
 
-  @@unique([meetingId, studentId])
+  // Migration 013 enforces one active request per student and meeting.
+  @@index([meetingId, studentId])
 }
 
 model Attachment {
