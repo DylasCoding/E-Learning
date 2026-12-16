@@ -98,9 +98,9 @@ const tabs = [
   ['profile', 'Cá nhân', R.STUDENT_TABS.PROFILE],
 ] as const;
 
-export function StudentClassTabs() {
+export function StudentClassTabs({ active = 1 }: { active?: number }) {
   const insets = useSafeAreaInsets();
-  return <TabItems stacked bottom={Platform.OS === 'web' ? 28 : insets.bottom} active={1}
+  return <TabItems stacked bottom={Platform.OS === 'web' ? 28 : insets.bottom} active={active}
       items={tabs.map(([name, label, path]) => ({ name, label, navigate: () => router.replace(path) }))} />;
 }
 

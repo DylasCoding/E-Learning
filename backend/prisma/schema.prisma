@@ -205,6 +205,7 @@ model Progress {
   student   User     @relation(fields: [studentId], references: [id])
   seconds   Int      @default(0)
   completed Boolean  @default(false)
+  completedAt DateTime?
   updatedAt DateTime @updatedAt
 
   @@id([studentId, lessonId])
@@ -257,6 +258,7 @@ model Assignment {
   duration        Int
   attemptsAllowed Int
   released        Boolean
+  releasedAt      DateTime?
   showKeys        Boolean
   questions       Json
   createdAt       DateTime     @default(now())

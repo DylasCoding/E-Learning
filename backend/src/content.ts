@@ -364,9 +364,17 @@ export class Content {
     return this.db.$transaction(async (tx) => {
       await loadLesson(tx, u, lessonId, true);
       const key = { studentId: u.id, lessonId };
+      // A later playback position must not move the first completion to another day.
+      const first = data.completed ? new Date() : null;
+      if (first) {
+        await tx.progress.updateMany({
+          where: { ...key, completed: false },
+          data: { completed: true, completedAt: first },
+        });
+      }
       return tx.progress.upsert({
         where: { studentId_lessonId: key },
-        create: { ...key, ...data },
+        create: { ...key, ...data, completedAt: first },
         update: data,
       });
     });

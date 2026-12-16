@@ -80,6 +80,8 @@ export async function report(
       id: true,
       title: true,
       released: true,
+      kind: true,
+      releasedAt: true,
       targets: { select: { studentId: true } },
       submissions: {
         where: { withdrawnAt: null, studentId: gradeIds },
@@ -88,7 +90,7 @@ export async function report(
           studentId: true,
           grades: {
             where: { state: { not: "draft" } },
-            select: { state: true, score: true },
+            select: { state: true, score: true, createdAt: true },
             orderBy: { createdAt: "desc" },
             take: 1,
           },
@@ -97,7 +99,7 @@ export async function report(
       attempts: {
         where: { studentId: gradeIds, finishedAt: { not: null } },
         orderBy: { number: "desc" },
-        select: { studentId: true, score: true },
+        select: { studentId: true, score: true, finishedAt: true, id: true },
       },
     },
   });
@@ -123,24 +125,42 @@ export async function report(
       : null;
     expected += targets?.size ?? members.size;
     // Newest submissions and finished attempts come first, even if ungraded.
+    const dates = new Map<string, Date>();
+    const attempts = new Map<string, string>();
     const results = new Map<string, number | null>();
     for (const { studentId, grades } of task.submissions) {
-      if (!results.has(studentId))
-        results.set(
-          studentId,
-          grades[0]?.state === "published" ? grades[0].score : null,
-        );
+      if (results.has(studentId)) continue;
+      const published = grades[0]?.state === "published";
+      results.set(studentId, published ? grades[0].score : null);
+      if (published) dates.set(studentId, grades[0].createdAt);
     }
-    for (const { studentId, score } of task.attempts) {
-      if (!results.has(studentId))
-        results.set(studentId, task.released ? score : null);
+    for (const { studentId, score, finishedAt, id } of task.attempts) {
+      if (results.has(studentId)) continue;
+      results.set(studentId, task.released ? score : null);
+      if (task.released && finishedAt) {
+        dates.set(
+          studentId,
+          task.releasedAt && task.releasedAt > finishedAt
+            ? task.releasedAt
+            : finishedAt,
+        );
+        attempts.set(studentId, id);
+      }
     }
     for (const [id, score] of results) {
       if (targets && !targets.has(id)) continue;
       submitted++;
       if (score !== null) distribution[score < 5 ? 0 : score < 8 ? 1 : 2]++;
     }
-    return { id: task.id, title: task.title, targets, results };
+    return {
+      id: task.id,
+      title: task.title,
+      kind: task.kind,
+      targets,
+      results,
+      dates,
+      attempts,
+    };
   });
   const rows = roster.map(({ studentId: s, student }) => {
     const completed = lessons.filter((l) =>
@@ -153,17 +173,21 @@ export async function report(
         attendance.filter((r) => r.status === key).length,
       ]),
     );
-    const grades = summaries.flatMap(({ id, title, targets, results }) =>
-      targets && !targets.has(s)
-        ? []
-        : [
-            {
-              id,
-              title,
-              submitted: results.has(s),
-              score: results.get(s) ?? null,
-            },
-          ],
+    const grades = summaries.flatMap(
+      ({ id, title, kind, targets, results, dates, attempts }) =>
+        targets && !targets.has(s)
+          ? []
+          : [
+              {
+                id,
+                title,
+                kind,
+                gradedAt: dates.get(s),
+                attemptId: attempts.get(s),
+                submitted: results.has(s),
+                score: results.get(s) ?? null,
+              },
+            ],
     );
     const scores = grades.flatMap((g) => (g.score === null ? [] : [g.score]));
     const average = scores.length
@@ -391,6 +415,149 @@ export class Learning {
         lessonsTotal: lessons.length,
       };
     });
+  }
+  @Get("grades/achievements") async achievements(@Me() u: Actor) {
+    requireRole(u, "student");
+    const studentId = u.id;
+    const [attended, onTime, quizzes, courses] = await Promise.all([
+      this.db.attendance.findMany({
+        where: { studentId, status: "present", meeting: { class: scope(u) } },
+        select: { meeting: { select: { startsAt: true } } },
+        orderBy: { meeting: { startsAt: "asc" } },
+      }),
+      this.db.assignment.findMany({
+        where: {
+          AND: [
+            eligible(u),
+            {
+              OR: [
+                {
+                  submissions: {
+                    some: { studentId, late: false, withdrawnAt: null },
+                  },
+                },
+                {
+                  attempts: { some: { studentId, finishedAt: { not: null } } },
+                },
+              ],
+            },
+          ],
+        },
+        select: {
+          submissions: {
+            where: { studentId, late: false, withdrawnAt: null },
+            orderBy: { createdAt: "asc" },
+            take: 1,
+            select: { createdAt: true },
+          },
+          attempts: {
+            where: { studentId, finishedAt: { not: null } },
+            orderBy: { number: "asc" },
+            take: 1,
+            select: { finishedAt: true },
+          },
+        },
+      }),
+      this.db.attempt.findMany({
+        where: {
+          studentId,
+          finishedAt: { not: null },
+          score: { gte: 8 },
+          assignment: { ...eligible(u), released: true },
+        },
+        select: {
+          score: true,
+          finishedAt: true,
+          assignment: { select: { title: true, releasedAt: true } },
+        },
+      }),
+      this.db.class.findMany({
+        where: scope(u),
+        select: {
+          chapters: {
+            select: {
+              lessons: {
+                where: { publishAt: { lte: new Date() } },
+                select: {
+                  progress: {
+                    where: { studentId, completed: true },
+                    select: { completedAt: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+    const ordered = (dates: Date[]) =>
+      dates.sort((a, b) => a.getTime() - b.getTime());
+    const dates = ordered(
+      onTime.map(
+        (a) => a.submissions[0]?.createdAt ?? a.attempts[0].finishedAt!,
+      ),
+    );
+    const quiz = quizzes
+      .map((q) => ({
+        title: q.assignment.title,
+        score: q.score,
+        date:
+          q.assignment.releasedAt && q.assignment.releasedAt > q.finishedAt!
+            ? q.assignment.releasedAt
+            : q.finishedAt!,
+      }))
+      .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
+    const lessons = courses.map((c) => c.chapters.flatMap((ch) => ch.lessons));
+    const completed = lessons.filter(
+      (group) => group.length && group.every((l) => l.progress.length),
+    );
+    const times = ordered(
+      lessons
+        .flat()
+        .flatMap((l) =>
+          l.progress[0]?.completedAt ? [l.progress[0].completedAt] : [],
+        ),
+    );
+    let previous = 0,
+      run = 0,
+      streak: Date | undefined;
+    for (const time of times) {
+      const day = Math.floor((time.getTime() + 7 * 3600000) / 86400000);
+      if (day === previous) continue;
+      run = day === previous + 1 ? run + 1 : 1;
+      previous = day;
+      if (run === 7) {
+        streak = time;
+        break;
+      }
+    }
+    const finished = ordered(
+      completed.flatMap((group) =>
+        group.every((l) => l.progress[0].completedAt)
+          ? [ordered(group.map((l) => l.progress[0].completedAt!)).at(-1)!]
+          : [],
+      ),
+    )[0];
+    return {
+      firstLesson: lessons.flat().some((l) => l.progress.length > 0),
+      present: attended.length,
+      badges: [
+        {
+          id: "b1",
+          earned: attended.length >= 5,
+          date: attended[4]?.meeting.startsAt,
+        },
+        { id: "b2", earned: dates.length >= 5, date: dates[4] },
+        { id: "b3", earned: !!quiz, ...quiz },
+        {
+          id: "b4",
+          earned: attended.length >= 20,
+          date: attended[19]?.meeting.startsAt,
+        },
+        { id: "b5", earned: !!streak, date: streak },
+        { id: "b6", earned: !!completed.length, date: finished },
+      ],
+    };
   }
   @Get("classes/:id/report") summary(
     @Me() u: Actor,

@@ -279,6 +279,179 @@ async function fixtures(db) {
   };
 }
 
+async function gradeFixtures(db) {
+  const campus = 'Đại học Việt – Hàn (VKU)';
+  const school = await db.school.upsert({
+    where: { name: campus },
+    create: { name: campus, city: 'Đà Nẵng', level: 'Đại học' },
+    update: {},
+  });
+  const passwordHash = await hash(process.env.SEED_PASSWORD);
+  async function actor(role, fullName) {
+    const email = 'phase14-grades-' + role + '@test.invalid';
+    const data = {
+      email,
+      passwordHash,
+      role,
+      fullName,
+      verified: true,
+      schoolId: school.id,
+      department: 'Thiết kế UX/UI',
+    };
+    return db.user.upsert({ where: { email }, update: data, create: data });
+  }
+  const student = await actor('student', 'Nguyễn Minh Anh');
+  const teacher = await actor('lecturer', 'Lý Quỳnh Trân');
+  const studentId = student.id;
+  const october = (day) => new Date(Date.UTC(2026, 9, day, 10));
+  const courses = [];
+  for (const [i, label] of [
+    name,
+    'Figma từ con số 0',
+    'Tiếng Anh giao tiếp',
+    'Học phần mới',
+  ].entries()) {
+    const code = 'GRADE00' + i;
+    const cls = await db.class.upsert({
+      where: { code },
+      update: {},
+      create: {
+        code,
+        name: label,
+        lecturerId: teacher.id,
+        subject: 'Thiết kế',
+        semester: 'Học kỳ ' + (i === 3 ? 'II' : 'I') + ' · 2026–2027',
+        createdAt: october(1 - i),
+      },
+    });
+    assert.equal(cls.lecturerId, teacher.id);
+    courses.push(cls);
+    const classId = cls.id;
+    await db.enrollment.createMany({
+      data: [{ studentId, classId, status: 'active' }],
+      skipDuplicates: true,
+    });
+    if (i === 3) continue;
+    for (let j = 0; j < [10, 7, 7][i]; j++) {
+      const quiz = i === 0 && j === 2;
+      const title = quiz
+        ? 'Tư duy thiết kế'
+        : j === 0
+          ? 'Bài tập · Thấu cảm'
+          : j === 1
+            ? 'Phác thảo chân dung người dùng'
+            : 'Bài tập ' + (j + 1);
+      const createdAt = october([8, 10, 15][j] ?? j + 1);
+      const score = [
+        [7.5, 8.2, 8],
+        [8.8, 8.8, 8.8],
+        [7.9, 7.9, 7.9],
+      ][i][j];
+      const late = i === 0 ? j === 6 || j === 7 : i === 1 && j === 4;
+      const key = { classId, title };
+      const work =
+        (await db.assignment.findFirst({ where: key })) ??
+        (await db.assignment.create({
+          data: {
+            ...key,
+            kind: quiz ? 'quiz' : 'essay',
+            instructions: 'Nghiên cứu và trình bày kết quả.',
+            published: true,
+            opensAt: october(1),
+            dueAt: late ? october(j) : october(25),
+            late,
+            resubmit: false,
+            duration: 25,
+            attemptsAllowed: 1,
+            released: quiz,
+            releasedAt: quiz ? createdAt : null,
+            showKeys: quiz,
+            questions: quiz ? questions : [],
+          },
+        }));
+      if (j >= [8, 5, 5][i]) continue;
+      const workKey = { assignmentId: work.id, studentId };
+      if (quiz) {
+        const id = { ...workKey, number: 1 };
+        await db.attempt.upsert({
+          where: { assignmentId_studentId_number: id },
+          update: {},
+          create: {
+            ...id,
+            score,
+            snapshot: questions,
+            answers: questions.map((q, k) => (k < 16 ? q.key : [])),
+            startedAt: new Date(+createdAt - 1200000),
+            expiresAt: new Date(+createdAt + 300000),
+            finishedAt: createdAt,
+          },
+        });
+      } else {
+        const id = { ...workKey, requestId: 'grade-review' };
+        await db.submission.upsert({
+          where: { assignmentId_studentId_requestId: id },
+          update: {},
+          create: {
+            ...id,
+            content: 'Bài làm của Minh Anh',
+            late,
+            createdAt,
+            ...(score === undefined
+              ? {}
+              : {
+                  grades: {
+                    create: {
+                      score,
+                      authorId: teacher.id,
+                      state: 'published',
+                      feedback: 'Tốt',
+                      createdAt,
+                    },
+                  },
+                }),
+          },
+        });
+      }
+    }
+  }
+  const classId = courses[0].id;
+  const key = { classId, title: 'Chương 1' };
+  const chapter = await db.chapter.upsert({
+    where: { classId_title: key },
+    update: {},
+    create: key,
+  });
+  for (let j = 0; j < 24; j++) {
+    const key = { chapterId: chapter.id, order: j + 1 };
+    if (await db.lesson.findFirst({ where: key })) continue;
+    await db.lesson.create({
+      data: {
+        ...key,
+        kind: 'reading',
+        title: 'Bài ' + (j + 1),
+        content: 'Tư duy thiết kế',
+        publishAt: october(1),
+        ...(j < 18
+          ? { progress: { create: { studentId, completed: true, completedAt: october(8) } } }
+          : {}),
+      },
+    });
+  }
+  for (let j = 0; j < 8; j++) {
+    const key = { classId, startsAt: october(j + 1) };
+    if (!(await db.meeting.findFirst({ where: key })))
+      await db.meeting.create({
+        data: {
+          ...key,
+          title: 'Buổi ' + (j + 1),
+          endsAt: new Date(+key.startsAt + 5400000),
+          attendance: { create: { studentId, status: 'present' } },
+        },
+      });
+  }
+  return student;
+}
+
 async function main() {
   mkdirSync(output, { recursive: true });
   const app = await createApp();
@@ -289,7 +462,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const fixture = await fixtures(app.get(Db));
+    const fixture = process.argv.includes('--grades') ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
     const page = await browser.newPage({
@@ -348,6 +521,40 @@ async function main() {
         release();
       }
     }
+    async function grades() {
+      await page.context().clearCookies();
+      await login(await gradeFixtures(app.get(Db)));
+      await page.goto(base + '/grades');
+      await capture('F045', '8,2');
+      await button('Chọn học kỳ');
+      await button('Học kỳ II · 2026–2027');
+      await capture('F045-empty', 'Học kỳ này chưa có điểm');
+      await button('Chọn học kỳ');
+      await button('Học kỳ I · 2026–2027');
+      await exact(name).click();
+      await capture('F046', 'Điểm theo thời gian');
+      await exact('Bài đã chấm · 3').waitFor();
+      await exact('Bài tập · Thấu cảm').click();
+      await exact('Đã chấm điểm').waitFor();
+      await page.goto(base + '/grades/progress');
+      await capture('F047', '18 bài đã nộp');
+      await exact('15 bài đúng hạn').waitFor();
+      await page.goto(base + '/grades/badges');
+      await capture('F050', '3 / 6 huy hiệu');
+      await exact('Khởi đầu').waitFor();
+      await exact('Chưa đạt · 3').click();
+      await exact('Chuỗi 7 ngày học').waitFor();
+      await exact('Đã đạt · 3').click();
+      await exact('Điểm số tỏa sáng').click();
+      await capture('F050-new', 'Một cột mốc đáng nhớ!');
+      await button('Xem bộ sưu tập huy hiệu');
+      await exact('Nỗ lực được ghi nhận.').waitFor();
+    }
+    if (process.argv.includes('--grades')) {
+      await grades();
+      assert.deepEqual(errors, []);
+      return;
+    }
     async function attendance() {
       const db = app.get(Db);
       // Only the synthetic student and this dedicated meeting in nethoc_test.
@@ -378,7 +585,7 @@ async function main() {
           where: { ...studentMeeting, status: { in: ['draft', 'pending', 'approved'] } },
           data: { status: 'cancelled' },
         }),
-        db.attendance.deleteMany({where: {...studentMeeting, status:'excused'}}),
+        db.attendance.deleteMany({ where: { ...studentMeeting, status: 'excused' } }),
       ]);
       const api = 'http://127.0.0.1:3049/v1/';
       const auth = await fetch(api + 'auth/login', {
@@ -1095,6 +1302,7 @@ async function main() {
     await capture('F031-submitted-empty', 'Chưa có bài nào đã nộp');
     await exact('Quá hạn').click();
     await capture('F031-overdue-empty', 'Không có bài quá hạn');
+    await grades();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

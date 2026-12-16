@@ -1047,6 +1047,28 @@
         ]
       }
     },
+    "/v1/grades/achievements": {
+      "get": {
+        "operationId": "get_v1_grades_achievements",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Learning"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/classes/{id}/report": {
       "get": {
         "operationId": "get_v1_classes_id_report",

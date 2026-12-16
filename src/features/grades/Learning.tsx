@@ -38,7 +38,7 @@ export type ReportData = {
     firstLesson: boolean;
     average: number | null;
     atRisk: boolean;
-    grades: { id: string; title: string; submitted: boolean; score: number | null }[];
+    grades: { id: string; title: string; submitted: boolean; score: number | null; kind:string; gradedAt?:string; attemptId?:string }[];
   }[];
 };
 const labels: Record<string, string> = {

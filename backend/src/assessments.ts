@@ -884,9 +884,13 @@ export class Assessments {
   ) {
     requireRole(u, "lecturer");
     return this.db.$transaction(async (tx) => {
-      await assignment(tx, u, id, "quiz");
+      const quiz = await assignment(tx, u, id, "quiz");
+      if (quiz.released) return view(quiz);
       return view(
-        await tx.assignment.update({ where: { id }, data: { released: true } }),
+        await tx.assignment.update({
+          where: { id },
+          data: { released: true, releasedAt: new Date() },
+        }),
       );
     });
   }

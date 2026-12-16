@@ -307,7 +307,13 @@ test("visibility, notes, progress and archive", async () => {
   assert.equal((await api("lessons/" + next.id, null, a)).previous.id, l.id);
   await api(path + "/notes", { seconds: 2, content: "a".repeat(1001) }, a, 400);
   const n = await api(path + "/notes", { seconds: 2, content: "only A" }, a);
-  await api(path + "/progress", { completed: true }, a);
+  const firstCompletion = await api(path + "/progress", { completed: true }, a);
+  assert.ok(firstCompletion.completedAt);
+  assert.equal((await api(path + "/progress", { seconds:4, completed:true }, a)).completedAt,firstCompletion.completedAt);
+  const badges = await api("grades/achievements", null, a);
+  assert.equal(badges.firstLesson,true);
+  assert.equal(badges.badges.length,6);
+  await api("grades/achievements", null, x, 403);
   await join(b);
   const other = await api(path, null, b);
   const page = await api(outline + "&skip=1&take=1", null, a);
@@ -588,7 +594,16 @@ test("quiz attempts never trust client scores, deadlines or forged keys", async 
   await api("attempts/" + second.id, { answers: values }, a, 409, "PATCH");
   await api("attempts/" + second.id, null, a);
   await api(path + "/attempts", {}, a, 409);
-  await api(path + "/release", {}, x);
+  const grade = async (student) => (await api(root + "/report", null, student)).rows[0].grades.find(g=>g.id===task.id);
+  const hidden=await grade(a);
+  assert.equal(hidden.gradedAt,undefined);
+  assert.equal(hidden.attemptId,undefined);
+  assert.equal(hidden.score,null);
+  const released=await api(path + "/release", {}, x);
+  assert.ok(released.releasedAt);
+  assert.equal((await api(path + "/release", {}, x)).releasedAt,released.releasedAt);
+  assert.equal((await grade(a)).attemptId,second.id);
+  assert.equal((await grade(b)).attemptId,undefined);
   assert.equal((await api(url, null, a)).score, 10);
   const different = await api(
     root + "/assignments",

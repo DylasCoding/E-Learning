@@ -47,6 +47,8 @@ GET /classes/{id}/export/{format} supports an optional comma-separated sections 
 
 GET /conversations returns unreadCount from the caller's cursor, excluding the caller's messages and deleted messages. A reply leaves earlier unread messages unread until the read cursor advances. GET /notifications?unread=true filters the caller's notifications before pagination.
 
+GET /grades/achievements is student-only. Six outcomes use the caller's attendance, distinct eligible on-time assignments, released quiz scores, consecutive Vietnam calendar days with first lesson completions and completed courses. It includes firstLesson for compatibility. Unknown historical completion dates stay null and do not imply a streak. GET /classes/{id}/report now includes kind, gradedAt for released scores, and the finished attemptId for a released quiz. Attempts and grades still require their own authorization.
+
 GET /grades/overview is student-only. Returns per-class and semester summaries for the current student, using eligible assignments, published scores, active enrollment and published lesson completion. Grade averages use available released scores. Late work reflects essay submission records. Quiz answers are cut off at the server deadline.
 
 GET /grading-queue is lecturer-only, pageable and optionally filtered by classId. Sort accepts deadline or submitted. Returns the latest ungraded essay submission per active student and assignment in owned, unarchived classes. A saved draft grade removes that submission from the queue without releasing the result.
