@@ -9,18 +9,19 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useResource, useWrite } from '@/services/api/resources';
 import { useClasses, useRoster } from '@/features/classes';
 
-type Meeting = {
+export type Meeting = {
   files: Meta[];
   id: string;
   title: string;
   startsAt: string;
   endsAt: string;
-  attendance: { studentId: string; status: string }[];
+  attendance: { studentId: string; status: 'present' | 'absent' | 'late' | 'excused' }[];
   leaves: {
     files: Meta[];
     id: string;
     reason: string;
     student: { fullName: string };
+    studentId: string;
     status: string;
   }[];
 };
@@ -82,19 +83,28 @@ export function LearningView({
 function Sessions({ id, teacher }: { id: string; teacher: boolean }) {
   const path = '/classes/' + id + '/sessions';
   const sessions = useResource<Meeting[]>(path, true, 15000);
+  return (
+    <>
+      {teacher && <CreateMeeting path={path} />}
+      <Result query={sessions}>
+        {(rows) => rows.map((m) => <MeetingCard key={m.id} m={m} teacher={teacher} id={id} />)}
+      </Result>
+    </>
+  );
+}
+export function CreateMeeting({ path, onCreated }: { path: string; onCreated?: (meeting: Meeting) => void }) {
   const [title, t] = useState(''),
     [start, s] = useState(''),
     [end, e] = useState('');
   const [agenda, describe] = useState('');
   const [link, setLink] = useState('');
-  const create = useWrite(path, () => {
+  const create = useWrite<Meeting>(path, (created) => {
+    onCreated?.(created);
     t('');
     describe('');
     setLink('');
   });
   return (
-    <>
-      {teacher && (
         <Card className="gap-3">
           <Heading>Tạo buổi học</Heading>
           <TextField
@@ -130,11 +140,6 @@ function Sessions({ id, teacher }: { id: string; teacher: boolean }) {
             }}
           />
         </Card>
-      )}
-      <Result query={sessions}>
-        {(rows) => rows.map((m) => <MeetingCard key={m.id} m={m} teacher={teacher} id={id} />)}
-      </Result>
-    </>
   );
 }
 function MeetingCard({ m, id, teacher }: { m: Meeting; id: string; teacher: boolean }) {

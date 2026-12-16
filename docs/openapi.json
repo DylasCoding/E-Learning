@@ -1280,6 +1280,59 @@
         ]
       }
     },
+    "/v1/classes/{id}/attendance-history": {
+      "get": {
+        "operationId": "get_v1_classes_id_attendance_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Learning"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/leave-requests": {
+      "get": {
+        "operationId": "get_v1_leave_requests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Learning"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/attendance": {
       "post": {
         "operationId": "post_v1_sessions_id_attendance",

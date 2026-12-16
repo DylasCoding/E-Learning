@@ -1,16 +1,21 @@
-import { LearningView } from '@/features/grades';
+import { useClass, courseTitle } from '@/features/classes/services';
+import { LecturerClassTabs } from '@/features/classes/components/LecturerClassTabs';
+import { useResource } from '@/services/api/resources';
+import { Result } from '@/components/layout/Resource';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
+
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 import { INITIAL_ATTENDANCE_HISTORY } from '@/features/lecturer/mockData';
 
-const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const BACK_ICON = require('@/assets/figma/class-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
 const MONTHS: { key: '10' | '9' | '8'; label: string }[] = [
@@ -19,24 +24,43 @@ const MONTHS: { key: '10' | '9' | '8'; label: string }[] = [
   { key: '8', label: 'Tháng 8' },
 ];
 
-export default function LecturerAttendanceHistoryScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+
+type Row = { id: string; present: number; absent: number; late: number; excused: number; startsAt: string; endsAt: string };
+const time = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+function shift(month: string, delta: number) {
+  const date = new Date(month + '-01T00:00:00Z');
+  date.setUTCMonth(date.getUTCMonth() + delta);
+  return date.toISOString().slice(0, 7);
 }
-function DemoScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+
+export default function LecturerAttendanceHistoryScreen() {
+  const { id, month: initial } = useLocalSearchParams<{ id: string; month?: string }>();
+  const demo = APP_CONFIG.useMockApi;
+  const [current] = useState(() => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7));
+  const [month, setMonth] = useState(demo ? '10' : initial && /^20\d\d-(0[1-9]|1[0-2])$/.test(initial) ? initial : current);
+  const course = useClass(demo ? '' : id);
+  const history = useResource<Row[]>('/classes/' + id + '/attendance-history?month=' + month, !demo && !!id);
   const classes = useMockDbStore((s) => s.classes);
-  const [month, setMonth] = useState<'10' | '9' | '8'>('10');
-
-  const cls = useMemo(
-    () => classes.find((c) => c.id === id) ?? classes[0],
-    [classes, id]
-  );
-
-  const sessions = useMemo(
-    () => INITIAL_ATTENDANCE_HISTORY.filter((s) => s.month === month),
-    [month]
-  );
-
+  const mock = classes.find(c => c.id === id) ?? classes[0];
+  const cls = course.data;
+  const subtitle = demo ? mock.code + ' – ' + mock.name + ' · Năm học 2026–2027' :
+    cls && [courseTitle(cls), cls.semester && (/^\d{4}/.test(cls.semester) ? 'Năm học ' : '') + cls.semester].filter(Boolean).join(' · ');
+  const refresh = () => { if (!demo) { void history.refetch(); void course.refetch(); } };
+  const sessions = useMemo(() => demo ? INITIAL_ATTENDANCE_HISTORY.filter(s => s.month === month) :
+    (history.data ?? []).map((row, index) => {
+      const dt = new Date(Date.parse(row.startsAt) + 7 * 3600000);
+      const weekday = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][dt.getUTCDay()];
+      return {
+        ...row, orderLabel: String(index + 1).padStart(2, '0'),
+        total: row.present + row.absent + row.excused + row.late,
+        dateLabel: dt.toISOString().slice(5, 10).split('-').reverse().join('/') + ' · ' + weekday,
+        slotLabel: time(row.startsAt) + '–' + time(row.endsAt) + ' · Đã lưu',
+      };
+    }), [history.data, month, demo]);
+  const start = demo || month >= current ? month : shift(month, 1);
+  const months = demo ? MONTHS : [0, -1, -2].map(n => shift(start, n)).filter(key => key >= '2000-01').map(key => ({
+    key, label: 'Tháng ' + Number(key.slice(5)) + (key.slice(0,4) === current.slice(0,4) ? '' : '/' + key.slice(2,4)),
+  }));
   const stats = useMemo(() => {
     const present = sessions.reduce((acc, s) => acc + s.present, 0);
     const total = sessions.reduce((acc, s) => acc + s.total, 0);
@@ -47,14 +71,14 @@ function DemoScreen() {
     return { present, total, absent, late, excused, pct };
   }, [sessions]);
 
-  if (!cls) return null;
+
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <ScreenContainer className="bg-white">
       {/* Header */}
       <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
-          onPress={() => router.back()}
+          accessibilityLabel="Quay lại" accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace(ROUTES.LECTURER_TABS.CLASSES)}
           className="w-[44px] h-[44px] items-start justify-center"
         >
           <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
@@ -62,9 +86,9 @@ function DemoScreen() {
         <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
           Lịch sử điểm danh
         </Text>
-        <View className="w-[44px] h-[44px] items-center justify-center">
+        <Pressable accessibilityLabel="Làm mới" accessibilityRole="button" onPress={refresh} className="w-[44px] h-[44px] items-center justify-center">
           <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
-        </View>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -72,14 +96,14 @@ function DemoScreen() {
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="text-[24px] font-bold text-[#0f172a]">Chuyên cần của lớp</Text>
-        <Text className="text-[14px] text-[#475569]">
-          {cls.code} – {cls.name} · Năm học 2026–2027
+        <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">Chuyên cần của lớp</Text>
+        <Text className="text-[14px] leading-[20px] text-[#475569]">
+          {subtitle}
         </Text>
 
         {/* Month Filter Chips */}
-        <View className="flex-row gap-2">
-          {MONTHS.map((m) => {
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', height: 44, gap: 8 }}>
+          {months.map((m) => {
             const active = month === m.key;
             return (
               <Pressable
@@ -99,18 +123,20 @@ function DemoScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
+        {!demo && (!cls || course.error) ? <Result query={course}>{() => null}</Result> :
+          !demo && (!sessions.length || history.error) ? <Result query={history} empty="Chưa điểm danh trong tháng này.">{() => null}</Result> : <>
         {/* Monthly Attendance Summary Card */}
-        <View className="bg-white rounded-[20px] p-[18px] gap-3">
+        <View className="bg-white rounded-[20px] p-[18px] gap-3 min-h-[146px]">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] text-[#475569]">TỶ LỆ CÓ MẶT</Text>
-            <Text className="text-[12px] text-[#2563eb]">
+            <Text className="text-[12px] leading-[17px] text-[#475569]">TỶ LỆ CÓ MẶT</Text>
+            <Text className="text-[12px] leading-[17px] text-[#2563eb]">
               {stats.present}/{stats.total} lượt
             </Text>
           </View>
 
-          <Text className="text-[24px] font-bold text-[#0f172a]">
+          <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">
             {stats.pct.toFixed(2).replace('.', ',')}%
           </Text>
 
@@ -121,40 +147,42 @@ function DemoScreen() {
             />
           </View>
 
-          <Text className="text-[12px] text-[#475569]">
+          <Text className="text-[12px] leading-[17px] text-[#475569]">
             {sessions.length} buổi học · {stats.absent} vắng · {stats.late} trễ · {stats.excused}{' '}
             có phép
           </Text>
         </View>
 
         {/* Section Title */}
-        <Text className="text-[19px] font-bold text-[#0f172a] mt-1">Các buổi đã điểm danh</Text>
+        <Text className="text-[19px] leading-[23px] font-bold text-[#0f172a]">Các buổi đã điểm danh</Text>
 
         {/* Session Cards */}
         {sessions.map((item) => (
           <Pressable
             key={item.id}
             onPress={() =>
-              router.push({ pathname: ROUTES.LECTURER_CLASS.ATTENDANCE, params: { id: cls.id } })
+              router.push({ pathname: ROUTES.LECTURER_CLASS.ATTENDANCE, params: { id, meetingId: item.id } })
             }
-            className="bg-white rounded-[20px] p-4 gap-3"
+            className="bg-white rounded-[20px] p-4 justify-center gap-3 min-h-[133px]"
           >
-            <View className="flex-row items-center gap-5 min-h-[56px]">
-              <Text className="text-[24px] font-medium text-[#475569]">{item.orderLabel}</Text>
+            <View className="flex-row items-center gap-5 min-h-[72px]">
+              <Text className="text-[24px] leading-[34px] font-medium text-[#475569]">{item.orderLabel}</Text>
               <View className="flex-1 gap-1">
-                <Text className="text-[14px] font-semibold text-[#0f172a]">{item.dateLabel}</Text>
-                <Text className="text-[12px] text-[#2563eb]">{item.slotLabel}</Text>
+                <Text className="text-[14px] leading-[20px] font-semibold text-[#0f172a]">{item.dateLabel}</Text>
+                <Text className="text-[12px] leading-[17px] text-[#2563eb]">{item.slotLabel}</Text>
               </View>
               <View className="w-[44px] h-[44px] rounded-full bg-[#2563eb] items-center justify-center">
                 <ChevronRight size={22} color="#ffffff" />
               </View>
             </View>
-            <Text className="text-[12px] text-[#475569]">
+            <Text className="text-[12px] leading-[17px] text-[#475569]">
               Có mặt {item.present} · Vắng {item.absent} · Trễ {item.late} · Phép {item.excused}
             </Text>
           </Pressable>
         ))}
+        </>}
       </ScrollView>
-    </SafeAreaView>
+      <LecturerClassTabs />
+    </ScreenContainer>
   );
 }

@@ -561,7 +561,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations'].some((flag) => process.argv.includes(flag));
+    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -735,6 +735,139 @@ async function main() {
     }
     if (process.argv.includes('--roster')) {
       await roster();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    async function teaching() {
+      const db = app.get(Db);
+      const { creator } = await lecturerFixtures(db);
+      const { classId } = await lecturerFixtures(db, true);
+      const members = await db.enrollment.findMany({
+        where: { classId, status: 'active' }, include: { student: true }, orderBy: { student: { studentCode: 'asc' } },
+      });
+      assert.equal(members.length, 40);
+      const cls = await db.class.create({ data: {
+        lecturerId: creator.id, code: require('node:crypto').randomBytes(4).toString('hex').toUpperCase(),
+        name: 'Toán cao cấp', subject: 'Toán cao cấp', courseCode: 'MAT101.01', semester: '2026–2027', room: 'A201',
+        enrollments: { create: members.map(({ studentId }) => ({ studentId, status: 'active' })) },
+      } });
+      const meetings = {};
+      for (const day of [14, 12, 9, 7, 15, 16]) {
+        const startsAt = new Date(Date.UTC(2026, 9, day, 0, 30));
+        meetings[day] = await db.meeting.create({ data: {
+          classId: cls.id, startsAt, endsAt: new Date(+startsAt + 2700000), title: 'Tiết 1',
+        } });
+      }
+      for (const [day, statuses] of [
+        [14, ['absent', 'absent', 'late', 'excused']], [12, ['absent', 'excused']],
+        [9, ['absent', 'late']], [7, ['late', 'late']],
+      ]) {
+        await db.attendance.createMany({ data: members.map(({ studentId }, i) => ({
+          studentId, meetingId: meetings[day].id, status: statuses[39 - i] ?? 'present',
+        })) });
+      }
+      await db.leave.createMany({ data: members.slice(5, 13).map(({ studentId }) => ({
+        studentId, meetingId: meetings[15].id, reason: 'Lịch khám', status: 'rejected', submittedAt: new Date(),
+      })) });
+      const api = 'http://127.0.0.1:3049/v1/';
+      for (const [index, day, reason, name] of [
+        [1, 16, 'Gia đình có việc riêng, em xin nghỉ một buổi.', 'Don_xin_phep_gia_dinh.png'],
+        [0, 15, 'Em có lịch tái khám vào buổi sáng.', 'Lich hen kham.png'],
+        [39, 14, 'Em bị sốt, xin phép nghỉ để đi khám.', 'Giay kham benh.png'],
+      ]) {
+        const post = async (path, body, token) => {
+          const response = await fetch(api + path, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+            body: JSON.stringify(body),
+          });
+          assert.equal(response.status, 201, path);
+          return (await response.json()).data;
+        };
+        const auth = await post('auth/login', { email: members[index].student.email, password: process.env.SEED_PASSWORD });
+        const token = auth.tokens.accessToken;
+        const path = 'sessions/' + meetings[day].id + '/leave';
+        const draft = await post(path, { reason, draft: true }, token);
+        const file = await post('files', { kind: 'leave', resourceId: draft.id, requestId: require('node:crypto').randomUUID() }, token);
+        const form = new FormData();
+        form.append('file', new Blob([require('node:fs').readFileSync('assets/images/favicon.png')], { type: 'image/png' }), name);
+        assert.equal((await fetch(api + 'files/' + file.id + '/bytes', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form,
+        })).status, 201);
+        await post(path, { reason, draftId: draft.id }, token);
+      }
+      await page.clock.setFixedTime(new Date('2026-10-14T08:00:00+07:00'));
+      await login(creator);
+      const url = base + '/class/attendance/' + cls.id + '?meetingId=' + meetings[14].id;
+      await page.goto(url);
+      const summary = 'Có mặt 36 · Vắng 2 · Trễ 1 · Phép 1';
+      await capture('F059', summary);
+      await button('Lưu điểm danh →');
+      await exact('Đã cập nhật 40 sinh viên.').waitFor();
+      await capture('F059-saved', 'Đã lưu điểm danh');
+      await button('Nguyễn Minh Anh · Có mặt');
+      await capture('F059-unsaved', 'Chưa lưu thay đổi');
+      await button('Nguyễn Minh Anh · Trễ');
+      await button('Lưu điểm danh →');
+      await exact('Đã lưu điểm danh').waitFor();
+      await page.reload();
+      await exact('Có mặt 35 · Vắng 2 · Trễ 2 · Phép 1').waitFor();
+      await button('Nguyễn Minh Anh · Có mặt');
+      await button('Lưu điểm danh →');
+      await exact('Đã lưu điểm danh').waitFor();
+      await button('Tùy chọn điểm danh');
+      await button('Tài liệu buổi học');
+      await page.getByRole('button', { name: 'Đính kèm tệp' }).last().waitFor();
+      await page.reload();
+      await button('Tùy chọn điểm danh');
+      await button('Lịch sử điểm danh');
+      await capture('F060', '93,75%');
+      await exact('150/160 lượt').waitFor();
+      await exact('Tháng 9').click();
+      await exact('Chưa điểm danh trong tháng này.').waitFor();
+      await exact('Tháng 10').click();
+      await exact('12/10 · Thứ Hai').click();
+      await exact('12/10/2026').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('meetingId'), meetings[12].id);
+      await button('Nguyễn Minh Anh · Vắng');
+      await button('Quay lại');
+      await exact('Tiếp tục chỉnh sửa').click();
+      await exact('Chưa lưu thay đổi').waitFor();
+      await button('Quay lại');
+      await exact('Bỏ thay đổi').click();
+      await exact('93,75%').waitFor();
+      await page.goto(url);
+      await button('Tùy chọn điểm danh');
+      await button('Duyệt đơn xin nghỉ');
+      await exact('Đã xử lý (8)').waitFor();
+      await capture('F061', '3 đơn xin nghỉ chờ duyệt');
+      await exact('Giay kham benh.png').click();
+      await page.locator('img[src^="blob:"]').last().waitFor();
+      await page.reload();
+      const decide = async (label, count) => {
+        await page.getByRole('button', { name: label, exact: true }).first().click();
+        await exact('Chờ duyệt (' + count + ')').waitFor();
+        await exact('Đã xử lý (' + (11-count) + ')').waitFor();
+      };
+      await decide('Duyệt', 2);
+      await exact('Đã duyệt đơn xin nghỉ của ' + members[39].student.fullName + '.').waitFor({ state: 'hidden' });
+      await capture('F061-approved', '2 đơn xin nghỉ chờ duyệt');
+      await decide('Từ chối', 1);
+      await decide('Duyệt', 0);
+      await page.reload();
+      await exact('Đã xử lý (11)').waitFor();
+      await capture('F061-empty', 'Không có đơn nào cần duyệt');
+      await exact('Đã xử lý (11)').click();
+      await exact('Lý do: Em có lịch tái khám vào buổi sáng.').waitFor();
+      await page.goto(url);
+      await exact('Có mặt 36 · Vắng 1 · Trễ 1 · Phép 2').waitFor();
+      const protectedMark = page.getByRole('button', { name: members[39].student.fullName + ' · Có mặt' });
+      assert(await protectedMark.isDisabled());
+      await exact('Tất cả có mặt').click();
+      await exact('Có mặt 39 · Vắng 0 · Trễ 0 · Phép 1').waitFor();
+      await page.clock.setFixedTime(new Date());
+    }
+    if (process.argv.includes('--teaching')) {
+      await teaching();
       assert.deepEqual(errors, []);
       return;
     }
@@ -1240,22 +1373,19 @@ async function main() {
       }
       if (!postFile) {
         await page.goto(base + '/class/' + fixture.course.id);
-        await exact('Đã ghim · ' + fixture.announcement.title).click();
+        await exact(fixture.announcement.title).click();
         await attach(0);
         await page
           .getByText(/^application\/pdf · /)
           .first()
           .waitFor();
       }
-      await page.goto(base + '/class/attendance/' + fixture.course.id);
-      for (const [index, meeting] of fixture.sessions.entries()) {
+      for (const meeting of fixture.sessions) {
         if (materialIds.some((m) => m.resourceId === meeting.id)) continue;
-        // Upload buttons turn into cancel actions while saving. Wait for all three rows.
-        await page
-          .getByRole('button', { name: 'Đính kèm tệp', exact: true })
-          .nth(fixture.sessions.length - 1)
-          .waitFor();
-        await attach(index);
+        await page.goto(base + '/class/attendance/' + fixture.course.id + '?meetingId=' + meeting.id);
+        await button('Tùy chọn điểm danh');
+        await button('Tài liệu buổi học');
+        await attach(0);
         assert.ok(
           await app.get(Db).attachment.findFirst({
             where: { kind: 'meeting', status: 'ready', resourceId: meeting.id },
@@ -1688,6 +1818,7 @@ async function main() {
     await board();
     await roster();
     await invitations();
+    await teaching();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

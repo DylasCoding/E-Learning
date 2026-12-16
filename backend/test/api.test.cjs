@@ -757,9 +757,25 @@ test("attendance, leave and calculated reports", async (t) => {
   );
   const leave = await api(path + "/leave", { reason: "Sick" }, a);
   await api(path + "/leave", { reason: "again" }, a, 409);
+  const list = "leave-requests?classId=" + root.split("/")[1];
+  await api(list, null, a, 403);
+  await api(list, null, y, 404);
+  assert.equal((await api(list, null, x)).pendingCount, 1);
+  assert.equal((await api(list, null, x)).rows[0].id, leave.id);
+  const history = root + "/attendance-history?month=" +
+    new Date(Date.parse(m.startsAt) + 7 * 3600000).toISOString().slice(0, 7);
+  await api(history, null, a, 403);
+  await api(history, null, y, 404);
+  assert.equal((await api(history, null, x))[0].absent, 1);
   const decision = "leave/" + leave.id;
   await api(decision, { status: "approved" }, y, 404);
   await api(decision, { status: "approved" }, x);
+  const processed = await api(list + "&processed=true", null, x);
+  assert.equal(processed.pendingCount, 0);
+  assert.equal(processed.processedCount, 1);
+  assert.equal(processed.rows[0].status, "approved");
+  assert.equal((await api(history, null, x))[0].excused, 1);
+  await api(path + "/attendance", { records }, x, 409);
   await api(decision, { status: "rejected" }, x, 409);
   const w = await api(root + "/assignments", essay(), x);
   const sub = await api(
@@ -825,6 +841,8 @@ test("attendance, leave and calculated reports", async (t) => {
     assert.deepEqual((await api(month, null, b))[0].leaves, []);
     const teacher = async () => (await api(sessions, null, x)).find(row => row.id === m.id).leaves;
     assert.deepEqual(await teacher(), []);
+    assert.equal((await api(list, null, x)).rows.length, 0);
+    assert.equal((await api(sessions + "?meetingId=" + m.id, null, x)).length, 1);
     await api(path, {reason:"Forged", draftId:draft.id}, b, 409);
     await api(path, {reason:"Missing id"}, a, 409);
     const body = { reason:"Appointment", draftId:draft.id };
@@ -844,6 +862,19 @@ test("attendance, leave and calculated reports", async (t) => {
     const history = (await api(month, null, a))[0].leaves;
     assert.equal(history.find(l=>l.id === next.id).feedback, "Need evidence");
     assert.deepEqual(history.map(l=>l.status), ["pending","rejected","cancelled"]);
+    const write = (endpoint, body) => fetch(url + "/v1/" + endpoint, {
+      method: "POST",
+      headers: { authorization: "Bearer " + x, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(r => r.status);
+    const results = await Promise.all([
+      write("leave/" + latest.id, { status: "approved" }),
+      write("sessions/" + m.id + "/attendance", { records: [{ studentId, status: "present" }] }),
+    ]);
+    assert.deepEqual([...results].sort(), [201, 409]);
+    const final = (await api(month, null, a))[0];
+    assert.equal(final.attendance[0].status, results[0] === 201 ? "excused" : "present");
+    assert.equal(final.leaves.find(l => l.id === latest.id).status, results[0] === 201 ? "approved" : "pending");
   });
 });
 

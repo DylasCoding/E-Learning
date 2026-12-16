@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, module 6, 2026-12-16.** F051–058 reviewed, 17/26 module comparisons and 147/254 overall. All originals available locally, hashes in FIGMA_REFERENCES.csv. 1,262 interaction occurrences. Remaining 107 captures and full interaction and pixel acceptance open.
+**Current · Phase 14, module 6, 2026-12-16.** F051–061 reviewed, 24/26 module comparisons and 154/254 overall. All originals available locally, hashes in FIGMA_REFERENCES.csv. 1,262 interaction occurrences. Remaining 100 captures and full interaction and pixel acceptance open.
 
-**Next** · F059–061 lecturer attendance, history and leave. Use nodes 759:27172, 27333, 27495, 27657, 27715, 27799 and 28014. Retain session creation and material uploads. Update the related fixture and smoke steps. Then F062 announcement creation and scheduling, module integration checks and F063 onward. Revisit F082 weights and rank, F032 materials and earlier discrepancies before acceptance.
+**Next** · F062 announcement composer and scheduling 759:27834 and 27868. Verify individual targeting, attachments, comments, scheduling and delivery, then module integration checks and F063 onward. Revisit F082 weights and rank, F032 materials and earlier discrepancies before acceptance.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -225,3 +225,10 @@ Backend npm run build, npm run lint, node --test --test-name-pattern="roster sea
 Verified f9e227382d7f4bb7ab1b6d07fbbd8e1308b30071 on GitHub. Restored the invitation form, manual contacts, template, single-sheet preview, invalid row removal, skip action and atomic batch invitations. Existing acceptance logic stays in effect. Reused JSZip and the report workbook producer, added backend-only saxes for XML parsing with document types disallowed. No migration. Local backend npm audit --omit=dev --audit-level=high found zero vulnerabilities.
 
 An initial async iterator assumption failed for the installed JSZip stream. Switched to bounded data chunks using the typed nodeStream interface. Also repaired a missing JSX fragment terminator. Backend npm run build, npm run lint, node --test --test-name-pattern="Excel preview|enrollment serializes" test/api.test.cjs (2/2) and node scripts/openapi.cjs (87 paths) passed. Tests include invalid type, formulas, shared strings, sparse cells, expanded and uploaded size limits, duplicate accounts, other lecturers, student, archive and no partial writes. Root npx tsc --noEmit, npm run lint, Expo web export, node scripts/visual-fixtures.cjs --invitations and python scripts/compare-figma.py passed. The two-role test verifies 39 invitations after skipping 2 out of 40 and adding a contact. Zero members became active before acceptance, one after. Native file selection and sharing remain unverified.
+
+## Phase 14 · F059–061 · 2026-12-16
+
+- Restored lecturer attendance, saved and unsaved banners, guarded navigation, roster paging, meeting creation, attachments, monthly history with direct meeting selection, pending and processed leave review. The dashboard spans active classes. Class links and notifications are scoped. Timestamps follow Vietnam time. Single edits write only changed student rows. All-present preserves approved leave.
+- Review found a concurrent attendance save could race leave approval. Both now lock the meeting before checking marks and leave in their transactions. Regression verifies only one competing write succeeds and the final status is consistent. Student drafts, cancellations, foreign classes and inactive memberships stay out of the queue.
+- Backend npm run build and npm run lint passed. node --test --test-name-pattern="attendance, leave|published class files" test/api.test.cjs passed 3/3. node scripts/openapi.cjs produced 89 paths. Frontend npm run lint, npx tsc --noEmit, Expo web export for localhost:3049/v1 and node scripts/visual-fixtures.cjs --teaching passed after fixes. Seven captures, python scripts/compare-figma.py 154 comparisons. Evidence in backend/.local/phase14. Updated the smoke and shared fixture routes for the new controls. Their full runs are due after F062.
+- Continue with F062 from this checkout. Existing announce publishAt and delivery tick are reusable. Ensure new targeting applies to home, board, details, comments, files and notifications. Native and external staging gates still open.

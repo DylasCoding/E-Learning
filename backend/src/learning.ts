@@ -28,6 +28,9 @@ async function session(tx: Tx, u: Actor, id: string, owner = false) {
     await tx.meeting.findFirst({ where: { id, class: scope(u) } }),
   );
   await access(tx, u, meeting.classId, true, owner);
+  // Serialize approvals with roll-call edits before either reads the other record.
+  if (owner)
+    await tx.$queryRaw`SELECT id FROM "Meeting" WHERE id = ${id} FOR UPDATE`;
   return meeting;
 }
 const filters = z
@@ -594,9 +597,10 @@ export class Learning {
     @Query() q: unknown,
   ) {
     await access(this.db, u, classId);
-    const { month, ...paging } = parse(
+    const { month, meetingId, ...paging } = parse(
       z.strictObject({
         ...page,
+        meetingId: id.optional(),
         month: z
           .string()
           .regex(/^20\d\d-(0[1-9]|1[0-2])$/)
@@ -613,7 +617,7 @@ export class Learning {
     }
     const where = { studentId: u.role === "student" ? u.id : undefined };
     const meetings = await this.db.meeting.findMany({
-      where: { classId, startsAt },
+      where: { id: meetingId, classId, startsAt },
       include: {
         attendance: { where },
         leaves: {
@@ -642,6 +646,98 @@ export class Learning {
       leaves: leaves.filter((l) => l.meetingId === m.id),
     }));
   }
+  @Get("classes/:id/attendance-history") async history(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Query() q: unknown,
+  ) {
+    await access(this.db, u, classId, false, true);
+    const { month } = parse(
+      z.strictObject({ month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/) }),
+      q,
+    );
+    const [year, number] = month.split("-").map(Number);
+    const startsAt = {
+      gte: new Date(month + "-01T00:00:00+07:00"),
+      lt: new Date(Date.UTC(year, number, 1, -7)),
+    };
+    const meetings = await this.db.meeting.findMany({
+      where: { classId, startsAt, attendance: { some: {} } },
+      select: { id: true, startsAt: true, endsAt: true, title: true },
+      orderBy: { startsAt: "desc" },
+    });
+    const marks = await this.db.attendance.groupBy({
+      by: ["meetingId", "status"],
+      where: { meetingId: { in: meetings.map((m) => m.id) } },
+      _count: true,
+    });
+    return meetings.map((m) => {
+      const counts = { present: 0, late: 0, absent: 0, excused: 0 };
+      for (const row of marks.filter((r) => r.meetingId === m.id)) {
+        counts[mark.parse(row.status)] = row._count;
+      }
+      return { ...m, ...counts };
+    });
+  }
+
+  @Get("leave-requests") async leaveRequests(
+    @Me() u: Actor,
+    @Query() q: unknown,
+  ) {
+    requireRole(u, "lecturer");
+    const { classId, processed, ...paging } = parse(
+      z.strictObject({
+        ...page,
+        classId: id.optional(),
+        processed: z.enum(["true", "false"]).optional(),
+      }),
+      q,
+    );
+    if (classId) await access(this.db, u, classId, false, true);
+    const classes = await this.db.class.findMany({
+      where: {
+        lecturerId: u.id,
+        id: classId,
+        archived: classId ? undefined : false,
+      },
+      select: {
+        id: true,
+        enrollments: {
+          where: { status: "active" },
+          select: { studentId: true },
+        },
+      },
+    });
+    const OR = classes.map((c) => ({
+      meeting: { classId: c.id },
+      studentId: { in: c.enrollments.map((m) => m.studentId) },
+    }));
+    const done = { in: ["approved", "rejected"] };
+    const [pendingCount, processedCount, rows] = await Promise.all([
+      this.db.leave.count({ where: { OR, status: "pending" } }),
+      this.db.leave.count({ where: { OR, status: done } }),
+      this.db.leave.findMany({
+        where: { OR, status: processed === "true" ? done : "pending" },
+        ...paging,
+        include: {
+          student: { select: person },
+          meeting: {
+            select: {
+              startsAt: true,
+              class: { select: { id: true, name: true, archived: true } },
+            },
+          },
+        },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      }),
+    ]);
+    return {
+      pendingCount,
+      processedCount,
+      rows: await withFiles(this.db, "leave", rows),
+    };
+  }
+
   @Post("sessions/:id/attendance") attendance(
     @Me() u: Actor,
     @Param("id") meetingId: string,
@@ -737,7 +833,7 @@ export class Learning {
         [cls.lecturerId],
         "leave:" + item.id + item.updatedAt.toISOString(),
         "Đơn xin nghỉ",
-        "/class/attendance/" + m.classId,
+        "/class/leave-approvals?classId=" + m.classId,
       );
       return item;
     });

@@ -385,7 +385,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
             {
               icon: <FileText size={20} color={NetHocColors.primary} />,
               label: 'Duyệt đơn xin nghỉ',
-              onPress: () => router.push(ROUTES.LECTURER_CLASS.LEAVE_APPROVALS),
+              onPress: () => router.push({ pathname: ROUTES.LECTURER_CLASS.LEAVE_APPROVALS, params: { classId: cls.id } }),
             },
             {
               icon: <Settings size={20} color={NetHocColors.primary} />,

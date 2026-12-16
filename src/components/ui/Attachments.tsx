@@ -29,6 +29,7 @@ type Props = {
   seconds?: number;
   files?: Meta[];
   mediaType?: string;
+  compact?: boolean;
   selectedFile?: string;
 };
 const web = Platform.OS === 'web';
@@ -213,7 +214,15 @@ function Attachment({ item, parent }: { item: Meta; parent: Props }) {
   });
   return (
     <View className="gap-2">
-      {!parent.editable && (parent.kind === 'announcement' || parent.kind === 'meeting' || parent.kind === 'leave') ? (
+      {parent.compact ? (
+        <Pressable accessibilityRole="button" disabled={show.isPending} onPress={() => show.mutate()}
+          className="bg-[#f1f5f9] h-[44px] rounded-[12px] px-3 flex-row items-center gap-2">
+          <Paperclip size={16} color="#475569" />
+          <Text className="flex-1 text-[12px] text-[#2563eb]" numberOfLines={1}>
+            {show.isPending ? 'Đang tải…' : item.filename || item.mime}
+          </Text>
+        </Pressable>
+      ) : !parent.editable && (parent.kind === 'announcement' || parent.kind === 'meeting' || parent.kind === 'leave') ? (
         <Pressable accessibilityRole="button" disabled={show.isPending} onPress={() => show.mutate()}
           className="flex-row items-center gap-3">
           {parent.kind==='leave' ? <Paperclip size={20} color="#aaa"/> : <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">

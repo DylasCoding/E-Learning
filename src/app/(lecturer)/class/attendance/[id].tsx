@@ -1,7 +1,14 @@
-import { LearningView } from '@/features/grades';
+import { CreateMeeting, type Meeting } from '@/features/grades/Learning';
+import { useClass, useRoster, type Course, type Member } from '@/features/classes/services';
+import { useResource, useWrite } from '@/services/api/resources';
+import { errorMessage } from '@/services/api/query';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { Result } from '@/components/layout/Resource';
+import { Attachments } from '@/components/ui/Attachments';
+import { Button } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import {
   Check,
   CheckCircle2,
@@ -11,9 +18,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { NetHocColors } from '@/constants/theme';
@@ -25,7 +31,7 @@ import {
   type AttendanceStatus,
 } from '@/features/lecturer/mockData';
 
-const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const BACK_ICON = require('@/assets/figma/class-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
 const ACTIVE_STUDENTS = INITIAL_CLASS_STUDENTS.filter((s) => s.status === 'active');
@@ -74,100 +80,148 @@ function renderStatusIcon(key: AttendanceStatus, color: string) {
   return <ShieldCheck size={18} color={color} />;
 }
 
+const zone = 'Asia/Ho_Chi_Minh';
+const dateText = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: zone });
+const timeText = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+
 export default function LecturerAttendanceScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LearningView />;
+  const { id, meetingId } = useLocalSearchParams<{ id: string; meetingId?: string }>();
+  return APP_CONFIG.useMockApi ? <Attendance id={id} /> : <LiveAttendance id={id} meetingId={meetingId} />;
 }
-function DemoScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+
+function LiveAttendance({ id, meetingId }: { id: string; meetingId?: string }) {
+  const [selected, setSelected] = useState(meetingId);
+  const [page, setPage] = useState(0);
+  const [skip, setSkip] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const course = useClass(id);
+  const path = '/classes/' + id + '/sessions';
+  const sessions = useResource<Meeting[]>(path + '?skip=' + page, !!id, 30000);
+  const detail = useResource<Meeting[]>(path + '?meetingId=' + selected, !!selected, 30000);
+  const members = useRoster(id, 'active', true, skip);
+  const today = dateText(new Date(sessions.dataUpdatedAt).toISOString());
+  const first = sessions.data?.find(m => dateText(m.startsAt) === today) ?? sessions.data?.[0];
+  const meeting = selected ? (detail.data ? detail.data[0] : sessions.data?.find(m => m.id === selected)) : first;
+  // Pin the initial meeting so paging and polling cannot move an in-progress roll call.
+  if (!selected && first) setSelected(first.id);
+  const select = (next?: string) => { setSelected(next); setSkip(0); };
+  const form = <CreateMeeting path={path} onCreated={m => { select(m.id); setCreating(false); }} />;
+  if (!course.data || !sessions.data || !members.data || (selected && !meeting)) {
+    return <ScreenContainer className="p-5">
+      <Result query={course}>{() => null}</Result>
+      <Result query={sessions} empty="">{() => null}</Result>
+      <Result query={members} empty="">{() => null}</Result>
+      {!!selected && <Result query={detail} empty="Không tìm thấy buổi học.">{() => null}</Result>}
+      <Button label="Quay lại" variant="ghost" onPress={() => router.back()} />
+    </ScreenContainer>;
+  }
+  const cls = course.data;
+  if (!meeting || creating) return <ScreenContainer className="p-5">
+    <Button label="Quay lại" variant="ghost" onPress={() => creating ? setCreating(false) : router.back()} />
+    <ScrollView>{cls.archived ? <Text>Lớp chưa có buổi học.</Text> : form}</ScrollView>
+  </ScreenContainer>;
+  const list = sessions.data;
+  const chooser = (close: () => void) => <>
+    {!cls.archived && <Button label="Tạo buổi học" variant="soft" onPress={() => setCreating(true)} />}
+    {list.map(m => <Button key={m.id} variant="ghost"
+      label={dateText(m.startsAt) + ' · ' + timeText(m.startsAt) + ' · ' + m.title} onPress={() => { close(); select(m.id); }} />)}
+    {page > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setPage(page - 50)} />}
+    {list.length === 50 && <Button variant="ghost" label="Trang sau" onPress={() => setPage(page + 50)} />}
+  </>;
+  return <Attendance key={meeting.id + skip} id={id} live={{
+    retry: [course, sessions, members, detail].some(q => q.error)
+      ? () => { void course.refetch(); void sessions.refetch(); void members.refetch(); if (selected) void detail.refetch(); }
+      : undefined,
+    cls, meeting, roster: members.data, skip, setSkip, chooser, today,
+  }} />;
+}
+
+type Records = Record<string, AttendanceStatus>;
+type Live = {
+  cls: Course; meeting: Meeting; roster: Member[]; skip: number;
+  setSkip: (skip: number) => void; retry?: () => void; chooser: (close: () => void) => React.ReactNode; today: string;
+};
+
+function Attendance({ id, live }: { id: string; live?: Live }) {
   const classes = useMockDbStore((s) => s.classes);
-  const showToast = useToastStore((s) => s.show);
-
-  const cls = useMemo(
-    () => classes.find((c) => c.id === id) ?? classes[0],
-    [classes, id]
-  );
-
-  const session = cls.id + ':2026-10-14:1';
-  const [records, setRecords] = useState<Record<string, AttendanceStatus>>(() => {
-    const map: Record<string, AttendanceStatus> = {};
-    ACTIVE_STUDENTS.forEach((stu) => {
-      map[stu.id] = 'present';
-    });
-    return useMockDbStore.getState().attendance[session] ?? map;
-  });
-
-  const [isDirty, setIsDirty] = useState(false);
+  const cls = live?.cls ?? classes.find((c) => c.id === id) ?? classes[0];
+  const session = id + ':2026-10-14:1';
+  const students = live ? live.roster.map(({ student }) => ({
+    id: student.id, name: student.fullName, studentCode: student.studentCode,
+  })) : ACTIVE_STUDENTS;
+  const m = live?.meeting;
+  const archived = live?.cls.archived;
+  const showToast = useToastStore(s => s.show);
+  const [edits, setEdits] = useState<Records>({});
   const [savedBanner, setSavedBanner] = useState(false);
   const [unsavedDismissed, setUnsavedDismissed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-
-  const summary = useMemo(() => {
-    const basePresent = 31; // remaining 35 mock students to total 40
-    let present = basePresent;
-    let absent = 2;
-    let late = 1;
-    let excused = 1;
-
-    Object.values(records).forEach((st) => {
-      if (st === 'present') present += 1;
-      else if (st === 'absent') absent += 1;
-      else if (st === 'late') late += 1;
-      else excused += 1;
-    });
-    return { present, absent, late, excused, total: present + absent + late + excused };
-  }, [records]);
-
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [materials, setMaterials] = useState(false);
+  const [demoRecords, setDemoRecords] = useState<Records>(() => live ? {} :
+    useMockDbStore.getState().attendance[session] ?? Object.fromEntries(students.map(s => [s.id, 'present'])));
+  const approved = new Set(m?.leaves.filter(l => l.status === 'approved').map(l => l.studentId));
+  const stored: Records = m ? Object.fromEntries(m.attendance.map(r => [r.studentId, r.status])) : demoRecords;
+  const records = { ...stored, ...edits };
+  for (const studentId of approved) records[studentId] = 'excused';
+  const isDirty = Object.keys(edits).length > 0;
+  const summary = { present: 0, absent: 0, late: 0, excused: 0, total: students.length, marked: 0 };
+  for (const student of students) {
+    const status = records[student.id];
+    if (status) { summary[status]++; summary.marked++; }
+  }
+  const [updated, setUpdated] = useState(0);
+  const save = useWrite<{ count: number }>('/sessions/' + m?.id + '/attendance', result => {
+    setUpdated(result.count);
+    setEdits({});
+    setSavedBanner(true);
+  });
+  usePreventRemove(isDirty || save.isPending, ({ repeat }) => {
+    if (!save.isPending) setLeaving(() => repeat);
+  });
   const setStudentStatus = (studentId: string, status: AttendanceStatus) => {
-    setRecords((prev) => ({ ...prev, [studentId]: status }));
-    setIsDirty(true);
+    setEdits(old => ({ ...old, [studentId]: status }));
     setSavedBanner(false);
     setUnsavedDismissed(false);
   };
-
-  const handleMarkAllPresent = () => {
-    const next: Record<string, AttendanceStatus> = {};
-    ACTIVE_STUDENTS.forEach((s) => {
-      next[s.id] = 'present';
-    });
-    setRecords(next);
-    setIsDirty(false);
-    setSavedBanner(true);
-    showToast('Đã đánh dấu tất cả sinh viên có mặt và lưu.', 'success');
-  };
-
-  const handleSave = () => {
-    useMockDbStore.setState(s => ({ attendance: { ...s.attendance, [session]: records } }));
-    setIsDirty(false);
-    setSavedBanner(true);
-    showToast(`Đã lưu điểm danh (${summary.present} có mặt, ${summary.absent} vắng).`, 'success');
-  };
-
-  const handleBackPress = () => {
-    if (isDirty) {
-      setLeaveConfirmOpen(true);
-    } else {
-      router.back();
+  const persist = (values: Records) => {
+    if (live) {
+      const entries = students.filter(s => values[s.id]).map(s => ({
+        studentId: s.id, status: approved.has(s.id) ? 'excused' : values[s.id],
+      }));
+      if (!entries.length) return showToast('Chọn trạng thái điểm danh.', 'info');
+      return save.mutate({ records: entries });
     }
+    useMockDbStore.setState(s => ({ attendance: { ...s.attendance, [session]: values } }));
+    setDemoRecords(values);
+    setEdits({});
+    setSavedBanner(true);
   };
-
+  const handleMarkAllPresent = () => {
+    const next: Records = {};
+    for (const s of students) next[s.id] = approved.has(s.id) ? 'excused' : 'present';
+    persist(next);
+  };
+  const pluralPages = !!live && live.cls._count.enrollments > 50;
+  const blockSwitch = isDirty || save.isPending;
   if (!cls) return null;
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <ScreenContainer className="bg-white" bottomSafeArea>
       {/* Header */}
       <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
-          onPress={handleBackPress}
+          accessibilityRole="button" accessibilityLabel="Quay lại" onPress={() => router.canGoBack() ? router.back() : router.replace(ROUTES.LECTURER_TABS.CLASSES)}
           className="w-[44px] h-[44px] items-start justify-center"
         >
           <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
         <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]" numberOfLines={1}>
-          Điểm danh · {cls.code}
+          Điểm danh · {live?.cls.courseCode || cls.code}
         </Text>
         <Pressable
-          onPress={() => setMenuOpen(true)}
+          accessibilityRole="button" accessibilityLabel="Tùy chọn điểm danh" onPress={() => setMenuOpen(true)}
           className="w-[44px] h-[44px] items-center justify-center"
         >
           <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
@@ -179,20 +233,23 @@ function DemoScreen() {
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 110 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="text-[24px] font-bold text-[#0f172a]">Buổi học hôm nay</Text>
+        <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">{m && dateText(m.startsAt) !== live?.today ? m.title : 'Buổi học hôm nay'}</Text>
 
+        {live?.retry && <Button variant="soft" label="Không thể cập nhật · Thử lại" onPress={live.retry} />}
         {/* 2 Filter Chips */}
-        <View className="flex-row gap-2">
+        <Pressable disabled={blockSwitch || !live} onPress={() => setChoosing(true)}
+          accessibilityLabel="Chọn buổi học" className="flex-row gap-2 items-center min-h-[44px]">
           <View className="h-[36px] px-[14px] rounded-full bg-[#2563eb] items-center justify-center">
-            <Text className="text-[14px] font-medium text-white">14/10/2026</Text>
+            <Text className="text-[14px] font-medium text-white">{m ? dateText(m.startsAt) : '14/10/2026'}</Text>
           </View>
-          <View className="h-[36px] px-[14px] rounded-full bg-white border border-[#e2e8f0] items-center justify-center">
-            <Text className="text-[14px] font-medium text-[#475569]">Tiết 1 · 07:30</Text>
+          <View className="shrink h-[36px] px-[14px] rounded-full bg-white border border-[#e2e8f0] items-center justify-center">
+            <Text className="text-[14px] font-medium text-[#475569]" numberOfLines={1}>{m ? m.title + ' · ' + timeText(m.startsAt) : 'Tiết 1 · 07:30'}</Text>
           </View>
-        </View>
+        </Pressable>
 
-        <Text className="text-[14px] text-[#475569]">
-          {cls.name} · {cls.room} · {summary.total} sinh viên
+        <Text className="text-[14px] leading-[20px] text-[#475569]">
+          {[cls.name, cls.room && (/^phòng /i.test(cls.room) ? cls.room : 'Phòng ' + cls.room),
+            (live?.cls._count.enrollments ?? summary.total) + ' sinh viên'].filter(Boolean).join(' · ')}
         </Text>
 
         {/* Status Summary Banner */}
@@ -206,7 +263,7 @@ function DemoScreen() {
 
         {/* F059 Unsaved Changes Banner matching Figma */}
         {isDirty && !unsavedDismissed && (
-          <View className="bg-white border border-[#e2e8f0] rounded-[12px] p-4 flex-row items-start gap-3">
+          <View className="bg-white border border-[#e2e8f0] rounded-[12px] px-[15px] py-[15px] flex-row items-start gap-3">
             <View className="w-[44px] h-[44px] rounded-[12px] bg-[#fef3c7] items-center justify-center">
               <Clock size={22} color="#a45309" />
             </View>
@@ -224,36 +281,41 @@ function DemoScreen() {
 
         {/* F059 Saved Banner */}
         {savedBanner && !isDirty && (
-          <View className="bg-[#dcfce7] border border-[#bbf7d0] rounded-[12px] p-3.5 flex-row items-center gap-2.5">
-            <CheckCircle2 size={20} color="#15803d" />
-            <Text className="flex-1 text-[13px] font-semibold text-[#15803d]">
-              Đã lưu điểm danh buổi học hôm nay.
-            </Text>
+          <View className="bg-white border border-[#e2e8f0] rounded-[12px] px-[15px] py-[15px] flex-row items-center gap-3">
+            <View className="w-11 h-11 rounded-[12px] bg-[#dcfce7] items-center justify-center">
+              <CheckCircle2 size={22} color="#15803d" />
+            </View>
+            <View className="flex-1 gap-1">
+              <Text className="text-[14px] font-semibold text-[#15803d]">Đã lưu điểm danh</Text>
+              <Text className="text-[12px] text-[#475569]">Đã cập nhật {live ? updated : summary.marked} sinh viên.</Text>
+            </View>
+            <Pressable onPress={() => setSavedBanner(false)} hitSlop={8}><X size={16} color="#2563eb" /></Pressable>
           </View>
         )}
-
-        {/* Secondary CTA: Tất cả có mặt */}
-        <Pressable
-          onPress={handleMarkAllPresent}
-          className="h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
-        >
-          <Text className="text-[14px] font-semibold text-[#2563eb]">Tất cả có mặt</Text>
-        </Pressable>
+        {!archived && !!students.length && <Pressable
+          disabled={save.isPending} onPress={handleMarkAllPresent}
+          className="h-[52px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center">
+          <Text className="text-[14px] font-semibold text-[#2563eb]">{pluralPages ? 'Có mặt cả trang' : 'Tất cả có mặt'}</Text>
+        </Pressable>}
+        {pluralPages && live && <View className="flex-row justify-between">
+          <Button disabled={blockSwitch || !live.skip} fullWidth={false} variant="ghost" label="Trang trước" onPress={() => live.setSkip(live.skip - 50)} />
+          <Button disabled={blockSwitch || live.skip + 50 >= live.cls._count.enrollments} fullWidth={false} variant="ghost" label="Trang sau" onPress={() => live.setSkip(live.skip + 50)} />
+        </View>}
 
         {/* Section Title */}
-        <Text className="text-[19px] font-bold text-[#0f172a] mt-1">
-          Danh sách lớp ({summary.total})
+        <Text className="text-[19px] leading-[23px] font-bold text-[#0f172a]">
+          {pluralPages ? 'Danh sách trang này' : 'Danh sách lớp'} ({summary.total})
         </Text>
 
         {/* Attendance Roster Cards */}
         <View className="gap-3">
-          {ACTIVE_STUDENTS.map((stu) => {
-            const current = records[stu.id] ?? 'present';
+          {students.map((stu) => {
+            const current = records[stu.id];
             return (
               <View key={stu.id} className="bg-white rounded-[20px] p-3 gap-3">
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[14px] font-semibold text-[#0f172a]">{stu.name}</Text>
-                  <Text className="text-[12px] text-[#475569]">{stu.studentCode}</Text>
+                  <Text className="flex-1 text-[14px] leading-[18px] font-semibold text-[#0f172a]">{stu.name}</Text>
+                  <Text className="text-[12px] leading-[17px] text-[#475569]">{stu.studentCode}</Text>
                 </View>
 
                 <View className="flex-row gap-1.5">
@@ -262,6 +324,9 @@ function DemoScreen() {
                     return (
                       <Pressable
                         key={opt.key}
+                        accessibilityRole="button" accessibilityLabel={stu.name + ' · ' + opt.label}
+                        accessibilityState={{ selected: active }}
+                        disabled={archived || save.isPending || approved.has(stu.id)}
                         onPress={() => setStudentStatus(stu.id, opt.key)}
                         className="flex-1 h-[60px] rounded-[12px] items-center justify-center gap-1"
                         style={{
@@ -272,7 +337,7 @@ function DemoScreen() {
                       >
                         {renderStatusIcon(opt.key, active ? opt.activeText : '#475569')}
                         <Text
-                          className="text-[13px]"
+                          className="text-[14px] leading-[20px]"
                           style={{ color: active ? opt.activeText : '#475569' }}
                           numberOfLines={1}
                         >
@@ -288,20 +353,28 @@ function DemoScreen() {
         </View>
 
         <Text className="text-[12px] text-[#475569]">
-          Đã điểm danh {summary.total}/{summary.total} sinh viên · Có mặt {summary.present} · Vắng{' '}
+          Đã điểm danh {summary.marked}/{summary.total} sinh viên · Có mặt {summary.present} · Vắng{' '}
           {summary.absent} · Trễ {summary.late} · Phép {summary.excused}
         </Text>
       </ScrollView>
 
-      {/* Fixed Primary Action */}
-      <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
-        <Pressable
-          onPress={handleSave}
-          className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
-        >
-          <Text className="text-[14px] font-semibold text-white">Lưu điểm danh →</Text>
+      {!archived && !!students.length && <View className="bg-[#f8fafc] px-5 pt-3 pb-4 web:pb-[44px]">
+        {save.error && <Text accessibilityRole="alert" className="text-danger">{errorMessage(save.error)}</Text>}
+        <Pressable disabled={save.isPending || (savedBanner && !isDirty)}
+          accessibilityRole="button" onPress={() => persist(live && isDirty ? edits : records)}
+          className={`h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center ${savedBanner && !isDirty ? 'opacity-50' : ''}`}>
+          <Text className="text-[14px] font-semibold text-white">{save.isPending ? 'Đang lưu…' :
+            savedBanner && !isDirty ? 'Đã lưu điểm danh ✓' : 'Lưu điểm danh →'}</Text>
         </Pressable>
-      </View>
+      </View>}
+      {live && <>
+        <BottomSheet visible={choosing} scrollable title="Chọn buổi học" onClose={() => setChoosing(false)}>
+          {live.chooser(() => setChoosing(false))}
+        </BottomSheet>
+        <BottomSheet visible={materials} scrollable title="Tài liệu buổi học" onClose={() => setMaterials(false)}>
+          <Attachments kind="meeting" id={live.meeting.id} editable={!archived} />
+        </BottomSheet>
+      </>}
 
       {/* Quick Nav Sheet (F059 -> F060 / F061) */}
       <BottomSheet
@@ -310,12 +383,16 @@ function DemoScreen() {
         onClose={() => setMenuOpen(false)}
       >
         <View className="gap-2">
-          <Pressable
+          {live && <>
+            <Button label="Chọn buổi học" disabled={blockSwitch} variant="soft" onPress={() => { setMenuOpen(false); setChoosing(true); }} />
+            <Button label="Tài liệu buổi học" variant="soft" onPress={() => { setMenuOpen(false); setMaterials(true); }} />
+          </>}
+          <Pressable accessibilityRole="button"
             onPress={() => {
               setMenuOpen(false);
               router.push({
                 pathname: ROUTES.LECTURER_CLASS.ATTENDANCE_HISTORY,
-                params: { id: cls.id },
+                params: { id: cls.id, ...(m ? { month: new Date(Date.parse(m.startsAt) + 7 * 3600000).toISOString().slice(0, 7) } : {}) },
               });
             }}
             className="flex-row items-center gap-3 p-3.5 rounded-[12px] bg-[#f8fafc]"
@@ -326,10 +403,10 @@ function DemoScreen() {
             </Text>
             <ChevronRight size={18} color={NetHocColors.textSecondary} />
           </Pressable>
-          <Pressable
+          <Pressable accessibilityRole="button"
             onPress={() => {
               setMenuOpen(false);
-              router.push(ROUTES.LECTURER_CLASS.LEAVE_APPROVALS);
+              router.push({ pathname: ROUTES.LECTURER_CLASS.LEAVE_APPROVALS, params: { classId: id } });
             }}
             className="flex-row items-center gap-3 p-3.5 rounded-[12px] bg-[#f8fafc]"
           >
@@ -343,21 +420,18 @@ function DemoScreen() {
       </BottomSheet>
 
       <ConfirmModal
-        visible={leaveConfirmOpen}
+        visible={!!leaving}
         title="Chưa lưu điểm danh"
-        description="Bạn có thay đổi điểm danh chưa được lưu. Lưu trước khi rời khỏi màn hình?"
-        confirmLabel="Lưu & rời đi"
-        cancelLabel="Bỏ thay đổi"
-        onCancel={() => {
-          setLeaveConfirmOpen(false);
-          router.back();
-        }}
+        description="Rời màn hình và bỏ thay đổi điểm danh?"
+        confirmLabel="Bỏ thay đổi"
+        cancelLabel="Tiếp tục chỉnh sửa"
+        onCancel={() => setLeaving(null)}
         onConfirm={() => {
-          handleSave();
-          setLeaveConfirmOpen(false);
-          router.back();
+          setEdits({});
+          setLeaving(null);
+          leaving?.();
         }}
       />
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }

@@ -561,3 +561,10 @@ F056 759:26884 differs by 6.71%, F056-pending 759:26956 by 7.51%, F058 759:27141
 ## Module 6 · F057 · 2026-12-16
 
 F057 759:27023 changed 8.31% and F057-error 759:27075 changed 7.26%. Two actual browser comparisons. Verified through --invitations including template download, upload, preview, skip and remove, manual addition, persisted invitations and independent acceptance. The screenshot shows the actual file size, contact rows and row actions. Device chrome, typography and those dynamic values differ. Pending native picker and share checks. 147/254 states compared. Resume F059, preserving meeting creation, approval rules and materials.
+
+
+## Module 6 · F059–061 · 2026-12-16
+
+At 390×844, --teaching compared F059 759:27172 5.63% changed, saved 27333 5.94%, unsaved 27495 5.93%, F060 27657 6.79%, F061 27715 8.22%, approved 28014 8.76%, empty 27799 8.84%. 154/254 compared. Source card geometry lined up after fixing the identity and action heights. Dynamic names, 11 resolved requests vs 8 in the empty source, evidence filenames, icons, type and device chrome still differ. No pixel signoff.
+
+Real API and browser evidence includes 40 saved records, changed mark after reload, a protected back action, four sessions with 150/160 present, an empty prior month, exact meeting navigation, material picker entry, opening a private image, both decision types and approved leave surviving all-present. Recheck actual uploads and creation in module integration, native back and share on devices. Next F062 default and scheduled variants.

@@ -658,10 +658,10 @@ async function main() {
     await x.getByPlaceholder('YYYY-MM-DDTHH:mm').first().fill(stamp(8));
     await x.getByPlaceholder('YYYY-MM-DDTHH:mm').last().fill(stamp(9));
     await button(x, 'Tạo buổi học');
-    await button(x, 'Demo A · Chưa chọn');
     await button(x, 'Demo A · Có mặt');
     await button(x, 'Demo A · Trễ');
-    await button(x, 'Lưu điểm danh');
+    await button(x, 'Demo A · Vắng');
+    await button(x, 'Lưu điểm danh →');
     await x.getByText('Đã lưu điểm danh', { exact: true }).waitFor();
     await a.goto(space);
     await button(a, 'Điểm danh');
@@ -673,8 +673,12 @@ async function main() {
     await a.getByText('Medical',{exact:true}).waitFor();
     await a.getByText('Chờ duyệt',{exact:true}).waitFor();
     await x.reload();
-    await button(x, 'Duyệt nghỉ');
-    await x.getByText(/Medical · Đã duyệt/).waitFor();
+    await button(x, 'Tùy chọn điểm danh');
+    await button(x, 'Duyệt đơn xin nghỉ');
+    await x.getByText('Medical', { exact: true }).waitFor();
+    await button(x, 'Duyệt');
+    await x.getByText('Đã duyệt · Nghỉ có phép', { exact: true }).waitFor();
+    await x.getByText('Lý do: Medical', { exact: true }).waitFor();
     await a.reload();
     await a.getByText('Đã duyệt', { exact: true }).waitFor();
     await screenshot(a,'F049-approved-current');
