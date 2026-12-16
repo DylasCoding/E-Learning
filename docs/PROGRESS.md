@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, 2026-12-16.** M7 F063–065 web tested. 166/254 paired, 88 pending. All references local. Pixel and interaction acceptance remain open.
+**Current · Phase 14, 2026-12-16.** M7 F063–066 web tested. 168/254 paired, 86 pending. All 254 originals local. Full pixel and interaction acceptance pending.
 
-**Next** · F066 and F066-S (759:21797 and 21991). Replace the generic publish form with lecturer group selection, schedule, notification choice, scoped media and real success. Then F067 preview and F068 library. Reuse lessonManagementFixtures and --editor/--upload. Earlier visual issues, M1 permission, M3 offline, M4 materials, F082 and native gates remain.
+**Next** · F067 lecturer preview 759:21836 with private media and notes, then F068 library 21875, 21952, 22022. Reuse lessonManagementFixtures, --editor/--upload/--publish. Finish M7 integration before broader checks. Earlier M1 permissions, M3 offline, M4 materials, F082, visual differences, cloud and native gates remain.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -266,3 +266,7 @@ python scripts/compare-figma.py now pairs 159. Three previously captured web sta
 - Applied migration 020 locally. Disk-backed lesson content transfer with lecturer checks, MP4 duration, PDF scanning, DOCX limits, streaming ranges and protected captions. Preserved 32 MiB legacy endpoint. Added live picker, retry/cancel and portrait/landscape subtitles. The system picker can use installed storage providers. No cloud credentials assumed.
 - PASS backend build/lint, node --test --test-name-pattern="published class files|private object intent" test/api.test.cjs (2/2), node scripts/openapi.cjs (93 paths). Video over 32 MiB, protected partial stream, malformed uploads, caption validation, ownership and revocation tested. Maximum 500 MiB, S3 and native device transfers unverified.
 - PASS frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --captions and --upload, python scripts/compare-figma.py. Fixed wrong caption HTTP verb. Switching offline mid-request and resetting the socket under CDP gave inconsistent results. Final run observed 64% on a throttled real upload, cancelled it, interrupted the next request with Playwright internetdisconnected then retried successfully. Verified actual files, subtitle persistence and student playback in both orientations. See lesson-media.log, captions.log, upload.log and comparisons in backend/.local/phase14. Three new pairs 5.55–6.35% changed. Native, direct Drive and pixel acceptance remain open.
+
+## Phase 14 · M7 F066 publish and schedule
+- Applied migration 021 locally. Atomic lecturer publication checks all classes, locks in stable order and guards stale versions. Independent copies share only immutable file bytes. Scope tickets to each lesson and retain bytes until the final ready reference goes away. Suppression applies to immediate and scheduled notifications. Restored explicit return to draft in editor settings.
+- PASS backend build/lint and node --test --test-name-pattern="private object intent|authenticated realtime|visibility, notes" test/api.test.cjs 3/3 after fixing the transaction result type, node scripts/openapi.cjs 94 paths. Checked foreign classes, stale replay, files after source deletion and target-only authorization. PASS frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --editor and --publish. Immediate and two-group scheduled publishing, invalid dates, notification control and reverting to draft verified. python scripts/compare-figma.py F066 6.55%, success 5.16%. Logs publish.log and publish-ui.log. No production or device checks.

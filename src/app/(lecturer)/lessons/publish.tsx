@@ -1,4 +1,4 @@
-import { LessonEditor } from '@/features/classes';
+import { LessonPublication } from '@/features/lessons/components/LessonPublication';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -22,7 +22,7 @@ const PUBLISH_GROUPS = [
  * F066 (BottomSheet Đăng & hẹn giờ) & F066-S (Đã hẹn giờ / Đã đăng bài giảng thành công)
  */
 export default function PublishLessonScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonEditor />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonPublication />;
 }
 function DemoScreen() {
   const { classId, title, chapter, type } = useLocalSearchParams<{

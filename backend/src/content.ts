@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   Body,
   Controller,
@@ -113,6 +114,22 @@ export async function loadLesson(tx: Tx, u: Actor, id: string, write = false) {
   );
   if (write) await access(tx, u, l.chapter.classId, true);
   return l;
+}
+async function findChapter(tx: Tx, classId: string, chapter: string) {
+  const last = await tx.chapter.aggregate({
+    where: { classId },
+    _max: { position: true },
+  });
+  const parent = await tx.chapter.upsert({
+    where: { classId_title: { classId, title: chapter } },
+    create: {
+      classId,
+      title: chapter,
+      position: (last._max.position ?? 0) + 1,
+    },
+    update: {},
+  });
+  return parent;
 }
 @Controller()
 export class Content {
@@ -523,19 +540,7 @@ export class Content {
             select: { id: true },
           }),
         );
-      const last = await tx.chapter.aggregate({
-        where: { classId },
-        _max: { position: true },
-      });
-      const parent = await tx.chapter.upsert({
-        where: { classId_title: { classId, title: chapter } },
-        create: {
-          classId,
-          title: chapter,
-          position: (last._max.position ?? 0) + 1,
-        },
-        update: {},
-      });
+      const parent = await findChapter(tx, classId, chapter);
       const l = await tx.lesson.create({
         data: {
           ...data,
@@ -555,6 +560,140 @@ export class Content {
       return l;
     });
   }
+  @Post("lessons/:id/publish")
+  async publish(
+    @Me() u: Actor,
+    @Param("id") lessonId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "lecturer");
+    const { classIds, publishAt, notifyStudents, expectedUpdatedAt } = parse(
+      z.strictObject({
+        classIds: z.array(id).min(1).max(50),
+        publishAt: date.optional(),
+        notifyStudents: z.boolean(),
+        expectedUpdatedAt: date,
+      }),
+      body,
+    );
+    check(new Set(classIds).size === classIds.length);
+    return this.db.$transaction(async (tx) => {
+      const source = await loadLesson(tx, u, lessonId);
+      const origin = source.chapter.classId;
+      const classes = new Map<string, { name: string; students: number }>();
+      // Acquire class locks consistently, including when the source stays a draft.
+      for (const classId of [...new Set([...classIds, origin])].sort()) {
+        const cls = await access(tx, u, classId, true, true);
+        classes.set(classId, {
+          name: cls.name,
+          students: cls._count.enrollments,
+        });
+      }
+      await tx.$queryRaw`SELECT id FROM "Lesson" WHERE id=${lessonId} FOR UPDATE`;
+      const lesson = await loadLesson(tx, u, lessonId);
+      check(
+        lesson.updatedAt.getTime() === expectedUpdatedAt.getTime(),
+        "Bài giảng đã thay đổi. Vui lòng mở lại.",
+      );
+      check(
+        !publishAt || publishAt > new Date(),
+        "Chọn thời gian trong tương lai.",
+      );
+      await tx.$queryRaw`SELECT id FROM "Attachment" WHERE "resourceId"=${lessonId} AND kind='lesson' AND status='ready' ORDER BY id FOR UPDATE`;
+      const files = await tx.attachment.findMany({
+        where: {
+          kind: "lesson",
+          resourceId: lessonId,
+          ownerId: u.id,
+          status: "ready",
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      });
+      if (lesson.kind !== "reading")
+        check(
+          files.some(
+            (f) =>
+              f.mime ===
+              (lesson.kind === "video" ? "video/mp4" : "application/pdf"),
+          ),
+          "Vui lòng tải lên nội dung bài giảng.",
+        );
+      const release = publishAt ?? new Date();
+      const schedule = {
+        publishAt: release,
+        notifyStudents,
+        notified: !notifyStudents || !publishAt,
+      };
+      const targets = [];
+      for (const classId of classIds) {
+        let item: import("@prisma/client").Lesson;
+        if (classId === origin) {
+          item = await tx.lesson.update({
+            where: { id: lesson.id },
+            data: schedule,
+          });
+        } else {
+          const parent = await findChapter(tx, classId, lesson.chapter.title);
+          const last = await tx.lesson.aggregate({
+            where: { chapter: { classId } },
+            _max: { order: true },
+          });
+          item = await tx.lesson.create({
+            data: {
+              chapterId: parent.id,
+              order: (last._max.order ?? 0) + 1,
+              title: lesson.title,
+              kind: lesson.kind,
+              content: lesson.content,
+              ...schedule,
+            },
+          });
+          // Assignment targets, progress, notes, questions and tickets stay in their own class.
+          if (files.length)
+            await tx.attachment.createMany({
+              data: files.map((file) => ({
+                ownerId: u.id,
+                kind: "lesson",
+                resourceId: item.id,
+                requestId: randomUUID(),
+                objectKey: file.objectKey,
+                filename: file.filename,
+                mime: file.mime,
+                size: file.size,
+                status: "ready",
+                durationSeconds: file.durationSeconds,
+                createdAt: file.createdAt,
+                captionName: file.captionName,
+                captions: Array.isArray(file.captions)
+                  ? file.captions
+                  : undefined,
+              })),
+            });
+        }
+        if (notifyStudents && !publishAt)
+          await notifyClass(
+            tx,
+            classId,
+            "lesson:" + item.id,
+            item.title,
+            "/lessons/" + item.kind + "/" + item.id,
+          );
+        targets.push({ classId, lessonId: item.id, ...classes.get(classId)! });
+      }
+      if (!classIds.includes(origin))
+        await tx.lesson.update({
+          where: { id: lessonId },
+          data: { updatedAt: new Date() },
+        });
+      return {
+        targets,
+        publishAt: release,
+        scheduled: !!publishAt,
+        notifyStudents,
+      };
+    });
+  }
+
   @Patch("lessons/:id") edit(
     @Me() u: Actor,
     @Param("id") id: string,
@@ -591,7 +730,7 @@ export class Content {
         where: { id },
         data: { ...data, notified: due },
       });
-      if (due && !old.notified)
+      if (due && old.notifyStudents && !old.notified)
         await notifyClass(
           tx,
           old.chapter.classId,

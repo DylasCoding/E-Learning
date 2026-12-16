@@ -328,7 +328,8 @@ async function main() {
     await button(x, 'Bài đọc');
     await x.getByLabel('Mô tả bài giảng',{exact:true}).fill('A real lesson');
     await button(x, 'Tiếp tục đăng');
-    await click(x, 'Đăng bài');
+    await button(x, 'Đăng cho 1 nhóm');
+    await button(x, 'Về quản lý bài giảng');
     await x.getByText('01. Intro', { exact: true }).waitFor();
     await screenshot(x, 'F063-current');
     await click(x, '01. Intro');

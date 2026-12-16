@@ -2546,6 +2546,46 @@
         }
       }
     },
+    "/v1/lessons/{id}/publish": {
+      "post": {
+        "operationId": "post_v1_lessons_id_publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Content"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/lessons/{id}": {
       "patch": {
         "operationId": "patch_v1_lessons_id",

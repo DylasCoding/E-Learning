@@ -94,6 +94,22 @@ export async function erase(key: string) {
     await storage.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   else await rm(dir + key, { force: true });
 }
+// Only ready lessons can be shared. A publisher locks the source attachment
+// before copying its metadata, so marking it deleting closes that path first.
+export async function removeStoredFile(
+  db: Db,
+  a: { id: string; objectKey: string },
+) {
+  const retained = await db.attachment.findFirst({
+    where: { objectKey: a.objectKey, status: "ready", id: { not: a.id } },
+    select: { id: true },
+  });
+  if (!retained) await erase(a.objectKey);
+  await db.attachment.deleteMany({
+    where: { id: a.id, status: { not: "ready" } },
+  });
+}
+
 function detect(bytes: Buffer) {
   if (
     bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" &&
@@ -581,8 +597,7 @@ export class Files {
         })
       ).count,
     );
-    await erase(a.objectKey);
-    await this.db.attachment.delete({ where: { id } });
+    await removeStoredFile(this.db, a);
     return { ok: true };
   }
 }

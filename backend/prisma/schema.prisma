@@ -207,6 +207,7 @@ model Chapter {
 }
 
 model Lesson {
+  notifyStudents Boolean @default(true)
   assignmentId String?
   assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   questions Question[]
@@ -521,7 +522,7 @@ model Attachment {
   kind       String
   resourceId String
   requestId  String
-  objectKey  String   @unique
+  objectKey  String
   mime       String?
   size       Int?
   status     String   @default("pending")
@@ -529,6 +530,7 @@ model Attachment {
 
   @@unique([ownerId, requestId])
   @@index([kind, resourceId])
+  @@index([objectKey])
 }
 
 model Device {

@@ -13,7 +13,7 @@ import { Me, Access } from "./auth";
 import { Chat, room } from "./community";
 import { notifyClass } from "./content";
 import { finish } from "./assessments";
-import { erase } from "./files";
+import { removeStoredFile } from "./files";
 
 @Controller()
 export class Devices {
@@ -150,7 +150,7 @@ export class Delivery implements OnModuleDestroy {
             );
         });
       for (const l of await db.lesson.findMany({
-        where: due,
+        where: { ...due, notifyStudents: true },
         include: { chapter: true },
         take: 50,
       }))
@@ -158,7 +158,7 @@ export class Delivery implements OnModuleDestroy {
           if (
             (
               await tx.lesson.updateMany({
-                where: { id: l.id, ...due },
+                where: { id: l.id, ...due, notifyStudents: true },
                 data: { notified: true },
               })
             ).count
@@ -198,8 +198,14 @@ export class Delivery implements OnModuleDestroy {
         },
         take: 20,
       })) {
-        await erase(a.objectKey);
-        await db.attachment.delete({ where: { id: a.id } });
+        const claimed = await db.attachment.updateMany({
+          where: {
+            id: a.id,
+            status: { in: ["pending", "writing", "deleting"] },
+          },
+          data: { status: "deleting" },
+        });
+        if (claimed.count) await removeStoredFile(db, a);
       }
       if (process.env.EXPO_PUSH_ACCESS_TOKEN && config().NODE_ENV !== "test")
         await this.push();

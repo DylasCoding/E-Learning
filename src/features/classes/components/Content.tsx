@@ -30,6 +30,7 @@ type Post = {
 };
 type Neighbor = { id: string; kind: string; title: string; order: number };
 export type Lesson = {
+  notifyStudents?: boolean;
   assignment?: { id: string; title: string; kind: 'essay' | 'quiz'; count?: number } | null;
   previous: Neighbor | null;
   next: Neighbor | null;
@@ -52,17 +53,6 @@ export const iso = (s: string) => {
     return new Date(date).toISOString();
 };
 const useTeacher = () => useAuthStore((s) => s.user?.role === 'lecturer');
-function Schedule({ value, change }: { value: string; change: (s: string) => void }) {
-  return (
-    <TextField
-      label="Hẹn giờ (giờ Việt Nam)"
-      placeholder="YYYY-MM-DDTHH:mm"
-      value={value}
-      onChangeText={change}
-      errorText={value && !iso(value) ? 'Ngày hoặc giờ không hợp lệ' : undefined}
-    />
-  );
-}
 export function Board({ id, compact = false }: { id: string; compact?: boolean }) {
   const teacher = useTeacher();
   const posts = useResource<Post[]>('/classes/' + id + '/announcements', !!id, 30000);
@@ -288,90 +278,6 @@ export function LessonAssignment({
   );
 }
 
-function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
-  const [title, t] = useState(lesson?.title ?? ''),
-    [chapter, ch] = useState(lesson?.chapter.title ?? ''),
-    [content, c] = useState(lesson?.content ?? ''),
-    [at, set] = useState(''),
-    [order, o] = useState(String(lesson?.order ?? 1));
-  const [kind, setKind] = useState(lesson?.kind ?? 'reading');
-  const [assignment, setAssignment] = useState(lesson?.assignment);
-  const task = useWrite(
-    lesson ? '/lessons/' + lesson.id : '/classes/' + classId + '/lessons',
-    () => router.back(),
-    lesson ? 'patch' : 'post',
-  );
-  const data = {
-    title,
-    content,
-    chapter: lesson ? undefined : chapter,
-    assignmentId: assignment?.id ?? null,
-    kind,
-    order: Number(order),
-  };
-  return (
-    <>
-      <TextField
-        label="Chương"
-        placeholder="Chương"
-        editable={!lesson}
-        value={chapter}
-        onChangeText={ch}
-      />
-      <Hint>Loại bài học</Hint>
-      <View className="flex-row gap-2">
-        {Object.entries({ reading: 'Bài đọc', video: 'Video', pdf: 'PDF' }).map(
-          ([value, label]) => (
-            <View key={value} className="flex-1">
-              <Button
-                size="sm"
-                label={label}
-                variant={kind === value ? 'primary' : 'outline'}
-                onPress={() => setKind(value)}
-              />
-            </View>
-          ),
-        )}
-      </View>
-      <TextField label="Thứ tự" value={order} keyboardType="number-pad" onChangeText={o} />
-      <TextField label="Tên bài học" placeholder="Tên bài học" value={title} onChangeText={t} />
-      <TextField
-        label="Nội dung"
-        placeholder="Nội dung"
-        multiline
-        value={content}
-        onChangeText={c}
-      />
-      <LessonAssignment classId={classId} value={assignment} change={setAssignment} />
-      <Schedule value={at} change={set} />
-      <Action
-        label={at ? 'Hẹn giờ' : 'Đăng bài'}
-        task={task}
-        disabled={!!at && !iso(at)}
-        body={{ ...data, publishAt: iso(at) ?? new Date().toISOString() }}
-      />
-      <Action soft label="Lưu nháp" task={task} body={{ ...data, publishAt: null }} />
-    </>
-  );
-}
-export function LessonEditor() {
-  const { classId, id } = useLocalSearchParams<{
-    classId: string;
-    id?: string;
-  }>();
-  const query = useResource<Lesson>('/lessons/' + id, !!id);
-  return (
-    <Page title="Soạn bài giảng">
-      {id ? (
-        <Result query={query}>
-          {(l) => <LessonForm classId={l.chapter.classId} lesson={l} />}
-        </Result>
-      ) : (
-        <LessonForm classId={classId} />
-      )}
-    </Page>
-  );
-}
 function openLesson(lesson: Neighbor) {
   const path =
     lesson.kind === 'pdf'

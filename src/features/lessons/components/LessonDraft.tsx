@@ -437,6 +437,25 @@ function Editor({
             value={order}
             onChangeText={setOrder}
           />
+          {saved?.publishAt && (
+            <>
+              <Text className="font-sans text-[13px] leading-5 text-ink-secondary">
+                Chuyển về bản nháp sẽ ẩn bài này khỏi lớp hiện tại và hủy lịch đăng.
+              </Text>
+              <Button
+                label="Chuyển về bản nháp"
+                variant="outline"
+                disabled={changed || isPending}
+                onPress={() => {
+                  setSettings(false);
+                  mutate(
+                    { publishAt: null, expectedUpdatedAt: saved.updatedAt },
+                    { onSuccess: (row) => setSaved(row) },
+                  );
+                }}
+              />
+            </>
+          )}
           <Button
             label="Xong"
             disabled={!chapter.trim() || !/^[1-9]\d{0,3}$/.test(order)}

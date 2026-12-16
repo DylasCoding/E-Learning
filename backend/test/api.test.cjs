@@ -1133,7 +1133,7 @@ test("published class files respect owner, schedule and membership", async () =>
 });
 
 test("private object intent, sniff, retry, range, ticket and revocation", async () => {
-  const { root, x, a, b } = await joined();
+  const { root, x, a, b, y, cls } = await joined();
   const lesson = await api(
     root + "/lessons",
     {
@@ -1245,9 +1245,40 @@ test("private object intent, sniff, retry, range, ticket and revocation", async 
   const pdf=await createMedia();
   assert.equal((await sendMedia(pdf,"%PDF-1.7\n/JavaScript\n%%EOF","application/pdf")).status,415);
   assert.equal((await sendMedia(pdf,"%PDF-1.7\n%%EOF","application/pdf")).status,201);
+  const target=await course(x);
+  const foreign=await course(y);
+  const endpoint="lessons/"+lesson.id+"/publish";
+  const input={classIds:[cls.id,target.id],expectedUpdatedAt:lesson.updatedAt,notifyStudents:false};
+  const future=new Date(Date.now()+3600000).toISOString();
+  await api(endpoint,input,a,403);
+  await api(endpoint,input,y,404);
+  await api(endpoint,{...input,classIds:[cls.id,foreign.id]},x,404);
+  await api(endpoint,{...input,classIds:[cls.id,cls.id]},x,409);
+  await api(endpoint,{...input,publishAt:new Date(0).toISOString()},x,409);
+  assert.equal((await api("classes/"+target.id+"/lessons",null,x)).length,0);
+  const published=await api(endpoint,{...input,publishAt:future},x);
+  assert.equal(published.scheduled,true);
+  await api(endpoint,input,x,409);
+  await api("lessons/"+lesson.id,null,a,404);
+  const copy=published.targets[1].lessonId;
+  const copies=await api("files/lesson/"+copy+"/list",null,x);
+  const movie=copies.find(file=>file.mime==="video/mp4");
+  assert.ok(movie && movie.id!==meta.id);
+  assert.equal(movie.captionName,"a.vtt");
+  assert.equal(movie.objectKey,undefined);
+  await api("files/"+movie.id+"/ticket",{},a,404);
+  const updated=await api("lessons/"+lesson.id,null,x);
+  await api(endpoint,{...input,classIds:[cls.id],expectedUpdatedAt:updated.updatedAt},x);
+  assert.equal((await api("lessons/"+lesson.id,null,a)).id,lesson.id);
+  assert.equal((await db.lesson.findUniqueOrThrow({where:{id:copy}})).notifyStudents,false);
   await api(root + "/leave", {}, a);
   await api(captions,null,a,404);
   await api(video,null,x,200,"DELETE");
+  const sharedTicket=await api("files/"+movie.id+"/ticket",{},x);
+  const shared=await fetch(url+"/v1"+sharedTicket.path,{headers:{authorization:"Bearer "+x,range:"bytes=32-47"}});
+  assert.equal(shared.status,206);
+  assert.deepEqual(Buffer.from(await shared.arrayBuffer()),clip.subarray(32,48));
+  for(const entry of copies)await api("files/"+entry.id,null,x,200,"DELETE");
   await api(pdf,null,x,200,"DELETE");
   await api(library, null, a, 404);
   assert.equal((await fetch(file, { headers })).status, 404);
