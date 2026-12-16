@@ -383,13 +383,20 @@ export class Assessments {
     const active = new Set(
       enrollments.map((e) => e.classId + ":" + e.studentId),
     );
+    const byClass: Record<string, number> = {};
+    const gradedByClass: Record<string, number> = {};
     const rows = assignments.flatMap(({ submissions, ...work }) => {
       const seen = new Set<string>();
       return submissions.flatMap(({ _count, student, ...entry }) => {
         if (seen.has(student.id)) return [];
         seen.add(student.id);
-        if (_count.grades || !active.has(work.class.id + ":" + student.id))
+        const key = work.class.id;
+        if (!active.has(key + ":" + student.id)) return [];
+        if (_count.grades) {
+          gradedByClass[key] = (gradedByClass[key] ?? 0) + 1;
           return [];
+        }
+        byClass[key] = (byClass[key] ?? 0) + 1;
         return [{ ...entry, student, work }];
       });
     });
@@ -400,7 +407,12 @@ export class Assessments {
           : a.work.dueAt.getTime() - b.work.dueAt.getTime();
       return order || a.id.localeCompare(b.id);
     });
-    return { total: rows.length, rows: rows.slice(skip, skip + take) };
+    return {
+      total: rows.length,
+      byClass,
+      gradedByClass,
+      rows: rows.slice(skip, skip + take),
+    };
   }
   @Get("assignments/:id") async detail(
     @Me() u: Actor,

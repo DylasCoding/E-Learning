@@ -51,6 +51,7 @@ const target = z.strictObject({
     "message",
     "leave",
     "avatar",
+    "cover",
     "announcement",
     "meeting",
   ]),
@@ -115,6 +116,7 @@ export class Files {
     { kind, resourceId: id }: { kind: string; resourceId: string },
     write = false,
   ) {
+    if (kind === "cover") return access(this.db, u, id, write, write);
     if (kind === "avatar") {
       found(id === u.id ? u : null);
       return;
@@ -238,7 +240,11 @@ export class Files {
     if (!file?.buffer) throw new BadRequestException();
     if (a.kind === "essayDraft" && file.size > 20 * 1024 * 1024)
       throw new PayloadTooLargeException();
+    if (a.kind === "cover" && file.size > 10 * 1024 * 1024)
+      throw new PayloadTooLargeException();
     const mime = detect(file.buffer);
+    if (a.kind === "cover" && !["image/jpeg", "image/png"].includes(mime))
+      throw new UnsupportedMediaTypeException();
     if (
       a.kind === "avatar" &&
       (!mime.startsWith("image/") || file.size > 2 * 1024 * 1024)
@@ -338,7 +344,7 @@ export class Files {
       where: { ...input, status: "ready" },
       select: meta,
       orderBy: { createdAt: "desc" },
-      take: input.kind === "avatar" ? 1 : 100,
+      take: ["avatar", "cover"].includes(input.kind) ? 1 : 100,
     });
   }
   @Post(":id/ticket") async sign(@Me() u: Actor, @Param("id") id: string) {

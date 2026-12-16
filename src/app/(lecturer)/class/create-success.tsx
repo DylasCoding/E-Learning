@@ -1,3 +1,4 @@
+import { ClassCover } from '@/features/classes/components/ClassCover';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -8,14 +9,14 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { ROUTES } from '@/constants/routes';
 import { useToastStore } from '@/store';
 
 const CLASS_COVER = require('../../../../assets/figma/lecturer-class-cover.png');
-const BACK_ICON = require('../../../../assets/figma/icon-back.svg');
+const BACK_ICON = require('@/assets/figma/class-back.svg');
 const MORE_ICON = require('../../../../assets/figma/icon-more-vertical.svg');
-const CHECK_SUCCESS_ICON = require('../../../../assets/figma/icon-check-success.svg');
+const CHECK_SUCCESS_ICON = require('@/assets/figma/class-created.svg');
 const QR_CODE_SVG = require('../../../../assets/figma/qr-code.svg');
 
 export default function LecturerCreateClassSuccessScreen() {
@@ -30,11 +31,11 @@ function SavedClass({ id }: { id: string }) {
   if (!id || !course.data) return <Page title="Lớp học đã sẵn sàng">
     {id ? <Result query={course}>{() => null}</Result> : <Text>Không tìm thấy lớp.</Text>}
   </Page>;
-  return <Success id={id} className={course.data.name} classCode={course.data.code} />;
+  return <Success id={id} coverId={course.data.coverId} className={course.data.name} classCode={course.data.code} />;
 }
 
-function Success({ id, className, classCode, demo }: {
-  id: string; className: string; classCode: string; demo?: boolean;
+function Success({ id, className, classCode, coverId, demo }: {
+  id: string; className: string; classCode: string; demo?: boolean; coverId?: string | null;
 }) {
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
@@ -64,7 +65,7 @@ function Success({ id, className, classCode, demo }: {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <ScreenContainer className="flex-1 bg-white" bottomSafeArea>
       {/* Teacher Header */}
       <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
@@ -83,30 +84,30 @@ function Success({ id, className, classCode, demo }: {
 
       <ScrollView
         className="flex-1 bg-[#f8fafc]"
-        contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 36 }}
+        contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Success row */}
         <View className="flex-row items-center gap-3">
           <Image source={CHECK_SUCCESS_ICON} style={{ width: 32, height: 32 }} contentFit="contain" />
-          <Text className="flex-1 text-[24px] font-bold text-[#0f172a]">
+          <Text className="flex-1 text-[24px] leading-[34px] font-bold text-[#0f172a]">
             Tạo lớp thành công
           </Text>
         </View>
 
         {/* Class Cover Hero */}
         <View className="h-[172px] rounded-[20px] overflow-hidden bg-[#dbeafe] relative">
-          <Image
+          <ClassCover coverId={coverId}
             source={CLASS_COVER}
             style={{ width: '100%', height: '100%', position: 'absolute' }}
             contentFit="cover"
           />
-          <View className="bg-[#dbeafe] w-[184px] h-full pl-5 pr-3 py-6 justify-between rounded-r-[20px]">
+          <View className="bg-[#dbeafe] w-[184px] h-full pl-5 pr-3 pt-6 justify-between rounded-r-[20px]">
             <View className="self-start bg-[#7dd3fc] px-3 py-1.5 rounded-full">
               <Text className="text-[12px] font-bold text-[#0f172a]">Lớp học mới</Text>
             </View>
             <Text
-              className="text-[22px] font-bold text-[#0f172a] leading-[28px]"
+              className="text-[24px] font-bold text-[#0f172a] leading-[34px]"
               numberOfLines={3}
             >
               {className}
@@ -119,9 +120,9 @@ function Success({ id, className, classCode, demo }: {
         </Text>
 
         {/* QR Invitation Card */}
-        <View className="bg-white border border-[#e2e8f0] rounded-[20px] p-4 items-center gap-2">
+        <View className="bg-white border border-[#e2e8f0] rounded-[20px] min-h-[215px] p-4 items-center justify-center gap-2">
           {demo ? <Image source={QR_CODE_SVG} style={{ width: 116, height: 116 }} contentFit="contain" /> : <QRCode value={classCode} size={116} />}
-          <Text accessibilityLabel="Mã lớp" className="text-[24px] font-bold text-[#2563eb] tracking-[1px]">
+          <Text accessibilityLabel="Mã lớp" className="text-[24px] leading-[34px] font-bold text-[#2563eb] tracking-[1px]">
             {classCode}
           </Text>
           <Text className="text-[12px] text-[#2563eb]">{joinLink}</Text>
@@ -172,6 +173,6 @@ function Success({ id, className, classCode, demo }: {
           <Text className="text-[14px] font-semibold text-[#2563eb]">Vào lớp →</Text>
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }

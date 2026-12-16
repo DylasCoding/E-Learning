@@ -452,6 +452,54 @@ async function gradeFixtures(db) {
   return student;
 }
 
+async function lecturerFixtures(db) {
+  const campus = 'Đại học Việt – Hàn (VKU)';
+  const school = await db.school.upsert({
+    where: { name: campus },
+    create: { name: campus, city: 'Đà Nẵng', level: 'Đại học' },
+    update: {},
+  });
+  const passwordHash = await hash(process.env.SEED_PASSWORD);
+  async function actor(tag) {
+    const email = 'phase14-lecturer-' + tag + '@test.invalid';
+    const data = {
+      email,
+      passwordHash,
+      role: 'lecturer',
+      fullName: 'cô Trân',
+      verified: true,
+      schoolId: school.id,
+      department: 'Thiết kế UX/UI',
+    };
+    return db.user.upsert({ where: { email }, update: data, create: data });
+  }
+  const empty = await actor('empty');
+  const teacher = await actor('catalog');
+  const creator = await actor('create-' + Date.now());
+  const names = ['MAT101.01 – Toán cao cấp', 'PHY101.02 – Vật lý đại cương'];
+  const date = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  for (let i = 3; i >= 0; i--) {
+    const code = 'VISLEC' + i;
+    const archived = i > 1;
+    const data = {
+      name: names[i % 2], lecturerId: teacher.id, archived,
+      room: i % 2 ? 'B102' : 'A201', subject: names[i % 2].split(' – ')[1],
+      semester: archived ? '2025–2026' : '2026–2027',
+    };
+    const cls = await db.class.upsert({ where: { code }, create: { ...data, code }, update: data });
+    if (archived) continue;
+    const startsAt = new Date(date + (i ? 'T09:20' : 'T07:30') + ':00+07:00');
+    const endsAt = new Date(startsAt.getTime() + 45 * 60000);
+    const agenda = i ? 'Dao động điều hòa' : 'Hàm số bậc hai';
+    const title = i ? 'Vật lý đại cương · PHY101.02' : 'Toán cao cấp · MAT101.01';
+    await db.meeting.upsert({
+      where: { classId_startsAt: { classId: cls.id, startsAt } },
+      create: { classId: cls.id, title, startsAt, endsAt, agenda }, update: { title, endsAt, agenda },
+    });
+  }
+  return { teacher, creator, empty, names };
+}
+
 async function main() {
   mkdirSync(output, { recursive: true });
   const app = await createApp();
@@ -462,7 +510,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const fixture = process.argv.includes('--grades') ? null : await fixtures(app.get(Db));
+    const fixture = process.argv.includes('--grades') || process.argv.includes('--lecturer') ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
     const page = await browser.newPage({
@@ -520,6 +568,99 @@ async function main() {
       } finally {
         release();
       }
+    }
+    async function lecturer() {
+      const db = app.get(Db);
+      const { teacher, creator, empty, names } = await lecturerFixtures(db);
+      await page.context().clearCookies();
+      await login(empty);
+      await capture('F051-empty', 'Tạo lớp đầu tiên');
+      await exact('Lớp học').click();
+      await capture('F052-empty', 'Bạn chưa có lớp học nào');
+      await exact('+ Tạo lớp').click();
+      await exact('Tạo lớp học').waitFor();
+      await page.context().clearCookies();
+      await login(teacher);
+      await exact('Lịch dạy hôm nay').waitFor();
+      await duringLoad('**/v1/home', () => page.reload(), 'F051-loading', 'Đang tải trang chủ...');
+      await capture('F051', 'Toán cao cấp · MAT101.01');
+      await exact('Tất cả →').click();
+      await exact(names[1]).waitFor();
+      await capture('F052', '0 sinh viên · 0 bài chờ chấm');
+      const search = page.getByPlaceholder('Tìm lớp hoặc học phần');
+      await search.fill('PHY101');
+      await exact(names[0]).waitFor({ state: 'hidden' });
+      await exact(names[1]).waitFor();
+      await search.fill('');
+      await exact(names[0]).waitFor();
+      await exact('Học phần ⌄').click();
+      await exact('Toán cao cấp').click();
+      await exact(names[0]).waitFor();
+      await exact(names[1]).waitFor({ state: 'hidden' });
+      await exact('Tất cả').click();
+      await exact(names[1]).waitFor();
+      await page.getByLabel('Bộ lọc lớp', { exact: true }).click();
+      await exact('Lớp đã lưu trữ').click();
+      await capture('F052-archived', 'Xem lớp');
+      await exact('Đang dạy').click();
+      await exact('+ Tạo lớp mới').waitFor();
+
+      await page.context().clearCookies();
+      await login(creator);
+      await exact('Tạo lớp đầu tiên').click();
+      await page.getByPlaceholder('A201').fill('A201');
+      await button('Tạo lớp');
+      await capture('F053-error', 'Vui lòng nhập tên lớp.');
+      await page.getByLabel('Tên lớp', { exact: true }).fill(names[0]);
+      await button('Chọn học phần');
+      await page.getByLabel('Nhập tên học phần', { exact: true }).fill('Toán cao cấp');
+      await button('Dùng học phần này');
+      await exact('+ Thêm buổi học').click();
+      await exact('+ Thêm buổi học').click();
+      await exact('Thứ Ba').click();
+      await exact('Thứ Hai · Thứ Tư').waitFor();
+      await page.mouse.move(181, 300);
+      await page.mouse.wheel(0, -1000);
+      await page.waitForFunction(() => [...document.querySelectorAll('div')].every(el => !el.scrollTop));
+      await capture('F053', 'Thứ Hai · Thứ Tư');
+      const choose = page.waitForEvent('filechooser');
+      await page.getByLabel('Chọn ảnh bìa', { exact: true }).click();
+      // The original Figma resource is JPEG encoded despite its repository extension.
+      await (await choose).setFiles({
+        name: 'cover.jpg', mimeType: 'image/jpeg',
+        buffer: require('node:fs').readFileSync(resolve('assets/figma/lecturer-class-cover.png')),
+      });
+      await exact('Bỏ ảnh bìa').waitFor();
+      await page.route('**/v1/files/*/bytes', r => r.abort(), { times: 1 });
+      await button('Tạo lớp');
+      await exact('Thử tải lại ảnh bìa').click();
+      await exact('Tạo lớp thành công').waitFor();
+      const rows = await db.class.findMany({ where: { lecturerId: creator.id } });
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].name, names[0]);
+      assert.match(rows[0].scheduleText, /Thứ Hai.*Thứ Tư/);
+      assert.equal(await db.attachment.count({
+        where: { resourceId: rows[0].id, kind: 'cover', status: 'ready' },
+      }), 1);
+      await page.setViewportSize({ width: 390, height: 865 });
+      const picture = page.getByAltText('Ảnh bìa lớp', { exact: true });
+      await picture.waitFor();
+      assert.equal(await picture.evaluate(async img => {
+        await img.decode();
+        return img.naturalWidth > 0 && img.src.startsWith('data:image/jpeg');
+      }), true);
+      await capture('F054', rows[0].code);
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await exact('Sao chép').click();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), rows[0].code);
+      await exact('Vào lớp →').click();
+      await page.waitForURL(url => url.pathname.endsWith('/' + rows[0].id));
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    if (process.argv.includes('--lecturer')) {
+      await lecturer();
+      assert.deepEqual(errors, []);
+      return;
     }
     async function grades() {
       await page.context().clearCookies();
@@ -1303,6 +1444,7 @@ async function main() {
     await exact('Quá hạn').click();
     await capture('F031-overdue-empty', 'Không có bài quá hạn');
     await grades();
+    await lecturer();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

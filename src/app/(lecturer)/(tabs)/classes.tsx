@@ -1,3 +1,4 @@
+import { ClassCover } from '@/features/classes/components/ClassCover';
 import { Result } from '@/components/layout/Resource';
 import * as Clipboard from 'expo-clipboard';
 import { Button, SkeletonCard } from '@/components/ui';
@@ -6,10 +7,10 @@ import type { Course } from '@/features/classes/services';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, FolderOpen, Search } from 'lucide-react-native';
+import { Check, Book, Search } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
@@ -45,6 +46,9 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
   if (selectedYear !== 'Tất cả') params.set('semester', selectedYear);
   const query = useResource<Course[]>('/classes?' + params, !demo);
   const source = useResource<Course[]>('/classes?take=100', !demo);
+  const queue = useResource<{ byClass: Record<string, number> }>('/grading-queue?take=1', !demo && mode === 'active');
+  const empty = mode === 'active' && !search && !skip && selectedYear === 'Tất cả' &&
+    selectedSubject === 'Tất cả' && (demo ? scenario === 'empty' : query.data?.length === 0);
   const lecturerId = user?.role === 'lecturer' ? user.id : 'lec-1';
   const lecturerClasses = useMemo(
     () => classes.filter((c) => c.lecturerId === lecturerId),
@@ -78,11 +82,13 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
   };
   const changeMode = (next: typeof mode) => {
     setSkip(0);
+    setSelectedSubject('Tất cả');
+    setSelectedYear('Tất cả');
     setMode(next);
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
+    <ScreenContainer className="flex-1 bg-[#f8fafc]">
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 32 }}
@@ -90,7 +96,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
       >
         {/* NewAnchorCatalogHeader */}
         <View className="px-5 pt-4 gap-2">
-          <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center justify-between h-[21px]">
             <Text className="text-[12px] font-bold text-[#2563eb] tracking-wide">NÉT HỌC</Text>
             <View className="bg-[#7dd3fc] px-3 py-0.5 rounded-full">
               <Text className="text-[12px] font-bold text-[#0f172a]">Giảng viên</Text>
@@ -99,7 +105,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
           <Text className="text-[28px] font-bold text-[#0f172a] tracking-[-0.8px] leading-[32px]">
             {mode === 'active' ? 'Lớp đang dạy' : 'Lớp đã lưu trữ'}
           </Text>
-          <Text className="text-[14px] text-[#475569]">
+          <Text className="text-[14px] leading-[20px] text-[#475569]">
             Đồng hành cùng sinh viên, mỗi ngày.
           </Text>
         </View>
@@ -109,21 +115,22 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
           <View className="flex-row items-center gap-2.5">
             <View
               className={`flex-1 h-[48px] bg-white border border-[#e2e8f0] px-[14px] flex-row items-center gap-2.5 ${
-                mode === 'archived' ? 'rounded-full' : 'rounded-[12px]'
+                mode === 'archived' || empty ? 'rounded-full' : 'rounded-[12px]'
               }`}
             >
-              <Search size={20} color={NetHocColors.primary} />
+              {mode === 'active' && !empty && <Search size={20} color={NetHocColors.primary} />}
               <TextInput
                 value={search}
                 onChangeText={(value) => { setSkip(0); setSearch(value); }}
                 maxLength={160}
                 placeholder="Tìm lớp hoặc học phần"
-                placeholderTextColor={NetHocColors.textSecondary}
+                placeholderTextColor={empty || mode === 'archived' ? '#0f172a' : NetHocColors.textSecondary}
                 className="flex-1 text-[14px] text-[#0f172a]"
               />
             </View>
-            {mode === 'active' && (
+            {mode === 'active' && !empty && (
               <Pressable
+                accessibilityLabel="Bộ lọc lớp"
                 onPress={() => setFilterSheet('mode')}
                 className="w-[48px] h-[48px] rounded-[12px] overflow-hidden items-center justify-center"
               >
@@ -133,14 +140,15 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
           </View>
 
           {/* Filter Chips */}
-          {mode === 'active' ? (
+          {mode === 'active' && !empty ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
+              contentContainerStyle={{ gap: 8, alignItems: 'center', minHeight: 44 }}
             >
               <Pressable
                 onPress={() => {
+                  setSkip(0);
                   setSelectedSubject('Tất cả');
                   setSelectedYear('Tất cả');
                 }}
@@ -195,59 +203,54 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
                 </Text>
               </Pressable>
 
-              <Pressable
-                onPress={() => changeMode('archived')}
-                className="h-[36px] px-[14px] rounded-full items-center justify-center bg-white border border-[#e2e8f0]"
-              >
-                <Text className="text-[14px] font-medium text-[#475569]">Đã lưu trữ</Text>
-              </Pressable>
             </ScrollView>
           ) : (
-            <View className="flex-row gap-2">
-              <Pressable
-                onPress={() => changeMode('active')}
-                className="h-[36px] px-[14px] rounded-full items-center justify-center bg-white border border-[#e2e8f0]"
-              >
-                <Text className="text-[14px] font-medium text-[#475569]">Đang dạy</Text>
-              </Pressable>
-              <View className="h-[36px] px-[14px] rounded-full items-center justify-center bg-[#2563eb] border border-[#2563eb]">
-                <Text className="text-[14px] font-medium text-white">Đã lưu trữ</Text>
-              </View>
+            <View className="flex-row gap-2 min-h-[44px] items-center">
+              {(['active', 'archived'] as const).map((value) => (
+                <Pressable key={value} onPress={() => changeMode(value)}
+                  className={`h-[36px] px-[14px] rounded-full items-center justify-center border ${mode === value
+                    ? 'bg-[#2563eb] border-[#2563eb]' : 'bg-white border-[#e2e8f0]'}`}>
+                  <Text className={`text-[14px] font-medium ${mode === value ? 'text-white' : 'text-[#475569]'}`}>
+                    {value === 'active' ? 'Đang dạy' : 'Đã lưu trữ'}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           )}
 
+          {!demo && queue.error && mode === 'active' && <Result query={queue}>{() => null}</Result>}
           {/* Class List */}
           {!demo && query.error ? <Result query={query}>{() => null}</Result> : !demo && query.isLoading ? <SkeletonCard /> : filtered.length === 0 ? (
             <View className="bg-white rounded-[20px] p-6 items-center gap-3">
               <View className="w-11 h-11 rounded-[12px] bg-[#dbeafe] items-center justify-center">
-                <FolderOpen size={22} color={NetHocColors.primary} />
+                <Book size={22} color={NetHocColors.primary} />
               </View>
-              <Text className="text-[17px] font-bold text-[#0f172a] text-center">
-                {mode === 'active' ? 'Chưa có lớp học nào' : 'Chưa có lớp đã lưu trữ'}
+              <Text className="text-[17px] font-bold text-[#0f172a] w-full leading-[22px]">
+                {mode === 'active' ? empty ? 'Bạn chưa có lớp học nào' : 'Không tìm thấy lớp học' : 'Chưa có lớp đã lưu trữ'}
               </Text>
-              <Text className="text-[14px] text-[#475569] text-center leading-[20px]">
+              <Text className="text-[14px] text-[#475569] w-full leading-[20px]">
                 {mode === 'active'
-                  ? 'Tạo lớp học đầu tiên để bắt đầu quản lý bài giảng và sinh viên.'
+                  ? empty ? 'Tạo một lớp mới và chia sẻ mã lớp để kết nối sinh viên.' : 'Thử tìm tên khác hoặc thay đổi bộ lọc.'
                   : 'Các lớp sau khi lưu trữ sẽ xuất hiện tại đây để bạn tra cứu lại.'}
               </Text>
               {mode === 'active' && (
                 <Pressable
                   onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
-                  className="w-full h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center mt-1"
+                  className="w-full h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
                 >
-                  <Text className="text-[14px] font-semibold text-white">+ Tạo lớp mới</Text>
+                  <Text className="text-[14px] font-semibold text-white">+ Tạo lớp</Text>
                 </Pressable>
               )}
             </View>
           ) : (
-            <View className="gap-[18px]">
+            <View className={mode === 'archived' ? 'gap-[22px]' : 'gap-[18px]'}>
               {filtered.map((cls, idx) => {
                 const isArchived = mode === 'archived';
                 return (
                   <View key={cls.id} className="gap-2">
                     <View
-                      className={`rounded-[20px] p-[18px] h-[160px] flex-row items-center gap-3 ${
-                        isArchived ? 'bg-[#f1f5f9] opacity-70' : 'bg-white'
+                      className={`rounded-[20px] p-[18px] h-[160px] flex-row items-center gap-0.5 ${
+                        isArchived ? 'bg-[#f1f5f9] opacity-65' : 'bg-white'
                       }`}
                     >
                       <View className="flex-1 h-full justify-between">
@@ -255,7 +258,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
                           className="text-[17px] font-bold text-[#0f172a] leading-[22px]"
                           numberOfLines={2}
                         >
-                          {cls.code} – {cls.name}
+                          {cls.name}
                         </Text>
                         <Pressable
                           onPress={() =>
@@ -273,16 +276,16 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
                           </Text>
                         </Pressable>
                       </View>
-                      <Image
-                        source={idx % 2 === 0 ? COVER_1 : COVER_2}
+                      <ClassCover coverId={"coverId" in cls ? cls.coverId : null}
+                        source={isArchived && idx % 2 ? COVER_2 : COVER_1}
                         style={{ flex: 1, height: 124, borderRadius: 12 }}
                         contentFit="cover"
                       />
                     </View>
-                    <Text className="px-[18px] text-[12px] text-[#475569]">
+                    <Text className={`text-[12px] leading-[17px] text-[#475569] ${isArchived ? '' : 'px-[18px] min-h-[31px]'}`}>
                       {isArchived
-                        ? `Đã lưu trữ · ${cls.semester} · ${cls.studentCount} sinh viên`
-                        : `${cls.studentCount} sinh viên${demo ? ` · ${idx === 0 ? 5 : 7} bài chờ chấm` : ''}`}
+                        ? `Đã lưu trữ · Năm học ${cls.semester} · ${cls.studentCount} sinh viên`
+                        : `${cls.studentCount} sinh viên · ${demo ? (idx === 0 ? 5 : 7) : queue.data ? queue.data.byClass[cls.id] ?? 0 : '—'} bài chờ chấm`}
                     </Text>
                   </View>
                 );
@@ -290,11 +293,14 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
             </View>
           )}
 
+          {mode === 'archived' && filtered.length > 0 && <Text className="p-3 bg-[#f1f5f9] rounded-[12px] text-[14px] text-[#475569]">
+            Lớp đã lưu trữ chỉ để xem lại. Dữ liệu học tập vẫn được giữ nguyên.
+          </Text>}
           {!demo && skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}
           {!demo && query.data?.length === 50 && <Button variant="ghost" label="Trang sau" onPress={() => setSkip(skip + 50)} />}
 
           {/* Create Class CTA + Suggestion Banner (active mode) */}
-          {mode === 'active' && (
+          {mode === 'active' && filtered.length > 0 && (
             <>
               <Pressable
                 onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
@@ -421,6 +427,6 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
           )}
         </View>
       </BottomSheet>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }

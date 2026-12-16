@@ -1,3 +1,4 @@
+import { privateImage } from '@/services/storage/privateImage';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import * as Picker from 'expo-image-picker';
@@ -21,23 +22,7 @@ export function useProfilePhoto() {
         '/files/avatar/' + owner + '/list',
       );
       if (!data[0]) return null;
-      const file = await apiClient.post<ApiResponse<{ path: string }>>(
-        '/files/' + data[0].id + '/ticket',
-        {},
-      );
-      const { accessToken, user } = useAuthStore.getState();
-      if (user?.id !== owner || !accessToken) throw Error('Session changed');
-      const response = await fetch(APP_CONFIG.apiBaseUrl + file.data.path, {
-        headers: { Authorization: 'Bearer ' + accessToken },
-      });
-      if (!response.ok) throw Error('Image unavailable');
-      const blob = await response.blob();
-      return new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(Error('Image unavailable'));
-        reader.readAsDataURL(blob);
-      });
+      return privateImage(data[0].id, owner);
     },
   });
   const upload = useMutation({

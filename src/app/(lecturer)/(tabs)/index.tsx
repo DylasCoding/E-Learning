@@ -1,21 +1,21 @@
+import { ClassCover } from '@/features/classes/components/ClassCover';
 import { useClasses, useHome } from '@/features/classes/services';
 import { useResource } from '@/services/api/resources';
 import { Result } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { GraduationCap, Sparkles, X } from 'lucide-react-native';
+import { Book } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { useProfilePhoto } from '@/features/profile/useProfilePhoto';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 import { useAuthStore, useDevScenarioStore } from '@/store';
 
 const CLASS_COVER_IMG = require('../../../../assets/figma/lecturer-class-cover.png');
-const BELL_ICON = require('../../../../assets/figma/icon-bell.svg');
 const PENCIL_BLUE_ICON = require('../../../../assets/figma/tab-pencil-blue.svg');
 const CALENDAR_BLUE_ICON = require('../../../../assets/figma/icon-calendar-blue.svg');
 
@@ -57,7 +57,7 @@ export default function LecturerHomeScreen() {
   const home = useHome(!demo);
   const owned = useClasses('', 0, false, !demo);
   const unread = useResource<number>('/notifications/unread', !demo);
-  const queue = useResource<{ total: number }>('/grading-queue?take=1', !demo);
+  const queue = useResource<{ total: number; byClass: Record<string, number>; gradedByClass: Record<string, number> }>('/grading-queue?take=1', !demo);
   const user = useAuthStore((s) => s.user);
   const scenario = useDevScenarioStore((s) => s.scenario);
   const classes = useMockDbStore((s) => s.classes);
@@ -66,7 +66,7 @@ export default function LecturerHomeScreen() {
   const notifications = useMockDbStore((s) => s.notifications);
 
   const [slowFinished, setSlowFinished] = useState(false);
-  const [welcomeToastVisible, setWelcomeToastVisible] = useState(true);
+  const { photo } = useProfilePhoto();
 
   useEffect(() => {
     if (!demo || scenario !== 'slow') return;
@@ -92,18 +92,18 @@ export default function LecturerHomeScreen() {
   const pendingGradingCount = demo ? Math.max(
     12, lecturerAssignments.reduce((sum, a) => sum + (a.status === 'graded' ? 0 : a.submittedCount), 0),
   ) : queue.data?.total ?? '—';
-  const [timestamp] = useState(Date.now);
+  const timestamp = home.dataUpdatedAt;
   const time = (date: string) => new Date(date).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
   const schedule = demo ? TODAY_SCHEDULE : (home.data?.meetings ?? []).map((m) => ({
     id: m.id, classId: m.classId, title: m.title, done: Date.parse(m.endsAt) <= timestamp,
     time: time(m.startsAt) + '–' + time(m.endsAt),
-    detail: [m.class.name, m.class.room].filter(Boolean).join(' · '),
+    detail: [m.class.room && (/^phòng /i.test(m.class.room) ? m.class.room : 'Phòng ' + m.class.room), m.agenda || m.class.name].filter(Boolean).join(' · '),
   }));
   const finished = demo ? (isEmpty ? 0 : 2) : schedule.filter((m) => m.done).length;
   const planned = demo ? (isEmpty ? 0 : 4) : schedule.length;
   const progress = planned ? Math.round((100 * finished) / planned) : 0;
 
-  const lecturerFullName = user?.role === 'lecturer' ? user.fullName : 'ThS. Trần Quốc Bảo';
+  const lecturerFullName = user?.fullName ?? '';
   const nameWords = lecturerFullName.replace(/^(ThS\.|TS\.|PGS\.|GS\.|GV)\s*/i, '').trim().split(/\s+/);
   const lastName = nameWords[nameWords.length - 1] || 'Bảo';
   const greetingName = demo ? `thầy ${lastName}` : lecturerFullName;
@@ -114,68 +114,43 @@ export default function LecturerHomeScreen() {
     .toUpperCase();
 
   const recentClass = activeClasses[0];
+  const graded = queue.data?.gradedByClass[recentClass?.id] ?? 0;
+  const submitted = graded + (queue.data?.byClass[recentClass?.id] ?? 0);
+  const gradedPercent = demo ? 70 : submitted ? Math.round(100 * graded / submitted) : null;
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <ScreenContainer className="flex-1 bg-white">
       <View className="flex-1 bg-[#f8fafc] relative">
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingBottom: 112 }}
           showsVerticalScrollIndicator={false}
         >
-          {/* F051 Empty welcome toast overlay */}
-          {isEmpty && welcomeToastVisible && (
-            <View className="px-5 pt-3 bg-white">
-              <View className="bg-white border border-[#e2e8f0] rounded-[12px] p-4 flex-row items-start gap-3">
-                <View className="w-11 h-11 rounded-[12px] bg-[#dbeafe] items-center justify-center">
-                  <Sparkles size={22} color={NetHocColors.primary} />
-                </View>
-                <View className="flex-1 gap-1">
-                  <Text className="text-[14px] font-semibold text-[#2563eb]">
-                    Chào mừng {greetingName} đến với Nét Học!
-                  </Text>
-                  <Text className="text-[13px] text-[#475569] leading-[18px]">
-                    Tạo lớp đầu tiên để bắt đầu hành trình dạy học.
-                  </Text>
-                </View>
-                <Pressable onPress={() => setWelcomeToastVisible(false)} hitSlop={8}>
-                  <X size={16} color={NetHocColors.textSecondary} />
-                </Pressable>
-              </View>
-            </View>
-          )}
-
           {/* Teacher Welcome Header + Surface Transition */}
           <View className="bg-white relative">
             <View className="absolute bottom-0 left-0 right-0 h-[44px] bg-[#f8fafc]" />
 
-            <View className="px-5 pt-3 pb-4 flex-row items-center justify-between">
+            <View className="px-5 pt-[16px] pb-[16px] flex-row items-center justify-between">
               <View className="flex-1 pr-3">
-                <Text className="text-[24px] font-bold text-[#0f172a] leading-[32px]">
+                <Text className="text-[24px] font-bold text-[#0f172a] leading-[34px]">
                   Xin chào, {greetingName}!
                 </Text>
-                <Text className="text-[14px] text-[#0f172a] mt-0.5">
+                <Text className="text-[14px] text-[#0f172a] mt-1 leading-[20px]">
                   Một ngày dạy học thật ý nghĩa.
                 </Text>
               </View>
 
               <View className="flex-row items-center gap-2">
                 <Pressable
+                  accessibilityLabel={`Thông báo (${unreadNotiCount})`}
                   onPress={() => router.push(ROUTES.SHARED.NOTIFICATIONS)}
-                  className="w-10 h-10 rounded-full items-center justify-center relative"
+                  onLongPress={() => router.push(ROUTES.LECTURER_TABS.PROFILE)}
+                  className="w-[40px] h-[40px] rounded-full bg-[#dbeafe] items-center justify-center"
                 >
-                  <Image source={BELL_ICON} style={{ width: 22, height: 22 }} contentFit="contain" />
-                  {unreadNotiCount > 0 && (
-                    <View className="w-2 h-2 rounded-full bg-[#2563eb] absolute top-2 right-2" />
-                  )}
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push(ROUTES.LECTURER_TABS.PROFILE)}
-                  className="w-[38px] h-[38px] rounded-full bg-[#dbeafe] border border-[#bfdbfe] items-center justify-center"
-                >
-                  <Text className="text-[13px] font-bold text-[#2563eb]">
-                    {avatarInitials}
-                  </Text>
+                  {photo.data ? <Image source={{ uri: photo.data }} cachePolicy="none"
+                    style={{ width: 40, height: 40, borderRadius: 20 }} /> :
+                    <Text className="text-[13px] font-bold text-[#2563eb]">{avatarInitials}</Text>}
+                  {unreadNotiCount > 0 && <View className="absolute top-0 right-0 w-2 h-2 rounded-full bg-primary" />}
                 </Pressable>
               </View>
             </View>
@@ -184,7 +159,7 @@ export default function LecturerHomeScreen() {
             <View className="px-5">
               <Pressable
                 onPress={() => router.push(ROUTES.SHARED.CALENDAR)}
-                className="bg-white rounded-[20px] p-[18px] h-[100px] justify-between"
+                className="bg-white rounded-[20px] px-[18px] pt-[18px] pb-[10px] min-h-[98px] justify-between"
                 style={{
                   shadowColor: '#0f172a',
                   shadowOpacity: 0.05,
@@ -200,10 +175,10 @@ export default function LecturerHomeScreen() {
 
                 <View className="flex-row items-baseline gap-1">
                   <Text className="text-[24px] font-bold text-[#0f172a] leading-[30px]">
-                    {finished}
+                    {loading || home.error ? '—' : finished}
                   </Text>
                   <Text className="text-[12px] text-[#475569]">
-                    {planned ? '/ ' + planned + ' tiết' : 'tiết'}
+                    {loading || home.error ? '/ — tiết' : planned ? '/ ' + planned + ' tiết' : 'tiết'}
                   </Text>
                 </View>
 
@@ -219,14 +194,25 @@ export default function LecturerHomeScreen() {
 
           {/* Body Content */}
           {!demo && home.error ? <Result query={home}>{() => null}</Result> : loading ? (
-            <View className="px-5 pt-5 gap-4">
-              <Skeleton className="h-12 w-full rounded-[12px]" />
-              <Skeleton className="h-12 w-full rounded-[12px]" />
-              <Skeleton className="h-24 w-full rounded-[20px]" />
-              <Skeleton className="h-40 w-full rounded-[20px]" />
+            <View className="px-5 pt-5 gap-[18px]">
+              <View className="flex-row items-center gap-2">
+                <ActivityIndicator size={14} color={NetHocColors.primary} />
+                <Text className="text-[12px] leading-[17px] text-[#475569]">Đang tải trang chủ...</Text>
+              </View>
+              {[0, 1, 2, 3].map((n) => (
+                <View key={n} className="bg-white rounded-[16px] p-5 gap-4 flex-row items-center">
+                  <View className="w-14 h-14 rounded-[12px] bg-[#f1f5f9]" />
+                  <View className="flex-1 gap-2">
+                    <View className="w-4/5 h-3 rounded-full bg-[#e2e8f0]" />
+                    <View className="h-2 rounded-full bg-[#f1f5f9]" />
+                    <View className="w-1/2 h-2 rounded-full bg-[#f1f5f9]" />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : isEmpty ? (
             <View className="px-5 pt-5 gap-[22px]">
+              <View className="h-[50px] bg-[#dbeafe] rounded-[12px]" />
               {/* Class Cover Hero */}
               <View className="h-[172px] rounded-[20px] overflow-hidden bg-[#dbeafe] relative">
                 <Image
@@ -234,8 +220,8 @@ export default function LecturerHomeScreen() {
                   style={{ width: '100%', height: '100%', position: 'absolute' }}
                   contentFit="cover"
                 />
-                <View className="bg-[#dbeafe] w-[188px] h-full pl-5 pr-3 py-6 justify-between rounded-r-[20px]">
-                  <View className="self-start bg-[#7dd3fc] px-3 py-1.5 rounded-full">
+                <View className="bg-[#dbeafe] w-[182px] h-full pl-5 pr-2 py-6 justify-between rounded-r-[20px]">
+                  <View className="self-start bg-[#7dd3fc] px-2.5 py-1.5 rounded-full">
                     <Text className="text-[12px] font-bold text-[#0f172a]">
                       Bắt đầu cùng Nét Học
                     </Text>
@@ -249,17 +235,17 @@ export default function LecturerHomeScreen() {
               {/* Empty state card */}
               <View className="bg-white rounded-[20px] p-6 items-center gap-3">
                 <View className="w-11 h-11 rounded-[12px] bg-[#dbeafe] items-center justify-center">
-                  <GraduationCap size={22} color={NetHocColors.primary} />
+                  <Book size={22} color={NetHocColors.primary} />
                 </View>
-                <Text className="text-[17px] font-bold text-[#0f172a] w-full text-center">
+                <Text className="text-[17px] font-bold text-[#0f172a] w-full leading-[22px]">
                   Sẵn sàng cho hành trình mới?
                 </Text>
-                <Text className="text-[14px] text-[#475569] leading-[20px] w-full text-center">
+                <Text className="text-[14px] text-[#475569] leading-[20px] w-full">
                   Tạo lớp để mời sinh viên, chia sẻ bài học và theo dõi tiến bộ mỗi ngày.
                 </Text>
                 <Pressable
                   onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
-                  className="w-full h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center mt-1"
+                  className="w-full h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
                 >
                   <Text className="text-[14px] font-semibold text-white">Tạo lớp đầu tiên</Text>
                 </Pressable>
@@ -271,13 +257,13 @@ export default function LecturerHomeScreen() {
               <View className="gap-2">
                 <Pressable
                   onPress={() => router.push(ROUTES.LECTURER_TABS.GRADING)}
-                  className="bg-[#dbeafe] h-[48px] rounded-[12px] pl-[14px] pr-1 flex-row items-center gap-[10px]"
+                  className="bg-[#dbeafe] h-[48px] rounded-[12px] pl-[14px] pr-[14px] flex-row items-center gap-[10px]"
                 >
-                  <Image source={PENCIL_BLUE_ICON} style={{ width: 22, height: 22 }} contentFit="contain" />
+                  <Image source={PENCIL_BLUE_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
                   <Text className="flex-1 text-[14px] font-bold text-[#0f172a]">
                     bài chờ chấm
                   </Text>
-                  <View className="bg-white min-w-[44px] h-[40px] px-2.5 rounded-full items-center justify-center">
+                  <View className="bg-white min-w-[44px] h-[40px] px-1 rounded-full items-center justify-center">
                     <Text className="text-[16px] font-bold text-[#2563eb]">
                       {pendingGradingCount} →
                     </Text>
@@ -286,13 +272,13 @@ export default function LecturerHomeScreen() {
 
                 <Pressable
                   onPress={() => router.push(ROUTES.LECTURER_CLASS.LEAVE_APPROVALS)}
-                  className="bg-[#dbeafe] h-[48px] rounded-[12px] pl-[14px] pr-1 flex-row items-center gap-[10px]"
+                  className="bg-[#dbeafe] h-[48px] rounded-[12px] pl-[14px] pr-[14px] flex-row items-center gap-[10px]"
                 >
-                  <Image source={CALENDAR_BLUE_ICON} style={{ width: 22, height: 22 }} contentFit="contain" />
+                  <Image source={CALENDAR_BLUE_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
                   <Text className="flex-1 text-[14px] font-bold text-[#0f172a]">
                     đơn xin nghỉ chờ duyệt
                   </Text>
-                  <View className="bg-white min-w-[44px] h-[40px] px-2.5 rounded-full items-center justify-center">
+                  <View className="bg-white min-w-[44px] h-[40px] px-1 rounded-full items-center justify-center">
                     <Text className="text-[16px] font-bold text-[#2563eb]">
                       {pendingLeavesCount} →
                     </Text>
@@ -302,7 +288,7 @@ export default function LecturerHomeScreen() {
 
               {/* Daily Teaching Plan */}
               <View className="gap-3">
-                <Text className="text-[19px] font-bold text-[#0f172a]">Lịch dạy hôm nay</Text>
+                <Text className="leading-[23px] text-[19px] font-bold text-[#0f172a]">Lịch dạy hôm nay</Text>
 
                 {!schedule.length && <Text className="text-[13px] text-ink-secondary">Hôm nay chưa có buổi học.</Text>}
                 {schedule.map((item) => (
@@ -314,9 +300,9 @@ export default function LecturerHomeScreen() {
                         params: { id: item.classId },
                       })
                     }
-                    className="bg-white rounded-[20px] p-3 gap-1.5"
+                    className="bg-white rounded-[20px] p-3 gap-2"
                   >
-                    <View className="flex-row items-center gap-3 min-h-[36px]">
+                    <View className="flex-row items-center gap-3 min-h-[44px]">
                       <ProgressRing progress={item.done ? 0.5 : 0.25} />
                       <Text
                         className="flex-1 text-[14px] text-[#0f172a]"
@@ -326,7 +312,7 @@ export default function LecturerHomeScreen() {
                       </Text>
                       <Text className="text-[12px] text-[#475569]">{item.time}</Text>
                     </View>
-                    <Text className="text-[12px] text-[#475569]">{item.detail}</Text>
+                    <Text className="text-[12px] text-[#475569] leading-[17px]">{item.detail}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -334,7 +320,7 @@ export default function LecturerHomeScreen() {
               {/* Recent Classes */}
               {recentClass && (
                 <View className="gap-2.5">
-                  <View className="flex-row items-center justify-between h-[36px]">
+                  <View className="flex-row items-center justify-between h-[44px]">
                     <Text className="text-[19px] font-bold text-[#0f172a]">Lớp gần đây</Text>
                     <Pressable onPress={() => router.push(ROUTES.LECTURER_TABS.CLASSES)}>
                       <Text className="text-[14px] font-semibold text-[#2563eb]">Tất cả →</Text>
@@ -348,7 +334,7 @@ export default function LecturerHomeScreen() {
                           className="text-[17px] font-bold text-[#0f172a] leading-[22px]"
                           numberOfLines={2}
                         >
-                          {recentClass.code} – {recentClass.name}
+                          {recentClass.name}
                         </Text>
                         <Pressable
                           onPress={() =>
@@ -363,7 +349,7 @@ export default function LecturerHomeScreen() {
                         </Pressable>
                       </View>
 
-                      <Image
+                      <ClassCover coverId={"coverId" in recentClass ? recentClass.coverId : null}
                         source={CLASS_COVER_IMG}
                         style={{ flex: 1, height: 124, borderRadius: 12 }}
                         contentFit="cover"
@@ -374,10 +360,10 @@ export default function LecturerHomeScreen() {
                       {recentClass.studentCount} sinh viên
                     </Text>
 
-                    {demo && <View className="gap-1.5">
-                      <Text className="text-[12px] text-[#475569]">Đã chấm 70%</Text>
+                    {gradedPercent !== null && <View className="gap-1.5">
+                      <Text className="text-[12px] text-[#475569]">Đã chấm {gradedPercent}%</Text>
                       <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
-                        <View className="h-full rounded-full bg-[#2563eb] w-[70%]" />
+                        <View className="h-full rounded-full bg-[#2563eb]" style={{ width: `${gradedPercent}%` }} />
                       </View>
                     </View>}
                   </View>
@@ -388,10 +374,11 @@ export default function LecturerHomeScreen() {
         </ScrollView>
 
         {/* FAB + Create class */}
-        {!isEmpty && (
+        {!loading && !isEmpty && (
           <Pressable
             onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
-            className="absolute right-5 bottom-5 w-[52px] h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+            accessibilityLabel="Tạo lớp học"
+            className="absolute right-5 bottom-1 w-[52px] h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
             style={{
               shadowColor: '#2563eb',
               shadowOpacity: 0.28,
@@ -404,6 +391,6 @@ export default function LecturerHomeScreen() {
           </Pressable>
         )}
       </View>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }

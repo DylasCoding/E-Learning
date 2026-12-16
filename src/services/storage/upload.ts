@@ -3,7 +3,7 @@ import { apiClient } from '@/services/api/client';
 import type { ApiResponse } from '@/types';
 
 export async function uploadAttachment(
-  input: { kind: 'essayDraft' | 'avatar' | 'lesson' | 'message' | 'leave' | 'submission' | 'announcement' | 'meeting'; resourceId: string; requestId: string },
+  input: { kind: 'cover' | 'essayDraft' | 'avatar' | 'lesson' | 'message' | 'leave' | 'submission' | 'announcement' | 'meeting'; resourceId: string; requestId: string },
   form: FormData,
   session: () => { accessToken: string | null; user?: { id: string } | null },
   onRequest?: (request: XMLHttpRequest) => void,

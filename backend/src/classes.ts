@@ -100,7 +100,22 @@ export class Classes {
     }
     throw new ConflictException();
   }
-  @Get() list(@Me() u: Actor, @Query() query: unknown) {
+  private async withCovers<T extends { id: string }>(classes: T[]) {
+    if (!classes.length) return [];
+    const covers = await this.db.attachment.findMany({
+      where: {
+        resourceId: { in: classes.map((c) => c.id) },
+        kind: "cover",
+        status: "ready",
+      },
+      select: { id: true, resourceId: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      distinct: ["resourceId"],
+    });
+    const ids = new Map(covers.map((file) => [file.resourceId, file.id]));
+    return classes.map((c) => ({ ...c, coverId: ids.get(c.id) ?? null }));
+  }
+  @Get() async list(@Me() u: Actor, @Query() query: unknown) {
     const { search, archived, subject, semester, ...pagination } = parse(
       z.strictObject({
         ...page,
@@ -111,7 +126,7 @@ export class Classes {
       }),
       query,
     );
-    return this.db.class.findMany({
+    const classes = await this.db.class.findMany({
       ...pagination,
       where: {
         ...scope(u),
@@ -167,6 +182,7 @@ export class Classes {
       },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     });
+    return this.withCovers(classes);
   }
   @Get("requests") requests(@Me() u: Actor) {
     requireRole(u, "student");
@@ -211,8 +227,9 @@ export class Classes {
     const code = joinCode(body);
     return this.db.$transaction((tx) => joinClass(tx, u.id, code));
   }
-  @Get(":id") detail(@Me() u: Actor, @Param("id") cid: string) {
-    return access(this.db, u, cid);
+  @Get(":id") async detail(@Me() u: Actor, @Param("id") cid: string) {
+    const cls = await access(this.db, u, cid);
+    return (await this.withCovers([cls]))[0];
   }
   @Patch(":id") update(
     @Me() u: Actor,

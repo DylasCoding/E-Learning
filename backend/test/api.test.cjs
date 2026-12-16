@@ -472,12 +472,14 @@ test("targeted essay, retry and graded revision", async () => {
   const queue = () => api("grading-queue?classId=" + clsId, null, x);
   assert.equal((await queue()).rows[0].id, s.id);
   assert.equal((await queue()).total, 1);
+  assert.equal((await queue()).byClass[clsId], 1);
   await api("grading-queue", null, a, 403);
   await api("grading-queue?classId=" + clsId, null, y, 404);
   const grade = { score: 8, feedback: "Good" };
   await api(target + "/grade", grade, y, 404);
   await api(target + "/grade", { ...grade, score: 11 }, x, 400);
   await api(target + "/grade", grade, x);
+  assert.equal((await queue()).gradedByClass[clsId], 1);
   assert.deepEqual((await api(path, null, a)).submissions[0].grades, []);
   assert.equal((await queue()).total, 0);
   const workList = () => api(root + "/assignments", null, a);
@@ -869,7 +871,27 @@ test("published class files respect owner, schedule and membership", async () =>
     await api(list, null, a, item === later ? 404 : 200);
     await api("files/" + file.id + "/ticket", {}, a, item === later ? 404 : 201);
   }
+  const resourceId = root.split("/")[1];
+  const cover = { kind: "cover", resourceId, requestId: randomUUID() };
+  await api("files", cover, a, 403);
+  const file = await api("files", cover, x);
+  async function send(bytes, type) {
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type }), "cover.png");
+    return (await fetch(url + "/v1/files/" + file.id + "/bytes", {
+      method: "POST", body: form, headers: {authorization: "Bearer " + x},
+    })).status;
+  }
+  assert.equal(await send("%PDF-1.4 %%EOF", "application/pdf"), 415);
+  assert.equal(await send(Buffer.alloc(10485761), "image/png"), 413);
+  assert.equal((await api(root, null, a)).coverId, null);
+  assert.equal(await send(fs.readFileSync("../assets/images/favicon.png"), "image/png"), 201);
+  assert.equal((await api(root, null, a)).coverId, file.id);
+  assert.equal((await api("classes", null, x)).find(c => c.id === resourceId).coverId, file.id);
+  await api("files/" + file.id + "/ticket", {}, a);
+  await api("files/" + file.id + "/ticket", {}, b, 404);
   await api(root + "/leave", {}, a);
+  await api("files/" + file.id + "/ticket", {}, a, 404);
   await api("files/meeting/" + meeting.id + "/list", null, a, 404);
   await api("files/announcement/" + visible.id + "/list", null, a, 404);
 });

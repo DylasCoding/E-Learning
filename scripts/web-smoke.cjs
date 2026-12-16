@@ -246,7 +246,8 @@ async function main() {
     await screenshot(x, 'F053-current');
     await click(x, 'Chọn học phần');
     await screenshot(x, 'F053-subject-current');
-    await click(x, 'UX/UI Design');
+    await x.getByLabel('Nhập tên học phần', { exact: true }).fill('UX/UI Design');
+    await button(x, 'Dùng học phần này');
     await click(x, 'Tạo lớp');
     await x.getByText('Tạo lớp thành công', { exact: true }).waitFor();
     const code = await x.getByLabel('Mã lớp', { exact: true }).innerText();

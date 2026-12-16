@@ -1,3 +1,4 @@
+import { ClassCover } from './ClassCover';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -124,7 +125,7 @@ export function StudentBoard() {
     } : undefined} />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 20 }}>
       <Result query={course}>{(c) => <>
-        <Image source={confirm ? require('@/assets/figma/lecturer-class-cover.png') : require('@/assets/figma/class-cover-1.png')}
+        <ClassCover coverId={c.coverId} source={confirm ? require('@/assets/figma/lecturer-class-cover.png') : require('@/assets/figma/class-cover-1.png')}
           style={{ width: '100%', height: 148, borderRadius: 20 }} contentFit="cover" />
         <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">{c.name}</Text>
         <Text className="text-[14px] leading-[20px] text-ink-secondary">GV {c.lecturer.fullName} · {c._count.enrollments} sinh viên</Text>

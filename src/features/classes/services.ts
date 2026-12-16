@@ -2,6 +2,7 @@ import { useResource } from '@/services/api/resources';
 export type Course = {
   id: string;
   name: string;
+  coverId?: string | null;
   subject: string;
   semester: string;
   lecturer: { id: string; fullName: string };

@@ -1,3 +1,4 @@
+import { ClassCover } from '@/features/classes/components/ClassCover';
 import { EmptyClassCard } from '@/features/classes/components/StudentBoard';
 import { useClasses } from '@/features/classes/services';
 import { useResource, useWrite } from '@/services/api/resources';
@@ -161,7 +162,7 @@ function ClassCatalog({ initiallyArchived, afterLeave }: { initiallyArchived: bo
                       })
                     }
                     className="gap-3 rounded-[20px] bg-surface p-4 active:opacity-90">
-                    <Image
+                    <ClassCover coverId={"coverId" in cls ? cls.coverId : null}
                       source={afterLeave && tab === 'active' && index === 1 ? require('@/assets/figma/class-cover-2.png') : CLASS_COVER}
                       style={{ width: '100%', height: 104, borderRadius: 12 }}
                       contentFit="cover"

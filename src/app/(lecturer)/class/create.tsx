@@ -1,13 +1,17 @@
-import { useWrite } from '@/services/api/resources';
+import { useMutation } from '@tanstack/react-query';
+import * as Crypto from 'expo-crypto';
+import * as Picker from 'expo-image-picker';
+import { uploadAttachment } from '@/services/storage/upload';
+import { useResource, useWrite } from '@/services/api/resources';
 import { errorMessage } from '@/services/api/query';
 import type { Course } from '@/features/classes/services';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Calendar, Check, ChevronDown, Clock, CloudUpload } from 'lucide-react-native';
+import { Calendar, Check, Clock, X } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
@@ -15,11 +19,13 @@ import { useMockDbStore } from '@/mocks/db';
 import { useAuthStore, useToastStore } from '@/store';
 
 const COVER_SAMPLE = require('../../../../assets/figma/lecturer-class-cover.png');
-const BACK_ICON = require('../../../../assets/figma/icon-back.svg');
+const BACK_ICON = require('@/assets/figma/class-back.svg');
 const MORE_ICON = require('../../../../assets/figma/icon-more-vertical.svg');
 
-const SUBJECT_OPTIONS = ['UX/UI Design', 'Mobile Development', 'Database Systems', 'Software Engineering'];
-const YEAR_OPTIONS = ['2026–2027', '2025–2026', 'HK2 · 2026–2027'];
+const DEMO_SUBJECTS = ['Toán cao cấp', 'Vật lý đại cương', 'UX/UI Design', 'Mobile Development', 'Database Systems', 'Software Engineering'];
+const current = new Date();
+const academicYear = current.getFullYear() - Number(current.getMonth() < 7);
+const YEAR_OPTIONS = [0, -1, 1].map((n) => `${academicYear + n}–${academicYear + n + 1}`);
 const DAY_OPTIONS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const SLOT_OPTIONS = ['07:30–08:15', '09:20–10:05', '13:30–15:00', '18:00–19:30'];
 
@@ -34,14 +40,52 @@ export default function LecturerCreateClassScreen() {
   const user = useAuthStore((s) => s.user);
   const createClass = useMockDbStore((s) => s.createClass);
   const showToast = useToastStore((s) => s.show);
-  const showPreset = useToastStore((s) => s.showPreset);
+  const [cover, setCover] = useState<Picker.ImagePickerAsset>();
+  const [createdId, setCreatedId] = useState('');
+  const finish = (id: string) => {
+    router.replace({ pathname: ROUTES.LECTURER_CLASS.CREATE_SUCCESS, params: { id } });
+  };
+  const upload = useMutation({
+    mutationFn: async ({ id, requestId }: { id: string; requestId: string }) => {
+      if (!cover || !user || useAuthStore.getState().user?.id !== user.id) throw Error('Session changed');
+      const form = new FormData();
+      form.append('file', cover.file ?? ({
+        uri: cover.uri, name: cover.fileName ?? 'cover.jpg', type: cover.mimeType ?? 'image/jpeg',
+      } as unknown as Blob));
+      await uploadAttachment({ kind: 'cover', resourceId: id, requestId }, form, useAuthStore.getState);
+      return id;
+    },
+    onSuccess: (id) => {
+      if (user?.id === useAuthStore.getState().user?.id) finish(id);
+    },
+  });
+  const pickCover = async () => {
+    try {
+      const result = await Picker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (result.canceled) return;
+      const file = result.assets[0];
+      if ((file.fileSize ?? 0) > 10 * 1024 * 1024 ||
+          (file.mimeType && !['image/jpeg', 'image/png'].includes(file.mimeType))) {
+        showToast('Chọn ảnh JPG hoặc PNG tối đa 10 MB.', 'error');
+        return;
+      }
+      setCover(file);
+    } catch {
+      showToast('Không thể chọn ảnh bìa. Hãy thử lại.', 'error');
+    }
+  };
   const save = useWrite<Course>('/classes', (created) => {
-    router.replace({ pathname: ROUTES.LECTURER_CLASS.CREATE_SUCCESS, params: { id: created.id } });
+    setCreatedId(created.id);
+    if (cover) upload.mutate({ id: created.id, requestId: Crypto.randomUUID() });
+    else finish(created.id);
   });
 
   const [name, setName] = useState(demo ? 'Thiết kế Hệ thống Giao diện UX02' : '');
   const [subject, setSubject] = useState(demo ? 'UX/UI Design' : '');
-  const [year, setYear] = useState('2026–2027');
+  const [customSubject, setCustomSubject] = useState('');
+  const existing = useResource<Course[]>('/classes?take=100', !demo);
+  const subjects = demo ? DEMO_SUBJECTS : [...new Set(existing.data?.map((c) => c.subject))];
+  const [year, setYear] = useState(YEAR_OPTIONS[0]);
   const [room, setRoom] = useState(demo ? 'B204' : '');
   const [hasCover, setHasCover] = useState(false);
   const [allowSelfJoin, setAllowSelfJoin] = useState(false);
@@ -53,6 +97,12 @@ export default function LecturerCreateClassScreen() {
   const [errors, setErrors] = useState<{ name?: string; subject?: string }>({});
   const [pickerSheet, setPickerSheet] = useState<'subject' | 'year' | null>(null);
 
+  const chooseSubject = (value: string) => {
+    setSubject(value.trim());
+    setErrors((old) => ({ ...old, subject: undefined }));
+    setPickerSheet(null);
+    setCustomSubject('');
+  };
   const hasError = Boolean(errors.name || errors.subject);
 
   const handleCycleScheduleDay = (id: string) => {
@@ -78,7 +128,7 @@ export default function LecturerCreateClassScreen() {
   const handleAddSession = () => {
     setSchedules((prev) => [
       ...prev,
-      { id: `r-${Date.now()}`, day: 'Thứ Sáu', time: '09:20–10:05' },
+      { id: `r-${Date.now()}`, day: DAY_OPTIONS.find((d) => !prev.some((r) => r.day === d)) ?? DAY_OPTIONS[0], time: SLOT_OPTIONS[0] },
     ]);
   };
 
@@ -89,7 +139,6 @@ export default function LecturerCreateClassScreen() {
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      showPreset('required');
       return;
     }
 
@@ -128,7 +177,7 @@ export default function LecturerCreateClassScreen() {
   const scheduleDaysHeading = schedules.map((s) => s.day).join(' · ');
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <ScreenContainer className="flex-1 bg-white" bottomSafeArea>
       {/* Teacher Header */}
       <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
@@ -137,18 +186,10 @@ export default function LecturerCreateClassScreen() {
         >
           <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
-        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Tạo lớp học</Text>
+        <Text className="flex-1 text-[14px] leading-[18px] font-semibold text-[#0f172a]">Tạo lớp học</Text>
         <Pressable
-          disabled={!demo}
-          onPress={() => {
-            setName('');
-            setSubject('');
-            setErrors({
-              name: 'Vui lòng nhập tên lớp.',
-              subject: 'Vui lòng chọn học phần.',
-            });
-            showPreset('required');
-          }}
+          accessibilityLabel="Chọn năm học"
+          onPress={() => setPickerSheet('year')}
           className="w-[44px] h-[44px] items-center justify-center"
         >
           <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
@@ -156,6 +197,7 @@ export default function LecturerCreateClassScreen() {
       </View>
 
       <ScrollView
+        pointerEvents={createdId || save.isPending ? "none" : "auto"}
         className="flex-1 bg-[#f8fafc]"
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 110 }}
         showsVerticalScrollIndicator={false}
@@ -179,7 +221,7 @@ export default function LecturerCreateClassScreen() {
 
         {/* Tên lớp * */}
         <View className="gap-1.5">
-          <Text className="text-[14px] font-semibold text-[#0f172a]">Tên lớp *</Text>
+          <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a]">Tên lớp *</Text>
           <View
             className={`bg-white h-[48px] rounded-[12px] px-3 justify-center border ${
               errors.name ? 'border-[#b91c1c]' : 'border-[#e2e8f0]'
@@ -193,18 +235,18 @@ export default function LecturerCreateClassScreen() {
               }}
               accessibilityLabel="Tên lớp"
               maxLength={160}
-              placeholder="Ví dụ: Thiết kế Hệ thống Giao diện UX02"
+              placeholder={errors.name ? '' : 'Ví dụ: Thiết kế Hệ thống Giao diện UX02'}
               placeholderTextColor={NetHocColors.textSecondary}
               className="text-[14px] text-[#0f172a]"
             />
           </View>
-          {errors.name && <Text className="text-[12px] text-[#b91c1c]">{errors.name}</Text>}
+          {errors.name && <Text className="text-[12px] leading-[17px] text-[#b91c1c]">{errors.name}</Text>}
         </View>
 
         {/* Học phần * & Năm học * (2 columns) */}
         <View className="flex-row gap-4">
           <View className="flex-1 gap-1.5">
-            <Text className="text-[14px] font-semibold text-[#0f172a]">Học phần *</Text>
+            <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a]">Học phần *</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Chọn học phần"
@@ -219,15 +261,15 @@ export default function LecturerCreateClassScreen() {
               >
                 {subject || 'Chọn học phần'}
               </Text>
-              <ChevronDown size={18} color={NetHocColors.textSecondary} />
+              <Image source={require('@/assets/figma/class-chevron.svg')} style={{ width: 20, height: 20 }} />
             </Pressable>
             {errors.subject && (
-              <Text className="text-[12px] text-[#b91c1c]">{errors.subject}</Text>
+              <Text className="text-[12px] leading-[17px] text-[#b91c1c]">{errors.subject}</Text>
             )}
           </View>
 
           <View className="flex-1 gap-1.5">
-            <Text className="text-[14px] font-semibold text-[#0f172a]">Năm học *</Text>
+            <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a]">Năm học *</Text>
             <Pressable
               onPress={() => setPickerSheet('year')}
               className="bg-white h-[48px] rounded-[12px] px-3 flex-row items-center justify-between border border-[#e2e8f0]"
@@ -235,14 +277,14 @@ export default function LecturerCreateClassScreen() {
               <Text className="text-[14px] text-[#475569] flex-1" numberOfLines={1}>
                 {year}
               </Text>
-              <ChevronDown size={18} color={NetHocColors.textSecondary} />
+              <Image source={require('@/assets/figma/class-chevron.svg')} style={{ width: 20, height: 20 }} />
             </Pressable>
           </View>
         </View>
 
         {/* Phòng học */}
         <View className="gap-1.5">
-          <Text className="text-[14px] font-semibold text-[#0f172a]">Phòng học</Text>
+          <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a]">Phòng học</Text>
           <View className="bg-white h-[48px] rounded-[12px] px-3 justify-center border border-[#e2e8f0]">
             <TextInput
               value={room}
@@ -255,38 +297,43 @@ export default function LecturerCreateClassScreen() {
         </View>
 
         {/* Ảnh bìa Upload Zone */}
-        <Text className="text-[14px] font-semibold text-[#0f172a]">Ảnh bìa</Text>
+        <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a]">Ảnh bìa</Text>
         <Pressable
-          disabled={!demo}
+          accessibilityLabel="Chọn ảnh bìa"
           onPress={() => {
+            if (!demo) return void pickCover();
             setHasCover((v) => !v);
             showToast(!hasCover ? 'Đã chọn ảnh bìa mẫu cho lớp.' : 'Đã bỏ ảnh bìa.', 'info');
           }}
-          className="bg-[#dbeafe] border border-dashed border-[#cbd5e1] rounded-[12px] p-4 items-center justify-center overflow-hidden min-h-[140px] gap-2"
+          className="bg-[#dbeafe] rounded-[12px] p-4 items-center justify-center overflow-hidden min-h-[107px] gap-2"
         >
-          {hasCover ? (
+          {hasCover || cover ? (
             <Image
-              source={COVER_SAMPLE}
+              source={cover ? { uri: cover.uri } : COVER_SAMPLE}
               style={{ width: '100%', height: 140, borderRadius: 10 }}
               contentFit="cover"
             />
           ) : (
             <>
-              <CloudUpload size={24} color={NetHocColors.primary} />
-              <Text className="text-[14px] font-semibold text-[#0f172a] text-center">
+              <Image source={require('@/assets/figma/class-upload.svg')} style={{ width: 20, height: 20 }} />
+              <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a] text-center">
                 Chạm để tải ảnh bìa
               </Text>
               <Text className="text-[12px] text-[#475569] text-center">
-                {demo ? "JPG hoặc PNG · Tối đa 10 MB" : "Tạm thời dùng ảnh bìa mặc định"}
+                JPG hoặc PNG · Tối đa 10 MB
               </Text>
             </>
           )}
         </Pressable>
 
+        {cover && <Pressable onPress={() => setCover(undefined)}>
+          <Text className="text-primary text-center">Bỏ ảnh bìa</Text>
+        </Pressable>}
+
         {/* Lịch học cố định */}
-        <Text className="text-[19px] font-bold text-[#0f172a] mt-1">Lịch học cố định</Text>
+        <Text className="text-[19px] font-bold text-[#0f172a] leading-[23px]">Lịch học cố định</Text>
         <View className="bg-white rounded-[20px] p-4 gap-3">
-          <Text className="text-[14px] font-semibold text-[#0f172a]">{scheduleDaysHeading}</Text>
+          {!!scheduleDaysHeading && <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a]">{scheduleDaysHeading}</Text>}
 
           {schedules.map((row) => (
             <View key={row.id} className="flex-row gap-2">
@@ -303,6 +350,10 @@ export default function LecturerCreateClassScreen() {
               >
                 <Clock size={16} color={NetHocColors.textSecondary} />
                 <Text className="text-[14px] text-[#0f172a]">{row.time}</Text>
+              </Pressable>
+              <Pressable accessibilityLabel="Xóa buổi học" className="justify-center" hitSlop={6}
+                onPress={() => setSchedules((prev) => prev.filter((item) => item.id !== row.id))}>
+                <X size={18} color={NetHocColors.textSecondary} />
               </Pressable>
             </View>
           ))}
@@ -332,15 +383,23 @@ export default function LecturerCreateClassScreen() {
       </ScrollView>
 
       {/* Fixed Primary Action */}
-      <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
+      <View className="bg-[#f8fafc] px-5 pt-3 pb-[48px]">
         {save.error && <Text accessibilityRole="alert" className="mb-2 text-danger">{errorMessage(save.error)}</Text>}
+        {upload.isError && (
+          <View className="gap-2 mb-3">
+            <Text accessibilityRole="alert" className="text-danger">Lớp đã tạo. Chưa tải được ảnh bìa.</Text>
+            <Pressable onPress={() => finish(createdId)}>
+              <Text className="text-primary">Tiếp tục không có ảnh bìa</Text>
+            </Pressable>
+          </View>
+        )}
         <Pressable
           accessibilityRole="button"
-          disabled={save.isPending}
-          onPress={handleSubmit}
+          disabled={save.isPending || (!!createdId && !upload.isError)}
+          onPress={() => upload.isError ? upload.mutate(upload.variables) : handleSubmit()}
           className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
         >
-          <Text className="text-[14px] font-semibold text-white">{save.isPending ? 'Đang tạo lớp…' : 'Tạo lớp'}</Text>
+          <Text className="text-[14px] font-semibold text-white">{upload.isError ? 'Thử tải lại ảnh bìa' : upload.isPending ? 'Đang tải ảnh bìa…' : save.isPending ? 'Đang tạo lớp…' : 'Tạo lớp'}</Text>
         </Pressable>
       </View>
 
@@ -350,18 +409,25 @@ export default function LecturerCreateClassScreen() {
         onClose={() => setPickerSheet(null)}
       >
         <View className="gap-2">
-          {(pickerSheet === 'subject' ? SUBJECT_OPTIONS : YEAR_OPTIONS).map((opt) => {
+          {pickerSheet === 'subject' && !demo && (
+            <View className="gap-2">
+              <TextInput value={customSubject} onChangeText={setCustomSubject} maxLength={160}
+                placeholder="Nhập tên học phần" accessibilityLabel="Nhập tên học phần"
+                className="h-[48px] border border-[#e2e8f0] px-3 rounded-[12px] text-[14px] text-[#0f172a]" />
+              <Pressable onPress={() => chooseSubject(customSubject)} disabled={!customSubject.trim()}
+                accessibilityRole="button" className="h-[44px] rounded-[12px] bg-[#2563eb] items-center justify-center">
+                <Text className="text-white text-[14px] font-semibold">Dùng học phần này</Text>
+              </Pressable>
+            </View>
+          )}
+          {(pickerSheet === 'subject' ? subjects : YEAR_OPTIONS).map((opt) => {
             const active = (pickerSheet === 'subject' ? subject : year) === opt;
             return (
               <Pressable
                 key={opt}
                 onPress={() => {
-                  if (pickerSheet === 'subject') {
-                    setSubject(opt);
-                    setErrors((e) => ({ ...e, subject: undefined }));
-                  } else {
-                    setYear(opt);
-                  }
+                  if (pickerSheet === 'subject') return chooseSubject(opt);
+                  setYear(opt);
                   setPickerSheet(null);
                 }}
                 className={`p-3.5 rounded-[12px] border flex-row items-center justify-between ${
@@ -375,6 +441,6 @@ export default function LecturerCreateClassScreen() {
           })}
         </View>
       </BottomSheet>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
