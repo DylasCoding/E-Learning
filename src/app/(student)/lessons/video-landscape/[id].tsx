@@ -4,6 +4,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { apiClient } from '@/services/api/client';
 import type { Meta } from '@/components/ui/Attachments';
+import { LessonCaptions } from '@/features/lessons/components/LessonCaptions';
 import { useResource } from '@/services/api/resources';
 import { changeSpeed, useLessonMedia } from '@/features/lessons/useLessonMedia';
 import { Button } from '@/components/ui';
@@ -106,7 +107,8 @@ function LandscapeMedia() {
   const resumeAt = at && /^\d{1,5}$/.test(at) ? Number(at) : undefined;
   const lesson = useResource<{ title: string; progress: { seconds: number }[] }>('/lessons/' + id, !!id);
   const files = useResource<Meta[]>('/files/lesson/' + id + '/list', !!id);
-  const videoId = files.data?.find((file) => file.mime === 'video/mp4')?.id;
+  const video = files.data?.find((file) => file.mime === 'video/mp4');
+  const videoId = video?.id;
   const { media, error, retry: reload } = useLessonMedia(videoId);
   useFocusEffect(useCallback(() => {
     if (Platform.OS === 'web') return;
@@ -132,6 +134,7 @@ function LandscapeMedia() {
   if (media && media.id === videoId && lesson.data && id) return (
     <LandscapePlayer
       key={media.uri}
+      captionId={video?.captionName?video.id:undefined}
       media={media}
       title={lesson.data.title}
       resume={resumeAt ?? lesson.data.progress[0]?.seconds ?? 0}
@@ -159,7 +162,8 @@ function changeSubtitles(player: VideoPlayer) {
   player.subtitleTrack = tracks[index + 1] ?? null;
 }
 
-function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
+function LandscapePlayer({ media, title, resume, lessonId, close, retry, captionId }: {
+  captionId?: string;
   media: { uri: string; token: string | null };
   title: string;
   resume: number;
@@ -176,6 +180,7 @@ function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
   const duration = Number.isFinite(player.duration) ? player.duration : 0;
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: false });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
+  const [showCaptions, toggleCaptions] = useState(true);
   const [controlsVisible, setControls] = useState(true);
   const [ended, setEnded] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -245,6 +250,7 @@ function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
         style={[StyleSheet.absoluteFill, controlsVisible && { backgroundColor: 'rgba(0,0,0,0.24)' }]}
         onPress={() => setControls((shown) => !shown)}
       />
+      {captionId && showCaptions && <LessonCaptions id={captionId} seconds={currentTime} bottom={controlsVisible ? 88 : 20} />}
       {(controlsVisible || !ready) && (
         <SafeAreaView
           pointerEvents="box-none"
@@ -288,8 +294,8 @@ function LandscapePlayer({ media, title, resume, lessonId, close, retry }: {
                 <Text className="text-[13px] text-white">Tốc độ {speed}×</Text>
               </Pressable>
               {!!resolution && <Text className="text-[13px] text-white">Chất lượng {resolution}p</Text>}
-              <Pressable disabled={!player.availableSubtitleTracks.length} hitSlop={10} onPress={() => changeSubtitles(player)}>
-                <Text className="text-[13px] text-white">Phụ đề: {selected?.label || 'Tắt'}</Text>
+              <Pressable accessibilityRole="button" disabled={!captionId&&!player.availableSubtitleTracks.length} hitSlop={10} onPress={() => captionId?toggleCaptions(!showCaptions):changeSubtitles(player)}>
+                <Text className="text-[13px] text-white">Phụ đề: {captionId?(showCaptions?'Bật':'Tắt'):selected?.label || 'Tắt'}</Text>
               </Pressable>
               <Pressable accessibilityLabel="Thu nhỏ" accessibilityRole="button" hitSlop={12} onPress={close}>
                 <Minimize size={20} color="white" />

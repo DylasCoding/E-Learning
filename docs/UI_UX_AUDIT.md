@@ -2,7 +2,7 @@
 
 ## Reference and evidence
 
-**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 163 app captures to 163 Figma originals. 91 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
+**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 166 app captures to 166 Figma originals. 88 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
 
 The official Figma connector now reads **UI (Fixed Test)**, node `567:14855`. It supersedes the initial 403 from the web and embed clients. The frame inventory below uses the live canvas. The [interaction inventory](FIGMA_INTERACTIONS.csv) records 1,262 occurrences including repeated component actions, with 904 navigations, 266 back actions, 32 overlay opens, 26 closes, two external URLs, one NONE and 31 UNSUPPORTED. Those 31 require inspection in the prototype. The connector also returned UNSUPPORTED for a detailed sample at 759:19693. Runtime interaction acceptance remains open. [Figma source](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=567-14855)
 
@@ -510,7 +510,7 @@ The 129 original source images were retained. The other 125 were retrieved from 
 | 4 | 34 | 34 |
 | 5 | 12 | 12 |
 | 6 | 26 | 26 |
-| 7 | 4 | 13 |
+| 7 | 7 | 13 |
 | 8 | 1 | 24 |
 | 9 | 3 | 9 |
 | 10 | 1 | 25 |
@@ -634,3 +634,9 @@ Web run --lesson-states, 390×844. Unmasked comparisons. Still need native offli
 
 - 759:21603 saved and 759:21647 saving, (lecturer)/lessons/create.tsx. Restored segmented formats, context, title, description, private file details, real assignment selector, preview, save status and sticky actions. Both captures differ by 5.87% at 390×844. The 603 KB QA video, duration, instructor name, spinner, icons, text rendering and OS chrome still differ.
 - --editor exercised a held PATCH with a second edit, recovery after an aborted request, assignment removal and reselection, preview/back, new reading draft, reopening and publishing to an empty QA class. Tests assert persisted content, draft isolation and publication. Earlier generic attachment sheet, publish form and preview remain interim destinations until F065–067. Next exercise upload, retry and real progress using the existing private QA video. No pixel or device signoff.
+
+
+## M7 · F065 lesson media
+
+- (lecturer)/lessons/upload.tsx now uses a real picker, upload progress, cancellation, retry and captions. Replaced the production editor fallback. --upload compared 759:21685 5.90% changed (real 64% XHR), 759:21722 6.35% (interrupted retry), 759:21759 5.55% (ready with SRT). Scoped private QA MP4, 720 seconds, 617161 bytes. Screen size 390×844. Actual bytes, duration, ETA, icons, device chrome and text rendering differ. The source progress graphic is shorter than the indicated 64%. Runtime displays the measured fraction. The network failure capture is at the start of a retry.
+- Browser cancellation and Playwright network disconnection are separate checks. Recovery reuses the selected file, persists to a lesson, checks the owner, duration and captions in PostgreSQL and opens publishing. Student playback verifies captions in portrait and landscape, with off/on switching. Picker access via Drive relies on a configured system file provider or downloaded/synced file on web. Direct cloud import and native provider behavior are unverified. Next F066 and F066-S, F067 then F068.

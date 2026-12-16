@@ -404,7 +404,28 @@ export class Content {
         ],
         { isolationLevel: "RepeatableRead" },
       );
-      return { chapters, rows };
+      const videos = await this.db.attachment.findMany({
+        where: {
+          kind: "lesson",
+          ownerId: u.id,
+          status: "ready",
+          mime: "video/mp4",
+          resourceId: { in: rows.map((r) => r.id) },
+        },
+        orderBy: { createdAt: "desc" },
+        distinct: ["resourceId"],
+        select: { resourceId: true, durationSeconds: true },
+      });
+      const duration = new Map(
+        videos.map((v) => [v.resourceId, v.durationSeconds]),
+      );
+      return {
+        chapters,
+        rows: rows.map((row) => ({
+          ...row,
+          durationSeconds: duration.get(row.id),
+        })),
+      };
     }
     if (outline && u.role === "student") {
       // Scheduled rows expose only order and unlock time, never draft text, files or lesson IDs.

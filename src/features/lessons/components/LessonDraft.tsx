@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { ScreenContainer } from '@/components/layout';
 import { Result } from '@/components/layout/Resource';
 import { Button, TextField } from '@/components/ui';
-import { Attachments, type Meta } from '@/components/ui/Attachments';
+import type { Meta } from '@/components/ui/Attachments';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES as R } from '@/constants/routes';
 import { LessonAssignment, type Lesson } from '@/features/classes/components/Content';
@@ -79,7 +79,6 @@ function Editor({
   );
   const [assignment, setAssignment] = useState(lesson?.assignment);
   const [settings, setSettings] = useState(false);
-  const [media, setMedia] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const [destination, setDestination] = useState<Destination | null>(null);
   const isDraft = !saved?.publishAt;
@@ -158,7 +157,8 @@ function Editor({
           router.replace({ pathname: R.LECTURER_LESSONS.MANAGE, params: { classId: course.id } });
       } else if (destination === 'preview')
         router.push({ pathname: R.LECTURER_LESSONS.PREVIEW, params });
-      else if (destination === 'media' || (kind !== 'reading' && !file)) setMedia(true);
+      else if (destination === 'media' || (kind !== 'reading' && !file))
+        router.push({ pathname: R.LECTURER_LESSONS.UPLOAD, params });
       else router.replace({ pathname: R.LECTURER_LESSONS.PUBLISH, params });
     });
     return () => cancelAnimationFrame(frame);
@@ -321,9 +321,13 @@ function Editor({
                 </Text>
                 <Text className="font-sans text-[12px] leading-[17px] text-ink-secondary">
                   {file
-                    ? (file.size >= 1048576
+                    ? (file.durationSeconds
+                        ? Math.ceil(file.durationSeconds / 60) + ' phút · '
+                        : '') +
+                      (file.size >= 1048576
                         ? Math.ceil(file.size / 1048576) + ' MB'
-                        : Math.ceil(file.size / 1024) + ' KB') + ' · Đã tải lên'
+                        : Math.ceil(file.size / 1024) + ' KB') +
+                      ' · Đã tải lên'
                     : kind === 'video'
                       ? 'Video MP4'
                       : 'Tài liệu PDF'}
@@ -448,17 +452,6 @@ function Editor({
         <Button label="Tiếp tục chỉnh sửa" onPress={() => setLeaving(null)} />
         <Button label="Bỏ thay đổi" variant="ghost" onPress={() => leaving?.()} />
       </BottomSheet>
-      {saved && (
-        <BottomSheet
-          visible={media}
-          title="Tải lên nội dung"
-          scrollable
-          onClose={() => setMedia(false)}
-        >
-          <Attachments kind="lesson" id={saved.id} title={title} editable />
-          <Button label="Xong" onPress={() => setMedia(false)} />
-        </BottomSheet>
-      )}
     </>
   );
 }

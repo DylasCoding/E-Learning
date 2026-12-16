@@ -511,6 +511,9 @@ model Leave {
 }
 
 model Attachment {
+  durationSeconds Int?
+  captionName String?
+  captions Json?
   filename   String?
   ownerId    String
   owner      User     @relation(fields: [ownerId], references: [id])

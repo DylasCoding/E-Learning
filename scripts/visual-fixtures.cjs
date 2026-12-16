@@ -599,7 +599,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--editor','--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
+    const focused = ['--captions','--upload','--editor','--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -1184,6 +1184,99 @@ async function main() {
       await exact('Vào lớp →').click();
       await page.waitForURL(url => url.pathname.endsWith('/' + rows[0].id));
       await page.setViewportSize({ width: 390, height: 844 });
+    }
+    async function lessonUpload(){
+      const db=app.get(Db);
+      const {teacher,course,lessons}=await lessonManagementFixtures(db);
+      const draft=lessons[2],filename='Dinh_nghia_dao_ham.mp4';
+      await page.context().clearCookies();
+      await login(teacher);
+      await page.goto(base+'/lessons/create?id='+draft.id);
+      await exact('Tạo bài giảng').waitFor();
+      await button('Tải lên nội dung');
+      await exact('Thêm nội dung bài giảng').waitFor();
+      await button('Google Drive');
+      await exact('Chọn tệp').waitFor();
+      const drive=page.waitForEvent('filechooser');
+      await button('Chọn tệp');
+      await (await drive).setFiles([]);
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Network.enable');
+      const throttle=uploadThroughput=>cdp.send('Network.emulateNetworkConditions',{
+        offline:false,latency:0,downloadThroughput:-1,uploadThroughput
+      });
+      const pick=async(label,data)=>{
+        const chooser=page.waitForEvent('filechooser');
+        await button(label);
+        await (await chooser).setFiles(data);
+      };
+      const clip=require('node:fs').readFileSync('test/portrait-lesson.mp4');
+      let data;
+      if(process.argv.includes('--captions')){
+        data = await db.attachment.findFirstOrThrow({where:{resourceId:draft.id,status:'ready',mime:'video/mp4'},orderBy:{createdAt:'desc'}});
+        await cdp.detach();
+      }else{
+      await throttle(60000);
+      try{
+        await pick('Từ thiết bị',{name:filename,mimeType:'video/mp4',buffer:clip});
+        const percent=page.getByText(/^Đang tải · (6[4-9]|7[0-9])%$/);
+        await percent.waitFor();
+        await capture('F065');
+        console.log('Observed XHR',await page.getByText(/^Đang tải · /).innerText());
+        await button('Hủy tải lên');
+        await exact('Đã hủy tải lên.').waitFor();
+      }finally{
+        await throttle(-1);
+        await cdp.detach();
+      }
+      await page.route('**/v1/files/*/lesson-content',r=>r.abort('internetdisconnected'),{times:1});
+      await button('Thử tải lại');
+      await page.getByText(/^Mất kết nối mạng/).waitFor();
+      await capture('F065-error','Tải lên thất bại');
+      const response=page.waitForResponse(r=>r.url().endsWith('/lesson-content')&&r.request().method()==='POST');
+      await button('Thử tải lại');
+      assert.equal((await response).status(),201);
+      data=(await (await response).json()).data;
+      }
+      await exact('Tải lên hoàn tất').waitFor();
+      const caption='Đạo hàm của hàm số';
+      const captionResponse=page.waitForResponse(r=>r.url().endsWith('/captions') && r.request().method()==='PATCH');
+      await pick('Thêm phụ đề',{name:'Dao_ham.vi.srt',mimeType:'application/x-subrip',
+        buffer:Buffer.from('1\n00:00:00,000 --> 00:12:00,000\n'+caption)});
+      assert.equal((await captionResponse).status(),200);
+      await capture('F065-ready','Dao_ham.vi.srt');
+      const stored=await db.attachment.findUniqueOrThrow({where:{id:data.id}});
+      assert.equal(stored.durationSeconds,720);
+      assert.equal(stored.captions[0].text,caption);
+      assert.equal(stored.resourceId,draft.id);
+      assert.equal(stored.ownerId,teacher.id);
+      await button('Dùng video này');
+      await page.waitForURL(u=>u.pathname==='/lessons/publish');
+      await page.context().clearCookies();
+      const student=await db.user.findUniqueOrThrow({where:{email:'phase14-author-s0@test.invalid'}});
+      assert.ok(await db.enrollment.count({where:{classId:course.id,studentId:student.id,status:'active'}}));
+      await db.lesson.update({where:{id:draft.id},data:{publishAt:new Date(),notified:true}});
+      try{
+        await login(student);
+        await page.goto(base+'/lessons/video/'+draft.id);
+        await exact(caption).waitFor();
+        await button('Toàn màn hình');
+        await page.setViewportSize({width:844,height:390});
+        await exact(caption).waitFor();
+        await button('Phụ đề: Bật');
+        await exact(caption).waitFor({state:'hidden'});
+        await button('Phụ đề: Tắt');
+        await exact(caption).waitFor();
+      }finally{
+        await db.lesson.update({where:{id:draft.id},data:{publishAt:null,notified:false}});
+        await page.setViewportSize({width:390,height:844});
+        await page.context().clearCookies();
+      }
+    }
+    if(process.argv.includes('--upload')||process.argv.includes('--captions')){
+      await lessonUpload();
+      assert.deepEqual(errors,[]);
+      return;
     }
     async function editor() {
       const db=app.get(Db);
@@ -2190,6 +2283,7 @@ async function main() {
     await classModule();
     await management();
     await editor();
+    await lessonUpload();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

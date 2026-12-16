@@ -8,6 +8,7 @@ export async function uploadAttachment(
   session: () => { accessToken: string | null; user?: { id: string } | null },
   onRequest?: (request: XMLHttpRequest) => void,
   onProgress?: (percent: number) => void,
+  lessonContent = false,
 ) {
   const owner = session().user?.id;
   if (!owner) throw new Error('Missing session');
@@ -17,12 +18,12 @@ export async function uploadAttachment(
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     onRequest?.(xhr);
-    xhr.open('POST', APP_CONFIG.apiBaseUrl + '/files/' + data.id + '/bytes');
+    xhr.open('POST', APP_CONFIG.apiBaseUrl + '/files/' + data.id + (lessonContent ? '/lesson-content' : '/bytes'));
     xhr.setRequestHeader('Authorization', 'Bearer ' + current.accessToken);
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress?.(Math.round((100 * event.loaded) / event.total));
     };
-    xhr.timeout = 120000;
+    xhr.timeout = lessonContent ? 14 * 60 * 1000 : 120000;
     xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error('Upload interrupted'));
     xhr.onload = () => {
       if (xhr.status === 201 && session().user?.id === owner) resolve();

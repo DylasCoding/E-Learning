@@ -1,3 +1,4 @@
+import { LessonCaptions } from './LessonCaptions';
 import { useEvent, useEventListener } from 'expo';
 import { useIsFocused } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -41,6 +42,7 @@ export function PortraitPlayer({
   if (!media || failed) return <MediaState failed={failed} retry={reload} />;
   return (
     <Player
+      captionId={file?.captionName ? file.id : undefined}
       key={media.uri}
       id={id}
       position={position}
@@ -76,6 +78,7 @@ function MediaState({ failed, retry }: { failed: boolean; retry: () => void }) {
 }
 
 function Player({
+  captionId,
   media,
   position: currentRef,
   onDuration,
@@ -85,6 +88,7 @@ function Player({
 }: {
   position: Position;
   onDuration: (duration: number) => void;
+  captionId?: string;
   media: { uri: string; token: string | null };
   id: string;
   resume: number;
@@ -177,6 +181,7 @@ function Player({
             {clock(elapsed)} / {clock(duration)}
           </Text>
         </Pressable>
+        {captionId && <LessonCaptions id={captionId} seconds={elapsed} bottom={62} />}
         <Pressable
           accessibilityRole="adjustable"
           accessibilityLabel="Tua video"

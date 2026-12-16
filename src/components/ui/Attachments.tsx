@@ -21,7 +21,7 @@ import { queryClient, errorMessage } from '@/services/api/query';
 import { Action, Hint, Result } from '@/components/layout/Resource';
 
 export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export type Meta = { filename?: string | null; id: string; mime: string; size: number; ownerId: string };
+export type Meta = { durationSeconds?: number | null; captionName?: string | null; filename?: string | null; id: string; mime: string; size: number; ownerId: string };
 type Props = {
   kind: 'lesson' | 'message' | 'leave' | 'submission' | 'announcement' | 'meeting';
   id: string;

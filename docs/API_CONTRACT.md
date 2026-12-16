@@ -80,3 +80,9 @@ POST the reviewed array directly to /classes/:id/invitations. The class owner ma
 
 
 A lesson draft POST can supply draftId (UUID) as its client-generated identifier for safe retries. Repeating the same draft in that class returns it. Conflicting content is rejected. PATCH accepts expectedUpdatedAt for optimistic concurrency. The editor sends the last saved server timestamp. Lecturer lesson detail includes the linked assignment question count without returning questions.
+
+
+### Lesson media · Phase 14
+
+- Use the existing private lesson file intent. POST /files/{id}/lesson-content accepts one multipart file from the owning lecturer. It stages on disk with a 500 MiB ceiling. Supported formats are MP4, PDF and DOCX. Word files retain a 32 MiB size and expanded-content limit. Other uploads through /bytes keep their previous limits. Download tickets and membership checks apply to full and partial streams.
+- Lesson file metadata can include durationSeconds and captionName. PATCH /files/{id}/captions accepts {filename,content} from the owning lecturer for a ready lesson MP4. Supported text tracks are SRT and WebVTT. GET /files/{id}/captions uses the lesson's read policy and returns {start,end,text} cues in seconds. The app limits subtitle input to 90,000 bytes.

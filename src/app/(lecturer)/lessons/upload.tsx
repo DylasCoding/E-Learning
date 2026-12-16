@@ -1,4 +1,4 @@
-import { LessonEditor } from '@/features/classes';
+import { LessonUpload } from '@/features/lessons/components/LessonUpload';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,7 +25,7 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 type UploadState = 'uploading' | 'error' | 'done';
 
 export default function LecturerLessonUploadScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonEditor />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonUpload />;
 }
 function DemoScreen() {
   const { classId, title, type } = useLocalSearchParams<{

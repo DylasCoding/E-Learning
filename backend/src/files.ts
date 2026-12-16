@@ -1,5 +1,9 @@
 import {
   Body,
+  Patch,
+  Injectable,
+  ExecutionContext,
+  UseGuards,
   Controller,
   Delete,
   Get,
@@ -25,7 +29,11 @@ import {
 } from "@aws-sdk/client-s3";
 import { resolve } from "node:path";
 import { Response } from "express";
-import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, rename, writeFile, rm } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { Readable } from "node:stream";
+import { inspectLessonFile, subtitles } from "./lesson-media";
 import { z } from "zod";
 import {
   Db,
@@ -35,6 +43,7 @@ import {
   secret,
   config,
   parse,
+  requireRole,
   name,
   id,
 } from "./core";
@@ -59,6 +68,8 @@ const target = z.strictObject({
   resourceId: id,
 });
 const meta = {
+  durationSeconds: true,
+  captionName: true,
   filename: true,
   id: true,
   mime: true,
@@ -109,6 +120,32 @@ function detect(bytes: Buffer) {
     return "video/mp4";
   throw new UnsupportedMediaTypeException();
 }
+// Reject unauthorized requests before Multer allocates disk space for a lesson upload.
+@Injectable()
+class LessonMediaGuard {
+  constructor(private db: Db) {}
+  async canActivate(ctx: ExecutionContext) {
+    const req = ctx
+      .switchToHttp()
+      .getRequest<{ user: Actor; params: { id: string } }>();
+    requireRole(req.user, "lecturer");
+    const a = found(
+      await this.db.attachment.findFirst({
+        where: { id: req.params.id, ownerId: req.user.id, kind: "lesson" },
+      }),
+    );
+    const lesson = await loadLesson(this.db, req.user, a.resourceId);
+    const course = await access(this.db, req.user, lesson.chapter.classId);
+    check(
+      !course.archived &&
+        (a.status === "ready" ||
+          (a.status === "pending" &&
+            Date.now() - a.createdAt.getTime() < 900000)),
+    );
+    return true;
+  }
+}
+
 @Controller("files")
 export class Files {
   constructor(private db: Db) {}
@@ -223,6 +260,87 @@ export class Files {
     check(a.kind === input.kind && a.resourceId === input.resourceId);
     return { id: a.id, status: a.status };
   }
+  @Post(":id/lesson-content")
+  @UseGuards(LessonMediaGuard)
+  @UseInterceptors(
+    FileInterceptor("file", {
+      dest: dir + "incoming",
+      limits: { fileSize: 500 * 1024 * 1024 + 1, files: 1, fields: 0 },
+    }),
+  )
+  async lessonContent(
+    @Me() u: Actor,
+    @Param("id") id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file?.path) throw new BadRequestException();
+    try {
+      const a = found(
+        await this.db.attachment.findFirst({
+          where: { id, ownerId: u.id, kind: "lesson" },
+        }),
+      );
+      await this.allowed(u, a, true);
+      if (a.status === "ready") return { id };
+      if (file.size > 500 * 1024 * 1024) throw new PayloadTooLargeException();
+      const { mime, durationSeconds } = await inspectLessonFile(file);
+      return await this.storeFile(u, a, file, mime, durationSeconds);
+    } finally {
+      await rm(file.path, { force: true });
+    }
+  }
+
+  @Patch(":id/captions")
+  async saveCaptions(
+    @Me() u: Actor,
+    @Param("id") fileId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "lecturer");
+    const { filename, content } = parse(
+      z.strictObject({
+        filename: name.regex(/\.(srt|vtt)$/i),
+        content: z.string().min(1).max(90000),
+      }),
+      body,
+    );
+    const captions = subtitles(content);
+    return this.db.$transaction(async (tx) => {
+      const a = found(
+        await tx.attachment.findFirst({
+          where: {
+            id: fileId,
+            kind: "lesson",
+            ownerId: u.id,
+            status: "ready",
+            mime: "video/mp4",
+          },
+        }),
+      );
+      await loadLesson(tx, u, a.resourceId, true);
+      return tx.attachment.update({
+        where: { id: fileId, status: "ready" },
+        data: { captionName: filename, captions },
+        select: meta,
+      });
+    });
+  }
+
+  @Get(":id/captions")
+  async getCaptions(@Me() u: Actor, @Param("id") fileId: string) {
+    const a = found(
+      await this.db.attachment.findFirst({
+        where: {
+          id: fileId,
+          kind: "lesson",
+          status: "ready",
+          mime: "video/mp4",
+        },
+      }),
+    );
+    await this.allowed(u, a);
+    return a.captions ?? [];
+  }
   @Post(":id/bytes")
   @UseInterceptors(
     FileInterceptor("file", {
@@ -258,6 +376,16 @@ export class Files {
       throw new UnsupportedMediaTypeException();
     if (mime !== file.mimetype || (mime === "video/mp4" && a.kind !== "lesson"))
       throw new UnsupportedMediaTypeException();
+    return this.storeFile(u, a, file, mime);
+  }
+  private async storeFile(
+    u: Actor,
+    a: import("@prisma/client").Attachment,
+    file: Express.Multer.File,
+    mime: string,
+    durationSeconds?: number,
+  ) {
+    const { id } = a;
     check(Date.now() - a.createdAt.getTime() < 900000);
     check(
       (
@@ -273,16 +401,19 @@ export class Files {
           new PutObjectCommand({
             Bucket: bucket,
             Key: a.objectKey,
-            Body: file.buffer,
+            Body: file.path ? createReadStream(file.path) : file.buffer,
+            ContentLength: file.size,
             ContentType: mime,
           }),
         );
       else {
         await mkdir(dir, { recursive: true });
-        await writeFile(dir + a.objectKey, file.buffer);
+        if (file.path) await rename(file.path, dir + a.objectKey);
+        else await writeFile(dir + a.objectKey, file.buffer);
       }
       await this.allowed(u, a, true);
       return await this.db.$transaction(async (tx) => {
+        if (a.kind === "lesson") await loadLesson(tx, u, a.resourceId, true);
         if (a.kind === "essayDraft") {
           const draft = found(
             await tx.essayDraft.findFirst({
@@ -316,6 +447,7 @@ export class Files {
             status: "ready",
             mime,
             size: file.size,
+            durationSeconds,
             filename: [
               "announcement",
               "announcementDraft",
@@ -397,8 +529,8 @@ export class Files {
         .status(206)
         .set("Content-Range", "bytes " + start + "-" + end + "/" + size);
     }
-    const bytes = storage
-      ? await (
+    const stream = storage
+      ? ((
           await storage.send(
             new GetObjectCommand({
               Bucket: bucket,
@@ -406,23 +538,30 @@ export class Files {
               Range: "bytes=" + start + "-" + end,
             }),
           )
-        ).Body!.transformToByteArray()
-      : (await readFile(dir + a.objectKey)).subarray(start, end + 1);
-    res
-      .set({
-        "Content-Type": a.mime!,
-        "Accept-Ranges": "bytes",
-        "Cross-Origin-Resource-Policy": "cross-origin",
-        "Content-Disposition":
-          a.mime === docx
-            ? 'attachment; filename="nethoc-' + id + '.docx"'
-            : 'inline; filename="nethoc-' +
-              id +
-              "." +
-              a.mime!.split("/")[1] +
-              '"',
-      })
-      .end(bytes);
+        ).Body as Readable)
+      : createReadStream(dir + a.objectKey, { start, end });
+    res.set({
+      "Content-Type": a.mime!,
+      "Content-Length": String(end - start + 1),
+      "Accept-Ranges": "bytes",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+      "Content-Disposition":
+        a.mime === docx
+          ? 'attachment; filename="nethoc-' + id + '.docx"'
+          : 'inline; filename="nethoc-' +
+            id +
+            "." +
+            a.mime!.split("/")[1] +
+            '"',
+    });
+    try {
+      await pipeline(stream, res);
+    } catch (error) {
+      if (
+        (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE"
+      )
+        throw error;
+    }
   }
   @Delete(":id") async remove(@Me() u: Actor, @Param("id") id: string) {
     const a = found(

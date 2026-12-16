@@ -1207,7 +1207,48 @@ test("private object intent, sniff, retry, range, ticket and revocation", async 
     (await fetch(file, { headers: { ...headers, range: "bytes=0-4" } })).status,
     206,
   );
+  const createMedia = async()=> "files/"+(await api("files",{...payload,requestId:randomUUID()},x)).id;
+  const video=await createMedia();
+  const sendMedia=async(path,body,type,token=x)=>{
+    const data=new FormData();
+    data.append("file",new Blob([body],{type}),type==="video/mp4"?"lecture.mp4":"document.pdf");
+    return fetch(url+"/v1/"+path+"/lesson-content",{method:"POST",headers:{authorization:"Bearer "+token},body:data});
+  };
+  const clip=fs.readFileSync("../test/portrait-lesson.mp4");
+  assert.equal((await sendMedia(video,clip,"video/mp4",a)).status,403);
+  assert.equal((await sendMedia(video,clip.subarray(0,90),"video/mp4")).status,415);
+  assert.equal((await sendMedia(video,clip,"application/pdf")).status,415);
+  const padding=Buffer.alloc(32*1024*1024);
+  padding.writeUInt32BE(padding.length);
+  padding.write("free",4);
+  const large=Buffer.concat([clip,padding]);
+  const uploaded=await sendMedia(video,large,"video/mp4");
+  assert.equal(uploaded.status,201);
+  const meta=(await uploaded.json()).data;
+  assert.equal(meta.durationSeconds,720);
+  assert.equal(meta.size,large.length);
+  assert.equal(meta.objectKey,undefined);
+  const rangeUrl=url+"/v1"+(await api(video+"/ticket",{},a)).path;
+  const slice=await fetch(rangeUrl,{headers:{...headers,range:"bytes=32-47"}});
+  assert.equal(slice.status,206);
+  assert.equal(slice.headers.get("content-length"),"16");
+  assert.deepEqual(Buffer.from(await slice.arrayBuffer()),clip.subarray(32,48));
+  const captions=video+"/captions";
+  const track={filename:"a.srt",content:"1\n00:00:01,000 --> 00:00:02,250\nXin chào!"};
+  await api(captions,track,a,403,"PATCH");
+  await api(captions,{...track,content:"wrong"},x,400,"PATCH");
+  await api(captions,track,x,200,"PATCH");
+  assert.deepEqual(await api(captions,null,a),[{start:1,end:2.25,text:"Xin chào!"}]);
+  await api(captions,null,b,404);
+  await api(captions,{filename:"a.vtt",content:"WEBVTT\n\n01:00.200 --> 01:03.000\nTest"},x,200,"PATCH");
+  assert.equal((await api(captions,null,a))[0].start,60.2);
+  const pdf=await createMedia();
+  assert.equal((await sendMedia(pdf,"%PDF-1.7\n/JavaScript\n%%EOF","application/pdf")).status,415);
+  assert.equal((await sendMedia(pdf,"%PDF-1.7\n%%EOF","application/pdf")).status,201);
   await api(root + "/leave", {}, a);
+  await api(captions,null,a,404);
+  await api(video,null,x,200,"DELETE");
+  await api(pdf,null,x,200,"DELETE");
   await api(library, null, a, 404);
   assert.equal((await fetch(file, { headers })).status, 404);
   await api(path, null, x, 200, "DELETE");

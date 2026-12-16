@@ -122,6 +122,7 @@ function ManageLessons({ initialId }: { initialId?: string }) {
       title: string;
       order: number;
       publishAt: string | null;
+      durationSeconds?: number | null;
       chapterId: string;
       kind: 'video' | 'reading' | 'pdf';
       _count: { progress: number };
@@ -155,7 +156,11 @@ function ManageLessons({ initialId }: { initialId?: string }) {
           title: l.title,
           orderLabel: String(l.order).padStart(2, '0'),
           status,
-          formatLabel: { video: 'Video', pdf: 'PDF', reading: 'Bài đọc' }[l.kind],
+          formatLabel:
+            { video: 'Video', pdf: 'PDF', reading: 'Bài đọc' }[l.kind] +
+            (l.kind === 'video' && l.durationSeconds
+              ? ' · ' + Math.ceil(l.durationSeconds / 60) + ' phút'
+              : ''),
           metaLine:
             status === 'published'
               ? 'Đã xem ' + l._count.progress + '/' + course.data?._count.enrollments + ' sinh viên'

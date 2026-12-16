@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, 2026-12-16.** M7 F063–064 restored and web tested. 163/254 captures, 91 pending. All source PNGs local. Interaction and pixel acceptance open.
+**Current · Phase 14, 2026-12-16.** M7 F063–065 web tested. 166/254 paired, 88 pending. All references local. Pixel and interaction acceptance remain open.
 
-**Next** · F065 759:21685, 21722, 21759. Replace interim attachment sheet in LessonDraft with real upload route. Reuse lessonManagementFixtures, private MP4, XHR helper, DOCX validation. Address streaming limits and duration metadata. Then F066 scheduling, F067 preview, F068 library. Earlier visual issues, M1 permission, M3 offline, M4 materials, F082 and native gates remain.
+**Next** · F066 and F066-S (759:21797 and 21991). Replace the generic publish form with lecturer group selection, schedule, notification choice, scoped media and real success. Then F067 preview and F068 library. Reuse lessonManagementFixtures and --editor/--upload. Earlier visual issues, M1 permission, M3 offline, M4 materials, F082 and native gates remain.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -261,3 +261,8 @@ python scripts/compare-figma.py now pairs 159. Three previously captured web sta
 ## Phase 14 · M7 F064 lesson draft editor
 - Real draft debounce with one write at a time, unsaved navigation guard, idempotent draft creation and stale update rejection under the class lock. Published and scheduled lessons require explicit save. Original question count without question content. Existing attachments, publishing and preview retained pending their own route work.
 - PASS backend build and lint, node --test --test-name-pattern="visibility, notes|targeted essay|essay drafts" test/api.test.cjs (3/3). Frontend npm run lint and npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --editor, python scripts/compare-figma.py. Logs lesson-draft.log and editor.log in backend/.local/phase14. Delayed save, in-flight edit, offline retry, selection, preview and real publication checked. Both frames 5.87% changed. Full regressions and native checks pending integration.
+
+## Phase 14 · M7 F065 upload and captions
+- Applied migration 020 locally. Disk-backed lesson content transfer with lecturer checks, MP4 duration, PDF scanning, DOCX limits, streaming ranges and protected captions. Preserved 32 MiB legacy endpoint. Added live picker, retry/cancel and portrait/landscape subtitles. The system picker can use installed storage providers. No cloud credentials assumed.
+- PASS backend build/lint, node --test --test-name-pattern="published class files|private object intent" test/api.test.cjs (2/2), node scripts/openapi.cjs (93 paths). Video over 32 MiB, protected partial stream, malformed uploads, caption validation, ownership and revocation tested. Maximum 500 MiB, S3 and native device transfers unverified.
+- PASS frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --captions and --upload, python scripts/compare-figma.py. Fixed wrong caption HTTP verb. Switching offline mid-request and resetting the socket under CDP gave inconsistent results. Final run observed 64% on a throttled real upload, cancelled it, interrupted the next request with Playwright internetdisconnected then retried successfully. Verified actual files, subtitle persistence and student playback in both orientations. See lesson-media.log, captions.log, upload.log and comparisons in backend/.local/phase14. Three new pairs 5.55–6.35% changed. Native, direct Drive and pixel acceptance remain open.
