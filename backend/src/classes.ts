@@ -30,6 +30,8 @@ import { classCode, joinClass } from "./enrollment";
 const fields = z.strictObject({
   name,
   subject: name,
+  courseCode: z.string().trim().max(60).optional(),
+  description: z.string().trim().max(2000).optional(),
   semester: name,
   room: z.string().trim().max(120).optional(),
   scheduleText: z.string().trim().max(240).optional(),
@@ -140,6 +142,7 @@ export class Classes {
               { name: { contains: search, mode: "insensitive" } },
               { code: { contains: search, mode: "insensitive" } },
               { subject: { contains: search, mode: "insensitive" } },
+              { courseCode: { contains: search, mode: "insensitive" } },
             ]
           : undefined,
       },

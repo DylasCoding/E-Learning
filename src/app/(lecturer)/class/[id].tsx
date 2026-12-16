@@ -1,4 +1,13 @@
-import { ClassSpace } from '@/features/classes';
+import QRCode from 'react-native-qrcode-svg';
+import * as Clipboard from 'expo-clipboard';
+import { ScreenContainer } from '@/components/layout/ScreenContainer';
+import { Result } from '@/components/layout/Resource';
+import { courseTitle, useClass } from '@/features/classes/services';
+import { ClassCover } from '@/features/classes/components/ClassCover';
+import { Comments } from '@/features/classes/components/Content';
+import { LecturerClassTabs } from '@/features/classes/components/LecturerClassTabs';
+import { useResource } from '@/services/api/resources';
+import { useToastStore } from '@/store';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,15 +20,14 @@ import {
   Users,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, Share, Pressable, ScrollView, Text, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 
 const CLASS_COVER = require('../../../../assets/figma/lecturer-class-cover.png');
-const BACK_ICON = require('../../../../assets/figma/icon-back.svg');
+const BACK_ICON = require('../../../../assets/figma/class-back.svg');
 const MORE_ICON = require('../../../../assets/figma/icon-more-vertical.svg');
 
 type ClassTab = 'feed' | 'lessons' | 'assignments' | 'students' | 'grades';
@@ -33,14 +41,22 @@ const CLASS_TABS: { key: ClassTab; label: string }[] = [
 ];
 
 export default function LecturerClassDetailScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <ClassSpace />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <SavedBoard />;
+}
+
+function SavedBoard() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const course = useClass(id);
+  return <ScreenContainer className="bg-white">
+    <Result query={course}>{(c) => <ClassBoard cls={{ ...c, studentCount: c._count.enrollments }} />}</Result>
+  </ScreenContainer>;
 }
 function DemoScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
   const announcements = useMockDbStore((s) => s.announcements);
 
-  const [menuOpen, setMenuOpen] = useState(false);
+
 
   const cls = useMemo(
     () => classes.find((c) => c.id === id) ?? classes[0],
@@ -89,9 +105,60 @@ function DemoScreen() {
   }, [announcements, cls?.id, cls?.lecturerName]);
 
   if (!cls) return null;
+  return <ScreenContainer className="bg-white"><ClassBoard cls={cls} demoPosts={classAnnouncements.map((ann, i) => ({
+    ...ann, commentCount: ann.comments.length, seenCount: Math.max(0, cls.studentCount - (i ? 8 : 2)),
+  }))} /></ScreenContainer>;
+}
+
+type Post = {
+  id: string; authorName: string; createdAt: string; title: string; content: string;
+  pinned?: boolean; commentCount: number; seenCount: number;
+};
+type BoardClass = {
+  id: string; name: string; code: string; lecturerName?: string; lecturer?: { fullName: string };
+  studentCount: number; courseCode?: string; coverId?: string | null; archived?: boolean;
+};
+
+function postDate(value: string, now: number) {
+  const date = new Date(value);
+  const day = (time: number) => Math.floor((time + 7 * 3600000) / 86400000);
+  const age = day(now) - day(date.getTime());
+  const timeZone = 'Asia/Ho_Chi_Minh';
+  const label = age === 0 ? 'Hôm nay' : age === 1 ? 'Hôm qua' : date.toLocaleDateString('vi-VN', { timeZone });
+  const time = date.toLocaleTimeString('vi-VN', { timeZone, hour: '2-digit', minute: '2-digit' });
+  return (date.getTime() > now ? 'Hẹn giờ · ' : '') + label + ', ' + time;
+}
+
+function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [selected, setSelected] = useState('');
+  const [skip, setSkip] = useState(0);
+  const show = useToastStore((s) => s.show);
+  const posts = useResource<{
+    id: string; title: string; content: string; pinned: boolean; publishAt: string;
+    _count: { comments: number; reads: number };
+  }[]>('/classes/' + cls.id + '/announcements?skip=' + skip, !demoPosts, 30000);
+  const classAnnouncements: Post[] = demoPosts ?? (posts.data ?? []).map((post) => ({
+    ...post, authorName: cls.lecturer?.fullName ?? '',
+    createdAt: postDate(post.publishAt, posts.dataUpdatedAt),
+    commentCount: post._count.comments, seenCount: post._count.reads,
+  }));
+  const share = async () => {
+    try {
+      if (Platform.OS !== 'web') await Share.share({ message: cls.code });
+      else if (navigator.share) await navigator.share({ text: cls.code });
+      else if (await Clipboard.setStringAsync(cls.code)) show('Đã sao chép mã lớp.', 'success');
+      else throw Error();
+    } catch {
+      show('Không thể chia sẻ mã lớp.', 'error');
+    }
+  };
 
   const handleTabPress = (tab: ClassTab) => {
-    if (tab === 'feed') return;
+    if (tab === 'feed') {
+      if (!demoPosts) void posts.refetch();
+      return;
+    }
     if (tab === 'lessons') {
       router.push({ pathname: ROUTES.LECTURER_LESSONS.MANAGE, params: { classId: cls.id } });
       return;
@@ -108,7 +175,7 @@ function DemoScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <>
       {/* Teacher Header */}
       <View className="bg-white h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
@@ -121,6 +188,7 @@ function DemoScreen() {
           Lớp học của tôi
         </Text>
         <Pressable
+          accessibilityLabel="Tùy chọn lớp"
           onPress={() => setMenuOpen(true)}
           className="w-[44px] h-[44px] items-center justify-center"
         >
@@ -137,22 +205,22 @@ function DemoScreen() {
         <View className="p-5 gap-3">
           {/* Course Hero */}
           <View className="h-[172px] rounded-[20px] overflow-hidden bg-[#dbeafe] relative">
-            <Image
+            <ClassCover coverId={cls.coverId}
               source={CLASS_COVER}
               style={{ width: '100%', height: '100%', position: 'absolute' }}
               contentFit="cover"
             />
-            <View className="bg-[#dbeafe] w-[184px] h-full pl-5 pr-3 py-6 justify-between rounded-r-[20px]">
+            <View className="bg-[#dbeafe] w-[184px] h-full pl-5 pr-3 pt-6 justify-between rounded-r-[20px]">
               <View className="self-start bg-[#7dd3fc] px-3 py-1.5 rounded-full">
                 <Text className="text-[12px] font-bold text-[#0f172a]">
                   {cls.studentCount} sinh viên
                 </Text>
               </View>
               <Text
-                className="text-[22px] font-bold text-[#0f172a] leading-[28px]"
+                className="text-[24px] font-bold text-[#0f172a] leading-[34px]"
                 numberOfLines={3}
               >
-                {cls.code} – {cls.name}
+                {courseTitle(cls)}
               </Text>
             </View>
           </View>
@@ -163,6 +231,7 @@ function DemoScreen() {
               onPress={() =>
                 router.push({ pathname: ROUTES.LECTURER_CLASS.ATTENDANCE, params: { id: cls.id } })
               }
+              accessibilityRole="button"
               className="flex-1 h-[48px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
             >
               <Text className="text-[14px] font-semibold text-[#2563eb]">Điểm danh</Text>
@@ -171,12 +240,14 @@ function DemoScreen() {
               onPress={() =>
                 router.push({ pathname: ROUTES.LECTURER_REPORTS.OVERVIEW, params: { id: cls.id } })
               }
+              accessibilityRole="button"
               className="flex-1 h-[48px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
             >
               <Text className="text-[14px] font-semibold text-[#2563eb]">Báo cáo</Text>
             </Pressable>
             <Pressable
-              onPress={() => router.push(ROUTES.SHARED.QA_LIST)}
+              onPress={() => router.push({ pathname: ROUTES.SHARED.QA_LIST, params: { classId: cls.id } })}
+              accessibilityRole="button"
               className="flex-1 h-[48px] rounded-[12px] border border-[#2563eb] bg-white items-center justify-center"
             >
               <Text className="text-[14px] font-semibold text-[#2563eb]">Hỏi đáp</Text>
@@ -191,8 +262,10 @@ function DemoScreen() {
             return (
               <Pressable
                 key={t.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 onPress={() => handleTabPress(t.key)}
-                className="flex-1 h-[50px] items-center justify-center relative"
+                className="flex-1 h-[54px] items-center justify-center relative"
               >
                 <Text
                   className={`text-[14px] ${
@@ -211,14 +284,17 @@ function DemoScreen() {
         </View>
 
         {/* Class Feed */}
-        <View className="px-5 pt-[18px] pb-6 gap-4">
-          {classAnnouncements.map((ann, idx) => {
+        <View className="px-5 pt-[18px] pb-6 gap-3">
+          {cls.archived && <Text className="text-ink-secondary">Đã lưu trữ</Text>}
+          {!demoPosts && <Result query={posts} empty="Lớp chưa có thông báo">{() => null}</Result>}
+          {classAnnouncements.map((ann) => {
             const isPinned = Boolean(ann.pinned);
-            const seenCount = Math.max(1, cls.studentCount - (idx === 0 ? 2 : 8));
             return (
               <View key={ann.id} className="gap-2">
+                <Pressable className="gap-2" disabled={!!demoPosts}
+                  onPress={() => setSelected(selected === ann.id ? '' : ann.id)}>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[12px] text-[#475569]">
+                  <Text className="text-[12px] leading-[17px] text-[#475569]">
                     {ann.authorName} · {ann.createdAt}
                   </Text>
                   {isPinned && (
@@ -227,7 +303,7 @@ function DemoScreen() {
                 </View>
 
                 <View
-                  className={`rounded-[20px] p-5 flex-row items-center gap-3 ${
+                  className={`rounded-[20px] min-h-[150px] p-5 flex-row items-center gap-3 ${
                     isPinned ? 'bg-[#dbeafe]' : 'bg-white'
                   }`}
                 >
@@ -235,29 +311,33 @@ function DemoScreen() {
                     <Text className="text-[17px] font-semibold text-[#0f172a] leading-[22px]">
                       {ann.title}
                     </Text>
-                    <Text className="text-[14px] text-[#475569] leading-[20px]">
+                    <Text className="text-[14px] text-[#475569] leading-[20px]" numberOfLines={4}>
                       {ann.content}
                     </Text>
                   </View>
 
                   {isPinned && (
-                    <View className="w-[82px] h-[82px] rounded-full bg-[#eef2ff] items-center justify-center border-2 border-white">
-                      <Users size={36} color={NetHocColors.primary} />
-                    </View>
+                    <Image source={require('@/assets/figma/board-illustration.png')} style={{ width: 100, height: 96 }} />
                   )}
                 </View>
 
-                <Text className="text-[12px] text-[#475569]">
-                  Đã xem {seenCount}/{cls.studentCount} · {ann.comments.length} bình luận
+                <Text className="text-[12px] leading-[17px] text-[#475569]">
+                  Đã xem {ann.seenCount}/{cls.studentCount} · {ann.commentCount} bình luận
                 </Text>
+                </Pressable>
+                {selected === ann.id && <View className="bg-white p-4 rounded-[20px] gap-3">
+                  <Comments id={ann.id} archived={cls.archived} />
+                </View>}
               </View>
             );
           })}
+          {skip > 0 && <Pressable onPress={() => setSkip(skip - 50)}><Text className="text-primary py-3">Trang trước</Text></Pressable>}
+          {classAnnouncements.length === 50 && <Pressable onPress={() => setSkip(skip + 50)}><Text className="text-primary py-3">Trang sau</Text></Pressable>}
         </View>
       </ScrollView>
 
       {/* Fixed Primary Action: Đăng bài */}
-      <View className="bg-[#f8fafc] px-5 pt-2 pb-5">
+      {!cls.archived && <View className="bg-[#f8fafc] px-5 pt-2 pb-[12px]">
         <Pressable
           onPress={() =>
             router.push({
@@ -269,11 +349,13 @@ function DemoScreen() {
         >
           <Text className="text-[14px] font-semibold text-white">Đăng bài</Text>
         </Pressable>
-      </View>
+      </View>}
+      <LecturerClassTabs />
 
       {/* Class Options BottomSheet (F055 Prototype Menu) */}
       <BottomSheet
         visible={menuOpen}
+        scrollable
         title="Điều hướng lớp học"
         onClose={() => setMenuOpen(false)}
       >
@@ -311,7 +393,7 @@ function DemoScreen() {
               onPress: () =>
                 router.push({ pathname: ROUTES.LECTURER_CLASS.SETTINGS, params: { id: cls.id } }),
             },
-          ].map((item) => (
+          ].filter((item) => !cls.archived || item.label !== 'Cài đặt lớp học').map((item) => (
             <Pressable
               key={item.label}
               onPress={() => {
@@ -325,8 +407,13 @@ function DemoScreen() {
               <ChevronRight size={18} color={NetHocColors.textSecondary} />
             </Pressable>
           ))}
+          {!cls.archived && <View className="items-center gap-2 py-3">
+            <QRCode value={cls.code} size={120} />
+            <Text className="text-[20px] font-bold text-primary">{cls.code}</Text>
+            <Pressable onPress={() => void share()}><Text className="text-primary py-3">Chia sẻ mã</Text></Pressable>
+          </View>}
         </View>
       </BottomSheet>
-    </SafeAreaView>
+    </>
   );
 }

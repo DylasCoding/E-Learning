@@ -1,6 +1,6 @@
 import { ClassCover } from '@/features/classes/components/ClassCover';
 import { EmptyClassCard } from '@/features/classes/components/StudentBoard';
-import { useClasses } from '@/features/classes/services';
+import { courseTitle, useClasses } from '@/features/classes/services';
 import { useResource, useWrite } from '@/services/api/resources';
 import { Result, Action } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
@@ -169,7 +169,7 @@ function ClassCatalog({ initiallyArchived, afterLeave }: { initiallyArchived: bo
                     />
 
                     <View className="gap-[12px]">
-                      <Text className="text-[18px] leading-[26px] font-semibold text-ink-primary">{cls.name}</Text>
+                      <Text className="text-[18px] leading-[26px] font-semibold text-ink-primary">{courseTitle(cls)}</Text>
                       <Text className="text-[12px] leading-[17px] text-ink-secondary">
                         {cls.subject} · {tab === 'archived' && cls.semester ? cls.semester + ' · ' : ''}{cls.lecturerName.startsWith('GV ') ? cls.lecturerName : 'GV ' + cls.lecturerName}
                       </Text>

@@ -34,6 +34,7 @@ model School {
 }
 
 model User {
+  announcementReads AnnouncementRead[]
   essayDrafts   EssayDraft[]
   devices       Device[]
   attachments   Attachment[]
@@ -104,6 +105,8 @@ model Challenge {
 }
 
 model Class {
+  courseCode   String @default("")
+  description  String @default("")
   meetings      Meeting[]
   conversations Conversation[]
   assignments   Assignment[]
@@ -142,7 +145,17 @@ model Enrollment {
   @@index([studentId, status])
 }
 
+model AnnouncementRead {
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, studentId])
+}
+
 model Announcement {
+  reads     AnnouncementRead[]
   reminder  String?
   comments  Comment[]
   classId   String

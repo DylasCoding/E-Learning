@@ -96,7 +96,18 @@ export class Content {
     await access(this.db, u, classId);
     return this.db.announcement.findMany({
       where: { classId, ...visible(u) },
-      include: { _count: { select: { comments: true } } },
+      include: {
+        _count: {
+          select: {
+            comments: true,
+            reads: u.role === "lecturer" && {
+              where: {
+                student: { memberships: { some: { classId, status: "active" } } },
+              },
+            },
+          },
+        },
+      },
       orderBy: [{ pinned: "desc" }, { publishAt: "desc" }, { id: "asc" }],
       ...parse(z.strictObject(page), q),
     });
@@ -133,7 +144,7 @@ export class Content {
     @Me() u: Actor,
     @Param("id") id: string,
   ) {
-    return found(
+    const post = found(
       await this.db.announcement.findFirst({
         where: { id, class: scope(u), ...visible(u) },
         include: {
@@ -146,6 +157,13 @@ export class Content {
         },
       }),
     );
+    if (u.role === "student") {
+      await this.db.announcementRead.createMany({
+        data: [{ announcementId: id, studentId: u.id }],
+        skipDuplicates: true,
+      });
+    }
+    return post;
   }
   @Post("announcements/:id/comments") comment(
     @Me() u: Actor,

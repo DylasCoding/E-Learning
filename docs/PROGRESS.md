@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, module 6, 2026-12-16.** F051–054 have 9 new browser comparisons. The gallery covers 139 of 254 original states. All originals are local, hashes in FIGMA_REFERENCES.csv, and 1,262 interaction occurrences in FIGMA_INTERACTIONS.csv. Pixel fidelity, remaining 115 captures and full interaction acceptance are open.
+**Current · Phase 14, module 6, 2026-12-16.** Through F055-S/A, 12 of 26 module 6 comparisons and 142 of 254 overall. All originals are local, hashes in FIGMA_REFERENCES.csv, and 1,262 interaction occurrences in FIGMA_INTERACTIONS.csv. Exact fidelity, remaining 112 captures and interaction acceptance are open.
 
-**Next** · F055 759:26808 and its settings/archive variants 759:27908 and 759:27947, then F056–062 roster, attendance, leave and announcements. Reuse the existing lecturer actor. Keep the QR and additional controls available. Revisit F082 grade weights and ranks, F032 materials and other earlier discrepancies before acceptance. Use focused checks first.
+**Next** · F056 → F058 roster, invitations and class-specific profiles (759:26884, 26956, 27023, 27075, 27141). Then F059–062 attendance, leave and announcements. Revisit F082 grade weights and ranks, F032 materials and remaining earlier discrepancies before acceptance. Keep the existing screenshots and rerun only affected gates.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -207,3 +207,9 @@ Verified ba2a7caa00aeb1d877f766523fe6c08955bbd841 on GitHub. Restored protected 
 Backend npm run build, npm run lint, node --test --test-name-pattern="targeted essay|published class files|enrollment serializes" test/api.test.cjs (3/3) and node scripts/openapi.cjs (81 paths) passed. No schema migration. Root npm run lint, npx tsc --noEmit, EXPO_PUBLIC_API_URL=http://localhost:3049/v1 npx expo export --platform web --max-workers 3, node scripts/visual-fixtures.cjs --lecturer and python scripts/compare-figma.py passed. The new scenario tests the real API on loopback nethoc_test. The comprehensive web smoke selector was updated for free entry. The complete suite and native rebuild await integration.
 
 Lint caught an impure render timestamp. Refresh now follows server query updates. The saved lecturer cover has JPEG bytes despite the PNG extension. API rejection was correct. Test now supplies matching JPEG metadata and verifies that the returned private image decodes. Corrected the web image assertion to use alt text. Retrying one interrupted upload produced one class and one ready attachment. No device or platform share target verification this batch.
+
+## Phase 14 · F055, F055-S and F055-A
+
+Verified b817dd40f0501d5b2f5e2f19bb03c27475258ed8 on GitHub. The original lecturer class screen now renders the authorized board with private cover, pinned art, author, dates, active reader and comment counts, comments and attachments. The options sheet retains sharing, QR, history and navigation. Settings separate academic course code and class description from immutable enrollment code. Semester, schedule, room, subject and auto-join remain editable in the expanded section. Archive confirmation keeps the class for read-only review.
+
+Applied additive migration 015_class_board via prisma migrate deploy only on the guarded local dev and test databases, after prisma validate. Generated client. Backend npm run build, npm run lint, node --test --test-name-pattern="published class files|enrollment serializes" test/api.test.cjs (2/2), node scripts/openapi.cjs (81 paths) passed. Tests cover repeat reads, exclusions for lecturers, outsiders, future announcements and former members, settings validation and access, code immutability and class search. Root npx tsc --noEmit, npm run lint, Expo web export with the same loopback URL, node scripts/visual-fixtures.cjs --board and python scripts/compare-figma.py passed. Removed a duplicate import warning, reran lint and types. Web smoke now follows the restored tab names. Reserve its integrated run for the combined module gate.

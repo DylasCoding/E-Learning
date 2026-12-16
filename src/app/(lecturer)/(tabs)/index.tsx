@@ -1,5 +1,5 @@
 import { ClassCover } from '@/features/classes/components/ClassCover';
-import { useClasses, useHome } from '@/features/classes/services';
+import { courseTitle, useClasses, useHome } from '@/features/classes/services';
 import { useResource } from '@/services/api/resources';
 import { Result } from '@/components/layout/Resource';
 import { APP_CONFIG } from '@/constants/config';
@@ -334,7 +334,7 @@ export default function LecturerHomeScreen() {
                           className="text-[17px] font-bold text-[#0f172a] leading-[22px]"
                           numberOfLines={2}
                         >
-                          {recentClass.name}
+                          {courseTitle(recentClass)}
                         </Text>
                         <Pressable
                           onPress={() =>

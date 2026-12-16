@@ -269,7 +269,7 @@ async function main() {
     await a.getByText('Vào lớp, bắt đầu học.', { exact: true }).scrollIntoViewIfNeeded();
     await a.getByLabel('Mã lớp', { exact: true }).press('Home');
     await screenshot(a, 'F015-pending-current');
-    await click(x, 'Quản lý sinh viên');
+    await button(x, 'Sinh viên');
     await click(x, 'Duyệt');
     await x.getByText('Duyệt', { exact: true }).waitFor({ state: 'detached' });
     await a.goto(base + '/classes');
@@ -302,7 +302,7 @@ async function main() {
     await click(a, 'Về bảng tin lớp');
     await a.getByText('Bảng tin lớp', { exact: true }).waitFor();
     await x.goto(space);
-    await click(x, 'Đăng thông báo');
+    await click(x, 'Đăng bài');
     await fill(x, 'Tiêu đề', 'Welcome');
     await fill(x, 'Nội dung', 'Hello class');
     await click(x, 'Đăng');
@@ -318,7 +318,7 @@ async function main() {
     await a.reload();
     await a.getByText('Thanks for the announcement', { exact: true }).waitFor();
     await screenshot(a, 'F017-current');
-    await click(x, 'Bài học');
+    await button(x, 'Bài giảng');
     await x.getByText('Quản lý bài giảng học phần.', { exact: true }).waitFor();
     await click(x, '+ Tạo bài giảng');
     await fill(x, 'Chương', 'First');
@@ -468,7 +468,7 @@ async function main() {
       await a.setViewportSize({ width: 390, height: 844 });
     }
     await x.goto(space);
-    await click(x, 'Bài tập của lớp');
+    await button(x, 'Bài tập');
     await click(x, 'Tạo bài tự luận');
     await fill(x, 'Tên bài', title + ' essay');
     await fill(x, 'Yêu cầu', 'Explain');
@@ -579,7 +579,7 @@ async function main() {
     const stamp = (hours) => new Date(Date.now() + hours * 3600000).toISOString().slice(0, 16);
 
     await x.goto(space);
-    await click(x, 'Bài tập của lớp');
+    await button(x, 'Bài tập');
     await click(x, 'Tạo bài kiểm tra');
     await fill(x, 'Tên bài', title + ' quiz');
     await fill(x, 'Yêu cầu', 'Select one');
@@ -681,7 +681,7 @@ async function main() {
     await a.getByText('Có phép', { exact: true }).waitFor();
     await a.getByText('1 có phép', { exact:true }).waitFor();
     await x.goto(space);
-    await button(x, 'Báo cáo lớp');
+    await button(x, 'Báo cáo');
     await x.getByText(/Trung bình · 9.00/).waitFor();
     await screenshot(x, 'F083-current');
     await a.goto(base + '/grades/' + cid);
@@ -712,7 +712,7 @@ async function main() {
     console.log('attendance leave and report verified');
     for (const p of [a, x]) {
       await p.goto(space);
-      await button(p, 'Bài học');
+      await button(p, p === x ? 'Bài giảng' : 'Bài học');
       await click(p, 'Intro');
       await button(p, 'Hỏi đáp');
       if (p === a) {

@@ -3,6 +3,8 @@ export type Course = {
   id: string;
   name: string;
   coverId?: string | null;
+  courseCode: string;
+  description: string;
   subject: string;
   semester: string;
   lecturer: { id: string; fullName: string };
@@ -14,6 +16,11 @@ export type Course = {
   chatDisabled: boolean;
   _count: { enrollments: number; assignments?: number };
 };
+export function courseTitle(course: { name: string; courseCode?: string }) {
+  const { name, courseCode } = course;
+  return courseCode && !name.startsWith(courseCode) ? courseCode + ' – ' + name : name;
+}
+
 export type Member = {
   studentId: string;
   student: { id: string; fullName: string; studentCode?: string };

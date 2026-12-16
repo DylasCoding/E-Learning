@@ -510,7 +510,8 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const fixture = process.argv.includes('--grades') || process.argv.includes('--lecturer') ? null : await fixtures(app.get(Db));
+    const focused = ['--grades', '--lecturer', '--board'].some((flag) => process.argv.includes(flag));
+    const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
     const page = await browser.newPage({
@@ -568,6 +569,77 @@ async function main() {
       } finally {
         release();
       }
+    }
+    async function board() {
+      const db = app.get(Db);
+      const { creator } = await lecturerFixtures(db);
+      const title = 'Lịch kiểm tra giữa kỳ';
+      const courseCode = 'MAT101.01';
+      const description = 'Học phần Toán cao cấp. Bài giảng, bài tập và thông báo dành cho lớp MAT101.01.';
+      const course = await db.class.create({ data: {
+        name: 'MAT101.01 – Toán cao cấp', subject: 'Toán cao cấp', semester: '2026–2027',
+        code: require('node:crypto').randomBytes(5).toString('hex').toUpperCase(),
+        room: 'A201', lecturerId: creator.id,
+        announcements: { create: [
+          { title, content: 'Thứ Sáu 16/10, lớp kiểm tra chương Hàm số. Các em ôn bài 1–5 và mang máy tính nhé!',
+            pinned: true, publishAt: new Date(), notified: true },
+          { title: 'Học liệu tuần mới', content: 'Xem bài giảng trong lớp.',
+            publishAt: new Date(Date.now() - 86400000), notified: true },
+        ] },
+      } });
+      await page.context().clearCookies();
+      await login(creator);
+      await exact('Vào lớp →').click();
+      await capture('F055', title);
+      await exact(title).click();
+      await page.getByPlaceholder('Viết bình luận', { exact: true }).fill('Ôn bài 1 đến 5');
+      await button('Gửi bình luận');
+      await exact('Ôn bài 1 đến 5').waitFor();
+      await page.reload();
+      await exact('Đã xem 0/0 · 1 bình luận').waitFor();
+      const settings = async () => {
+        await page.getByLabel('Tùy chọn lớp', { exact: true }).click();
+        await exact(course.code).waitFor();
+        await exact('Cài đặt lớp học').click();
+        await exact('Mô tả lớp').waitFor();
+      };
+      await settings();
+      const input = (name) => page.getByLabel(name, { exact: true }).and(page.locator(':not([inert] *)')).last();
+      await input('Tên lớp').fill('Toán cao cấp');
+      await input('Mô tả lớp').fill(description);
+      await input('Mã học phần').fill(courseCode);
+      await exact('Lưu thay đổi').click();
+      await exact(title).waitFor();
+      await exact(course.name).waitFor();
+      await settings();
+      assert.equal(await input('Mô tả lớp').inputValue(), description);
+      assert.equal(await input('Mã học phần').inputValue(), courseCode);
+      await exact('Đã lưu thay đổi cài đặt lớp học.').waitFor({ state: 'hidden' });
+      await capture('F055-settings', 'Thành viên');
+      await exact('Lưu trữ lớp học').click();
+      await exact('Lưu trữ lớp học?').waitFor();
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(a =>
+        a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+      await capture('F055-archive', 'Lưu trữ lớp học?');
+      await exact('Hủy').click();
+      const saved = () => db.class.findUniqueOrThrow({ where: { id: course.id } });
+      assert.equal((await saved()).archived, false);
+      await exact('Lưu trữ lớp học').click();
+      await exact('Lưu trữ lớp').click();
+      await exact('Lớp đã lưu trữ').waitFor();
+      assert.equal((await saved()).archived, true);
+      assert.equal((await saved()).code, course.code);
+      await exact('Xem lớp').click();
+      await exact(title).waitFor();
+      assert.equal(await exact('Đăng bài').count(), 0);
+      await exact(title).click();
+      await exact('Ôn bài 1 đến 5').waitFor();
+      assert.equal(await exact('Gửi bình luận').count(), 0);
+    }
+    if (process.argv.includes('--board')) {
+      await board();
+      assert.deepEqual(errors, []);
+      return;
     }
     async function lecturer() {
       const db = app.get(Db);
@@ -1445,6 +1517,7 @@ async function main() {
     await capture('F031-overdue-empty', 'Không có bài quá hạn');
     await grades();
     await lecturer();
+    await board();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

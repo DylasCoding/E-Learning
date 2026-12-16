@@ -840,12 +840,32 @@ test("private chat, group restrictions, Q&A, calendar and notifications", async 
 
 test("published class files respect owner, schedule and membership", async () => {
   const { root, x, a, b } = await joined();
+  const { code } = await api(root, null, x);
+  const settings = { courseCode: "MAT101.01", description: "Introduction" };
+  await api(root, settings, a, 403, "PATCH");
+  await api(root, { courseCode: "x".repeat(61) }, x, 400, "PATCH");
+  await api(root, { description: "x".repeat(2001) }, x, 400, "PATCH");
+  await api(root, { code: "CHANGE" }, x, 400, "PATCH");
+  await api(root, settings, x, 200, "PATCH");
+  const current = await api(root, null, a);
+  assert.equal(current.code, code);
+  assert.equal(current.courseCode, settings.courseCode);
+  assert.ok((await api("classes?search=mat101.01", null, x)).some(c => c.id === current.id));
+  assert.equal(current.description, settings.description);
   const post = { title: "Welcome", content: "Materials", reminder: "Prepare questions" };
   const visible = await api(root + "/announcements", post, x);
   const later = await api(root + "/announcements", {
     ...post, publishAt: new Date(Date.now() + 86400000).toISOString(),
   }, x);
+  const seen = async () => (await api(root + "/announcements", null, x)).find(p => p.id === visible.id)._count.reads;
+  await api("announcements/" + visible.id, null, x);
+  await api("announcements/" + visible.id, null, b, 404);
+  await api("announcements/" + later.id, null, a, 404);
+  assert.equal(await seen(), 0);
   assert.equal((await api("announcements/" + visible.id, null, a)).reminder, post.reminder);
+  await api("announcements/" + visible.id, null, a);
+  assert.equal(await seen(), 1);
+  assert.equal((await api(root + "/announcements", null, a))[0]._count.reads, undefined);
   const period = {
     title: "Session", startsAt: new Date().toISOString(),
     endsAt: new Date(Date.now() + 3600000).toISOString(), agenda: "Review",
@@ -891,6 +911,7 @@ test("published class files respect owner, schedule and membership", async () =>
   await api("files/" + file.id + "/ticket", {}, a);
   await api("files/" + file.id + "/ticket", {}, b, 404);
   await api(root + "/leave", {}, a);
+  assert.equal(await seen(), 0);
   await api("files/" + file.id + "/ticket", {}, a, 404);
   await api("files/meeting/" + meeting.id + "/list", null, a, 404);
   await api("files/announcement/" + visible.id + "/list", null, a, 404);

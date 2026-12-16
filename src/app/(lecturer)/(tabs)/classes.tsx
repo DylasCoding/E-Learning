@@ -3,7 +3,7 @@ import { Result } from '@/components/layout/Resource';
 import * as Clipboard from 'expo-clipboard';
 import { Button, SkeletonCard } from '@/components/ui';
 import { useResource } from '@/services/api/resources';
-import type { Course } from '@/features/classes/services';
+import { courseTitle, type Course } from '@/features/classes/services';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -258,7 +258,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
                           className="text-[17px] font-bold text-[#0f172a] leading-[22px]"
                           numberOfLines={2}
                         >
-                          {cls.name}
+                          {courseTitle(cls)}
                         </Text>
                         <Pressable
                           onPress={() =>

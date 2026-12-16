@@ -60,7 +60,7 @@ The secondary reference is commit `3d61beb811032ee30eb88243ab89e43ca084758e`. Th
 | F072 | `(lecturer)/assignments/quiz-setup.tsx` | F072 — Thiết lập bài kiểm tra (Bước 1/3) | WorkForm quiz | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F079 · F079-S · 759:21401 | `(lecturer)/assignments/return.tsx` | F079 (Nhận xét & trả bài: Một sinh viên / Trả nhiều bài) + F079-S (Đã trả bài thành công) | WorkList | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F076 | `(lecturer)/assignments/tracking/[id].tsx` | F076 — Theo dõi nộp bài (Mặc định · Tab Chưa nộp + TOAST remind) | WorkDetail | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
-| F051–062 | `(lecturer)/class/[id].tsx` | useMockDbStore · local / read | ClassSpace | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
+| F055 | `(lecturer)/class/[id].tsx` | useMockDbStore · local / read | ClassSpace | Shared original board renders authorized posts, counts, comments, tabs and class menu. | Browser comparisons below. Exact parity open. |
 | F051–062 | `(lecturer)/class/add-students/[id].tsx` | useMockDbStore · local / read | Students | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F059–060 | `(lecturer)/class/attendance-history/[id].tsx` | useMockDbStore, mockData · local / read | LearningView | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F059–060 | `(lecturer)/class/attendance/[id].tsx` | useMockDbStore, mockData · local / read | LearningView | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
@@ -68,7 +68,7 @@ The secondary reference is commit `3d61beb811032ee30eb88243ab89e43ca084758e`. Th
 | F053 | `(lecturer)/class/create.tsx` | useMockDbStore, useAuthStore · createClass | ClassForm | Original two-column form, schedule rows, pickers and footer. Writes real fields, schedule and auto-join policy. Private image upload with retry on the created class. See the nine module 6 comparisons below. | Restored in source. Browser and Figma results tracked below. |
 | F061 | `(lecturer)/class/leave-approvals.tsx` | useMockDbStore, useAuthStore, mockData · leaveRequests, updateLeaveStatus | LearningView | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F062 | `(lecturer)/class/post-announcement/[id].tsx` | useMockDbStore, useAuthStore · createAnnouncement | PostForm | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
-| F051–062 | `(lecturer)/class/settings/[id].tsx` | useMockDbStore · updateClass, archiveClass | ClassForm | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
+| F055-S / F055-A | `(lecturer)/class/settings/[id].tsx` | useMockDbStore · updateClass, archiveClass | ClassForm | Restored fields, archive confirmation, cancel, save and read-only reentry. | Browser comparisons below. Exact parity open. |
 | F093–106 | `(lecturer)/class/student-profile/[id].tsx` | useMockDbStore, mockData · local / read | LearningView report | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F051–062 | `(lecturer)/class/students/[id].tsx` | useMockDbStore, mockData · local / read | Students | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F063–068 | `(lecturer)/lessons/create.tsx` | local / child UI · local / read | LessonEditor | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
@@ -539,3 +539,15 @@ Nine browser states from node scripts/visual-fixtures.cjs --lecturer. Review bac
 | F054 success | 9.31 | Original artwork, live QR, code and deployment-specific deep link. Copy read back and route id verified. |
 
 139/254 comparisons. No pixel-perfect signoff. Remaining differences include native chrome, text metrics and content, icons, task and enrollment totals, link and scannable code. Empty dashboard copy is neutral because no gender is inferred. Need physical share and picker checks. Latest tests also verify rejection of oversized, non-image and unauthorized covers, revocation after leaving, and retry without duplicate creation. Next is F055 classroom with live content, then F055-S and F055-A. Retain real functionality while matching the original controls.
+
+## Module 6 · F055, F055-S, F055-A · 2026-12-16
+
+The original Expo board and settings components now bind to API data. Original 100 × 96 pinned artwork from 57:6854 and archive symbol from 759:27986. The first settings comparison caught a transient save toast. The runner now waits for natural dismissal, captures the actual modal and checks cancel before confirming. Browser --board posted a comment, reloaded it, edited and reopened settings, checked the immutable enrollment code, canceled and then confirmed archive, verified the archived list, reopened the post and checked retained comments and absent write controls.
+
+| Figma | Fixture | Changed pixels |
+| --- | --- | --- |
+| 759:26808 | F055 | 11.01% |
+| 759:27908 | F055-settings | 3.95% |
+| 759:27947 | F055-archive | 5.62% |
+
+142 comparisons total. Remaining differences include heading and feed wrapping, post and enrollment data, bottom tabs and device chrome. Other destination tabs need individual interaction checks with their modules. No native or pixel-perfect approval. Resume F056 roster. Existing fixtures and screenshots remain under backend/.local/phase14.

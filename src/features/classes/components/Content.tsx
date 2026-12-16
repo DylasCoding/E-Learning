@@ -129,7 +129,7 @@ export function PostForm() {
     </Page>
   );
 }
-function Comments({ id }: { id: string }) {
+export function Comments({ id, archived = false }: { id: string; archived?: boolean }) {
   const [content, set] = useState('');
   const post = useResource<Post>('/announcements/' + id);
   const task = useWrite('/announcements/' + id + '/comments', () => set(''));
@@ -139,7 +139,7 @@ function Comments({ id }: { id: string }) {
         <>
           <Heading>{p.title}</Heading>
           <Text>{p.content}</Text>
-          <Attachments kind="announcement" id={id} editable />
+          <Attachments kind="announcement" id={id} editable={!archived} />
           <Heading>Bình luận</Heading>
           {p.comments.map((m) => (
             <Card key={m.id}>
@@ -147,8 +147,10 @@ function Comments({ id }: { id: string }) {
               <Text>{m.content}</Text>
             </Card>
           ))}
+          {!archived && <>
           <TextField placeholder="Viết bình luận" value={content} onChangeText={set} />
-          <Action label="Gửi bình luận" task={task} body={{ content }} />
+          <Action label="Gửi bình luận" task={task} body={{ content }} disabled={!content.trim()} />
+          </>}
         </>
       )}
     </Result>
