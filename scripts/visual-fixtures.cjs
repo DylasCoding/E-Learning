@@ -561,7 +561,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--grades', '--lecturer', '--board', '--roster'].some((flag) => process.argv.includes(flag));
+    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -620,6 +620,68 @@ async function main() {
       } finally {
         release();
       }
+    }
+    async function invitations() {
+      const db = app.get(Db);
+      const { creator, names } = await lecturerFixtures(db);
+      const { workbook } = backend('./dist/exports');
+      const cls = await db.class.create({ data: {
+        code: require('node:crypto').randomBytes(5).toString('hex').toUpperCase(),
+        name: names[0], lecturerId: creator.id, semester: '2026–2027', subject: 'Toán cao cấp',
+      } });
+      const classId = cls.id;
+      const students = Array.from({ length: 39 }, (_, i) => ({
+        email: 'invite-' + (i === 38 ? classId : i) + '@test.invalid', fullName: 'Học viên ' + (i + 1),
+        phone: i ? null : '0987162301', verified: true, role: 'student',
+        passwordHash: creator.passwordHash, schoolId: creator.schoolId,
+      }));
+      await db.user.createMany({ data: students, skipDuplicates: true });
+      const rows = [['Họ tên', 'Email/SĐT'], ...students.slice(0, 38).map(s => [s.fullName, s.phone ?? s.email]),
+        ['Chưa đủ', '0912'], ['Trùng', students[0].email]];
+      await page.context().clearCookies();
+      await login(creator);
+      await exact('Vào lớp →').click();
+      await button('Sinh viên');
+      await exact('+ Thêm sinh viên').click();
+      const downloading = page.waitForEvent('download');
+      await exact('Tải file mẫu Excel ↓').click();
+      const template = await downloading;
+      assert.equal(template.suggestedFilename(), 'Danh_sach.xlsx');
+      const read = backend('./dist/roster-sheet').rosterSheet;
+      assert.deepEqual(await read(require('node:fs').readFileSync(await template.path())), []);
+      const choose = page.waitForEvent('filechooser');
+      await page.getByLabel('Chọn danh sách Excel', { exact: true }).click();
+      await (await choose).setFiles({
+        name: 'Danh_sach_MAT101.01.xlsx', buffer: await workbook(rows),
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      await capture('F057', '40 dòng · 38 hợp lệ · 2 dòng cần kiểm tra');
+      await exact('Thêm 38 sinh viên').click();
+      await capture('F057-error', 'Bỏ qua dòng lỗi');
+      assert.equal(await db.enrollment.count({ where: { classId } }), 0);
+      await exact('Bỏ qua dòng lỗi').click();
+      await page.getByPlaceholder('Ví dụ: minhanh@truong.vn').fill('bad');
+      await exact('+ Thêm vào danh sách').click();
+      await page.getByLabel('Bỏ dòng 39', { exact: true }).click();
+      const manual = students[38];
+      await page.getByPlaceholder('Ví dụ: minhanh@truong.vn').fill(manual.email);
+      await exact('+ Thêm vào danh sách').click();
+      await exact('Thêm 39 sinh viên').click();
+      await exact('Sinh viên trong lớp').waitFor();
+      assert.equal(await db.enrollment.count({ where: { classId, status: 'invited' } }), 39);
+      assert.equal(await db.enrollment.count({ where: { classId, status: 'active' } }), 0);
+      await page.context().clearCookies();
+      await login(manual);
+      await page.goto(base + '/classes');
+      const accepted = page.waitForResponse(r => r.url().endsWith('/classes/join') && r.status() === 201);
+      await exact('Nhận lời mời').click();
+      await accepted;
+      assert.equal(await db.enrollment.count({ where: { classId, status: 'active' } }), 1);
+    }
+    if (process.argv.includes('--invitations')) {
+      await invitations();
+      assert.deepEqual(errors, []);
+      return;
     }
     async function roster() {
       const db = app.get(Db);
@@ -1625,6 +1687,7 @@ async function main() {
     await lecturer();
     await board();
     await roster();
+    await invitations();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

@@ -46,6 +46,7 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
   } = options;
 
   if (!APP_CONFIG.apiBaseUrl) throw new HttpClientError({ status: 0, message: 'Chưa cấu hình API.' });
+  const form = typeof FormData !== 'undefined' && body instanceof FormData;
   const actor = identity();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -56,11 +57,11 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
       credentials: 'include',
       signal: controller.signal,
       headers: {
-        'Content-Type': 'application/json',
+        ...(!form ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: form ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
 
     if (token && actor !== identity())

@@ -14,7 +14,7 @@ const escape = (value: string) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
-async function workbook(rows: Table) {
+export async function workbook(rows: Table) {
   const zip = new JSZip();
   const ns = "http://schemas.openxmlformats.org/";
   const sheet = ns + "spreadsheetml/2006/main";

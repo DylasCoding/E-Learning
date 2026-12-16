@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, module 6, 2026-12-16.** F056 and F058 reviewed. 15/26 module comparisons, 145/254 overall. All originals available locally, hashes in FIGMA_REFERENCES.csv. Interaction inventory has 1,262 occurrences. Remaining 109 captures, interaction and pixel acceptance open.
+**Current · Phase 14, module 6, 2026-12-16.** F051–058 reviewed, 17/26 module comparisons and 147/254 overall. All originals available locally, hashes in FIGMA_REFERENCES.csv. 1,262 interaction occurrences. Remaining 107 captures and full interaction and pixel acceptance open.
 
-**Next** · F057 invitations (759:27023 and 27075). Restore manual contact entry, Excel template and validated preview, error rows, skip and real invitations. Preserve in-app acceptance. Then F059–062 attendance, leave and announcements. Revisit F082 weights and rank, F032 materials and earlier discrepancies. Keep the existing screenshots and rerun only affected gates.
+**Next** · F059–061 lecturer attendance, history and leave. Use nodes 759:27172, 27333, 27495, 27657, 27715, 27799 and 28014. Retain session creation and material uploads. Update the related fixture and smoke steps. Then F062 announcement creation and scheduling, module integration checks and F063 onward. Revisit F082 weights and rank, F032 materials and earlier discrepancies before acceptance.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -219,3 +219,9 @@ Applied additive migration 015_class_board via prisma migrate deploy only on the
 GitHub head confirmed at 33755fbc943edb0740167a5c92598b3cd3d7d638 before this batch. Guarded local prisma validate, migrate deploy (016_lecturer_notes) and generate passed. Lecturer-only notes reference a class and student enrollment and are omitted from public roster queries. Email and phone search requires an exact match. The profile uses the class report for that student, counts present and late as attending, includes all recorded session statuses in the denominator, and opens the real peer conversation.
 
 Backend npm run build, npm run lint, node --test --test-name-pattern="roster search|enrollment serializes|attendance, leave" test/api.test.cjs (4/4) and node scripts/openapi.cjs (84 paths) passed. After isolating the new test's initial membership from the join rate budget, the unchanged authorization assertions passed again (roster search 1/1). Frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --roster and python scripts/compare-figma.py passed. The first fixture run exposed missing required quiz flags on essay setup, corrected before the browser verification. Integrated smoke and native checks remain deferred. Exact next checkpoint is F057.
+
+## Phase 14 · F057 invitations
+
+Verified f9e227382d7f4bb7ab1b6d07fbbd8e1308b30071 on GitHub. Restored the invitation form, manual contacts, template, single-sheet preview, invalid row removal, skip action and atomic batch invitations. Existing acceptance logic stays in effect. Reused JSZip and the report workbook producer, added backend-only saxes for XML parsing with document types disallowed. No migration. Local backend npm audit --omit=dev --audit-level=high found zero vulnerabilities.
+
+An initial async iterator assumption failed for the installed JSZip stream. Switched to bounded data chunks using the typed nodeStream interface. Also repaired a missing JSX fragment terminator. Backend npm run build, npm run lint, node --test --test-name-pattern="Excel preview|enrollment serializes" test/api.test.cjs (2/2) and node scripts/openapi.cjs (87 paths) passed. Tests include invalid type, formulas, shared strings, sparse cells, expanded and uploaded size limits, duplicate accounts, other lecturers, student, archive and no partial writes. Root npx tsc --noEmit, npm run lint, Expo web export, node scripts/visual-fixtures.cjs --invitations and python scripts/compare-figma.py passed. The two-role test verifies 39 invitations after skipping 2 out of 40 and adding a contact. Zero members became active before acceptance, one after. Native file selection and sharing remain unverified.

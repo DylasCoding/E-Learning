@@ -264,6 +264,67 @@ async function joined() {
     studentId: member.studentId,
   };
 }
+test("Excel preview and invitations enforce scope, membership and atomic validation", async () => {
+  const { x, y, a } = await actors();
+  const cls = await course(x);
+  const path = "classes/" + cls.id + "/invitations";
+  const member = { name: "Student", contact: "a@test.invalid" };
+  const preview = path + "/preview";
+  await api(preview, [member], y, 404);
+  await api(preview, [member], a, 403);
+  await api(path, [member], y, 404);
+  await api(path, [member], a, 403);
+  const template = await fetch(url + "/v1/" + path + "/template", {
+    headers: { authorization: "Bearer " + x },
+  });
+  assert.equal(template.status, 200);
+  const { rosterSheet } = require("../dist/roster-sheet");
+  const { workbook } = require("../dist/exports");
+  assert.deepEqual(await rosterSheet(Buffer.from(await template.arrayBuffer())), []);
+  const upload = async (bytes, expected) => {
+    const form = new FormData();
+    form.append("file", new Blob([bytes]), "roster.xlsx");
+    const res = await fetch(url + "/v1/" + preview, {
+      method: "POST", body: form, headers: { authorization: "Bearer " + x },
+    });
+    assert.equal(res.status, expected);
+    return (await res.json()).data;
+  };
+  const rows = [["Họ tên", "Email/SĐT"], ["A & B", "a@test.invalid"], ["B","bad"], ["C","A@test.invalid"]];
+  const seen = await upload(await workbook(rows), 201);
+  assert.deepEqual(seen.map(r => r.valid), [true, false, false]);
+  assert.equal(seen[0].name, "A & B");
+  assert.equal(seen[0].studentId, undefined);
+  await upload(Buffer.from("invalid"), 400);
+  await upload(await workbook([["Incorrect heading"]]), 400);
+  await upload(Buffer.alloc(1024 * 1024 + 1), 413);
+  const zip = new (require("jszip"))();
+  const xml = "xl/worksheets/sheet1.xml";
+  zip.file("xl/sharedStrings.xml", "<sst><si><t>Họ tên</t></si><si><t>Email/SĐT</t></si></sst>");
+  const headers = '<row><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>';
+  const sheet = value => "<worksheet><sheetData>" + headers +
+    '<row><c r="B2">' + value + "</c></row></sheetData></worksheet>";
+  const packed = () => zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  zip.file(xml, sheet("<v>b@test.invalid</v>"));
+  assert.equal((await upload(await packed(), 201))[0].contact, "b@test.invalid");
+  zip.file(xml, sheet("<f>1+1</f>"));
+  await upload(await packed(), 400);
+  zip.file(xml, sheet("<v>" + "a".repeat(2200000) + "</v>"));
+  await upload(await packed(), 400);
+  await api(path, [member, { name: "Invalid", contact: "bad" }], x, 409);
+  await api(path, [member, member], x, 409);
+  await api(path, [{ ...member, valid: true }], x, 400);
+  assert.equal(await db.enrollment.count({ where: { classId: cls.id } }), 0);
+  assert.equal((await api(path, [member], x)).invited, 1);
+  await api(path, [member], x, 409);
+  const enrolled = await db.enrollment.findMany({ where: { classId: cls.id } });
+  assert.equal(enrolled.length, 1);
+  assert.equal(enrolled[0].status, "invited");
+  await api("classes/" + cls.id, null, a, 404);
+  await api("classes/" + cls.id, { archived: true }, x, 200, "PATCH");
+  await api(path, [{ name: "B", contact: "b@test.invalid" }], x, 409);
+});
+
 test("roster search, private lecturer notes and removal stay within the class", async () => {
   const { x, a, b, y } = await actors();
   const cls = await course(x);
