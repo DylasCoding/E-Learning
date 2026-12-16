@@ -371,11 +371,12 @@ test("visibility, notes, progress and archive", async () => {
   await api(link, null, b, 404);
   await api(link + "/comments", { content: "hello" }, a);
   assert.equal((await api(link, null, x)).comments.length, 1);
-  const l = await api(
-    root + "/lessons",
-    { ...input, chapter: "First", order: 1, kind: "reading" },
-    x,
-  );
+  const draft = { ...input, chapter: "First", order: 1, kind: "reading", draftId: randomUUID() };
+  const l = await api(root + "/lessons", draft, x);
+  assert.equal((await api(root + "/lessons",draft,x)).id,l.id);
+  await api(root + "/lessons",{...draft,title:"Stale"},x,409);
+  await api("lessons/"+l.id,{title:"Stale",expectedUpdatedAt:new Date(0).toISOString()},x,409,"PATCH");
+  await api("lessons/"+l.id,{title:l.title,expectedUpdatedAt:l.updatedAt},x,200,"PATCH");
   const path = "lessons/" + l.id;
   await api(path, null, a, 404);
   const outline = root + "/lessons?outline=true";
@@ -625,7 +626,9 @@ test("targeted essay, retry and graded revision", async () => {
   const linked = await api(root + "/lessons", lesson, x);
   const lessonPath = "lessons/" + linked.id;
   await api(lessonPath, { assignmentId: randomUUID() }, x, 404, "PATCH");
-  assert.equal((await api(lessonPath, null, x)).assignment.id, task.id);
+  const assignmentMeta = (await api(lessonPath, null, x)).assignment;
+  assert.equal(assignmentMeta.id, task.id);
+  assert.equal("questions" in assignmentMeta, false);
   assert.equal((await api(lessonPath, null, a)).assignment, null);
   const path = "assignments/" + task.id;
   await api(path, null, a, 404);

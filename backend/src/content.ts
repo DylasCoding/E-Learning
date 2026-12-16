@@ -471,7 +471,30 @@ export class Content {
   ) {
     return this.db.$transaction(async (tx) => {
       await access(tx, u, classId, true, true);
-      const { chapter, ...data } = parse(lesson, body);
+      const { chapter, draftId, ...data } = parse(
+        lesson.extend({ draftId: id.optional() }),
+        body,
+      );
+      if (draftId) {
+        check(!data.publishAt);
+        const existing = await tx.lesson.findFirst({
+          where: { id: draftId, chapter: { classId } },
+          include: { chapter: true },
+        });
+        if (existing) {
+          check(
+            !existing.publishAt &&
+              existing.chapter.title === chapter &&
+              existing.title === data.title &&
+              existing.content === data.content &&
+              existing.kind === data.kind &&
+              existing.order === data.order &&
+              existing.assignmentId === (data.assignmentId ?? null),
+            "Bản nháp đã thay đổi. Vui lòng mở lại bài giảng.",
+          );
+          return existing;
+        }
+      }
       if (data.assignmentId)
         found(
           await tx.assignment.findFirst({
@@ -495,6 +518,7 @@ export class Content {
       const l = await tx.lesson.create({
         data: {
           ...data,
+          id: draftId,
           chapterId: parent.id,
           notified: !!data.publishAt && data.publishAt <= new Date(),
         },
@@ -516,9 +540,22 @@ export class Content {
     @Body() body: unknown,
   ) {
     requireRole(u, "lecturer");
-    const data = parse(lesson.omit({ chapter: true }).partial(), body);
+    const { expectedUpdatedAt, ...data } = parse(
+      lesson
+        .omit({ chapter: true })
+        .partial()
+        .extend({ expectedUpdatedAt: date.optional() }),
+      body,
+    );
     return this.db.$transaction(async (tx) => {
-      const old = await loadLesson(tx, u, id, true);
+      const initial = await loadLesson(tx, u, id);
+      await access(tx, u, initial.chapter.classId, true, true);
+      const old = await loadLesson(tx, u, id);
+      check(
+        !expectedUpdatedAt ||
+          old.updatedAt.getTime() === expectedUpdatedAt.getTime(),
+        "Bài giảng đã thay đổi. Vui lòng mở lại trước khi lưu.",
+      );
       if (data.assignmentId)
         found(
           await tx.assignment.findFirst({
@@ -546,15 +583,30 @@ export class Content {
   }
   @Get("lessons/:id") async read(@Me() u: Actor, @Param("id") id: string) {
     const { assignmentId, ...l } = await loadLesson(this.db, u, id);
-    const assignment = assignmentId
+    const linked = assignmentId
       ? await this.db.assignment.findFirst({
           where: {
             id: assignmentId,
             classId: l.chapter.classId,
             ...eligible(u),
           },
-          select: { id: true, kind: true, title: true },
+          select: {
+            id: true,
+            kind: true,
+            title: true,
+            questions: u.role === "lecturer",
+          },
         })
+      : null;
+    const assignment = linked
+      ? {
+          id: linked.id,
+          kind: linked.kind,
+          title: linked.title,
+          count: Array.isArray(linked.questions)
+            ? linked.questions.length
+            : undefined,
+        }
       : null;
     const where = { lessonId: id, studentId: u.id };
     const order = await this.db.lesson.findMany({

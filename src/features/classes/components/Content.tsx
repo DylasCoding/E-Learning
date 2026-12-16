@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { ChevronRight } from 'lucide-react-native';
 import { useLessonMedia } from '@/features/lessons/useLessonMedia';
 import { ScreenContainer } from '@/components/layout';
 import { ClassHeader } from './StudentBoard';
@@ -28,8 +29,8 @@ type Post = {
   comments: { id: string; content: string; author: { fullName: string } }[];
 };
 type Neighbor = { id: string; kind: string; title: string; order: number };
-type Lesson = {
-  assignment?: { id: string; title: string; kind: 'essay' | 'quiz' } | null;
+export type Lesson = {
+  assignment?: { id: string; title: string; kind: 'essay' | 'quiz'; count?: number } | null;
   previous: Neighbor | null;
   next: Neighbor | null;
   updatedAt: string;
@@ -220,24 +221,33 @@ export function LessonAssignment({
     !!classId && open,
   );
   return (
-    <View className="gap-2 rounded-[12px] bg-white p-3">
+    <View className="gap-2 rounded-[12px] bg-white px-3 py-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Chọn bài tập đi kèm"
-        className="flex-row items-center gap-3 min-h-[44px]"
+        className="flex-row items-center gap-3 min-h-[47px]"
         onPress={() => setOpen(!open)}
       >
+        <Image
+          source={require('@/assets/figma/class-paperclip.svg')}
+          style={{ width: 20, height: 20 }}
+        />
         <View className="flex-1 gap-1">
-          <Text className="text-[14px] font-semibold text-ink-primary">
+          <Text className="text-[14px] leading-[18px] font-semibold text-ink-primary">
             {value?.title ?? 'Gắn bài tập đi kèm'}
           </Text>
           {!!value && (
             <Text className="font-sans text-[12px] text-ink-secondary">
-              {value.kind === 'essay' ? 'Tự luận' : 'Kiểm tra'} · Đã gắn bài tập
+              {value.kind === 'essay' ? 'Tự luận' : value.count ? value.count + ' câu' : 'Kiểm tra'}{' '}
+              · Đã gắn bài tập
             </Text>
           )}
         </View>
-        <Text className="text-[22px] text-ink-secondary">{open ? '⌄' : '›'}</Text>
+        <ChevronRight
+          color="#afafaf"
+          size={20}
+          style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}
+        />
       </Pressable>
       {open && (
         <>

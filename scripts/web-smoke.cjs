@@ -323,9 +323,11 @@ async function main() {
     await button(x, 'Bài giảng');
     await x.getByText('Quản lý bài giảng học phần.', { exact: true }).waitFor();
     await click(x, '+ Tạo bài giảng');
-    await fill(x, 'Chương', 'First');
-    await fill(x, 'Tên bài học', 'Intro');
-    await fill(x, 'Nội dung', 'A real lesson');
+    await x.getByLabel('Chương',{exact:true}).fill('First');
+    await x.getByLabel('Tiêu đề bài giảng',{exact:true}).fill('Intro');
+    await button(x, 'Bài đọc');
+    await x.getByLabel('Mô tả bài giảng',{exact:true}).fill('A real lesson');
+    await button(x, 'Tiếp tục đăng');
     await click(x, 'Đăng bài');
     await x.getByText('01. Intro', { exact: true }).waitFor();
     await screenshot(x, 'F063-current');

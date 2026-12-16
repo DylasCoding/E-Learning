@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, 2026-12-16.** M7 F063 lecturer lesson management captured and interaction tested on web. 161/254 paired, 93 pending. All 254 originals available locally. Pixel and interaction acceptance remain open.
+**Current · Phase 14, 2026-12-16.** M7 F063–064 restored and web tested. 163/254 captures, 91 pending. All source PNGs local. Interaction and pixel acceptance open.
 
-**Next** · F064 saved and autosaving 759:21603 and 21647 using lessonManagementFixtures and LessonAssignment. Continue F065 upload and duration metadata, F066 publication, F067 preview and F068 library. Earlier M1 permission, M3 native offline and media, M4 materials, F082 weights and ranking, visual and device gates remain open.
+**Next** · F065 759:21685, 21722, 21759. Replace interim attachment sheet in LessonDraft with real upload route. Reuse lessonManagementFixtures, private MP4, XHR helper, DOCX validation. Address streaming limits and duration metadata. Then F066 scheduling, F067 preview, F068 library. Earlier visual issues, M1 permission, M3 offline, M4 materials, F082 and native gates remain.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -257,3 +257,7 @@ python scripts/compare-figma.py now pairs 159. Three previously captured web sta
 ## Phase 14 · M7 F063 chapter and lesson management
 - Applied migration 019 to local dev and test. Lecturer outline, create chapter, active student views, owner-only atomic reordering, synchronized student navigation. Browser drag initially failed to reach the API. Separated grip and preview press targets and used measured heights. Verified persisted order after reload, up/down menu, chapter moves, switching courses, adding a chapter and both layouts.
 - PASS backend build and lint, node --test --test-name-pattern="visibility, notes" test/api.test.cjs (1/1), node scripts/openapi.cjs (91 paths). Frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --management and --lesson-states (first view now records progress), python scripts/compare-figma.py. Logs under backend/.local/phase14. F063 7.45%, empty 5.97% changed. Native drag, video metadata, chrome and typography remain open. Full regression reserved for integration.
+
+## Phase 14 · M7 F064 lesson draft editor
+- Real draft debounce with one write at a time, unsaved navigation guard, idempotent draft creation and stale update rejection under the class lock. Published and scheduled lessons require explicit save. Original question count without question content. Existing attachments, publishing and preview retained pending their own route work.
+- PASS backend build and lint, node --test --test-name-pattern="visibility, notes|targeted essay|essay drafts" test/api.test.cjs (3/3). Frontend npm run lint and npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --editor, python scripts/compare-figma.py. Logs lesson-draft.log and editor.log in backend/.local/phase14. Delayed save, in-flight edit, offline retry, selection, preview and real publication checked. Both frames 5.87% changed. Full regressions and native checks pending integration.

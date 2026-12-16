@@ -599,7 +599,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
+    const focused = ['--editor','--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -1184,6 +1184,106 @@ async function main() {
       await exact('Vào lớp →').click();
       await page.waitForURL(url => url.pathname.endsWith('/' + rows[0].id));
       await page.setViewportSize({ width: 390, height: 844 });
+    }
+    async function editor() {
+      const db=app.get(Db);
+      const {teacher,course,courses,lessons}=await lessonManagementFixtures(db);
+      const draft=lessons[2],classId=course.id;
+      const title='Bài tập đạo hàm cơ bản';
+      const linked=await db.assignment.findFirst({where:{classId,title}}) ??
+        await db.assignment.create({data:{
+          classId,title,instructions:'Tính đạo hàm của hàm số.',kind:'quiz',published:true,
+          opensAt:new Date('2026-01-01'),dueAt:new Date('2099-10-15'),duration:25,attemptsAllowed:1,
+          late:false,resubmit:false,released:false,showKeys:false,questions:questions.slice(0,10)
+        }});
+      await db.lesson.update({where:{id:draft.id},data:{assignmentId:linked.id,updatedAt:new Date('2026-10-14T09:40:00+07:00')}});
+      await page.context().clearCookies();
+      await login(teacher);
+      const filename='Dinh_nghia_dao_ham.mp4';
+      if(!await db.attachment.findFirst({where:{resourceId:draft.id,kind:'lesson',status:'ready',mime:'video/mp4'}})){
+        await page.goto(base+'/lessons/preview?id='+draft.id);
+        const choose=page.waitForEvent('filechooser');
+        await button('Đính kèm tệp');
+        const response=page.waitForResponse(r=>r.url().endsWith('/bytes')&&r.request().method()==='POST');
+        await (await choose).setFiles({name:filename,mimeType:'video/mp4',buffer:require('node:fs').readFileSync('test/portrait-lesson.mp4')});
+        assert.equal((await response).status(),201);
+      }
+      await page.goto(base+'/lessons/manage?classId='+classId);
+      await button('Thao tác '+draft.title);
+      await exact('Chỉnh sửa bài giảng').click();
+      await exact(filename).waitFor();
+      await exact(title).waitFor();
+      await exact('10 câu · Đã gắn bài tập').waitFor();
+      await capture('F064','Đã lưu lúc 09:40 · Chỉ giảng viên nhìn thấy');
+      const field=page.getByLabel('Tiêu đề bài giảng',{exact:true});
+      const path='**/v1/lessons/'+draft.id;
+      const saved=()=>page.waitForResponse(r=>r.url().endsWith('/lessons/'+draft.id)&&r.request().method()==='PATCH');
+      let release;
+      const delayed=new Promise(resolve=>{release=resolve;});
+      await page.route(path,async route=>{await delayed;await route.continue();},{times:1});
+      const first=saved();
+      try{
+        await field.fill(draft.title+' 1');
+        await capture('F064-saving','Đang lưu thay đổi, vui lòng chờ...');
+        assert.ok(await page.getByRole('button',{name:'Tiếp tục đăng'}).isDisabled());
+        await field.fill(draft.title+' 2');
+      }finally{release();}
+      assert.equal((await first).status(),200);
+      assert.equal((await saved()).status(),200);
+      const read=()=>db.lesson.findUniqueOrThrow({where:{id:draft.id}});
+      assert.equal((await read()).title,draft.title+' 2');
+      await page.getByText(/^Đã lưu lúc/).waitFor();
+      await page.route(path,route=>route.abort('failed'),{times:1});
+      await field.fill(draft.title);
+      await page.getByRole('button',{name:'Thử lại',exact:true}).waitFor();
+      assert.equal((await read()).title,draft.title+' 2');
+      const retry=saved();
+      await button('Thử lại');
+      assert.equal((await retry).status(),200);
+      assert.equal((await read()).publishAt,null);
+      assert.equal((await read()).title,draft.title);
+      await button('Chọn bài tập đi kèm');
+      await exact('Gỡ bài tập').click();
+      await button('Chọn bài tập đi kèm');
+      await button(title);
+      await button('Xem trước');
+      await page.waitForURL(u=>u.pathname==='/lessons/preview');
+      await page.goBack();
+      await button('Lưu nháp');
+      await page.waitForURL(u=>u.pathname==='/lessons/manage');
+      assert.equal((await read()).assignmentId,linked.id);
+      await page.goto(base+'/lessons/manage?classId='+courses[1].id);
+      await button('+ Tạo bài giảng');
+      const newTitle='Bài đọc '+require('node:crypto').randomUUID();
+      const chapterName='Chương thử nghiệm';
+      const chapterInput=page.getByLabel('Chương',{exact:true});
+      await chapterInput.fill(chapterName);
+      await field.fill(newTitle);
+      await button('Bài đọc');
+      const create=page.waitForResponse(r=>r.url().endsWith('/classes/'+courses[1].id+'/lessons')&&r.request().method()==='POST');
+      await page.getByLabel('Mô tả bài giảng',{exact:true}).fill('Nội dung bài đọc.');
+      assert.equal((await create).status(),201);
+      await page.getByText(/^Đã lưu lúc/).waitFor();
+      await button('Lưu nháp');
+      await exact('01. '+newTitle).waitFor();
+      assert.equal(await db.lesson.count({where:{title:newTitle,chapter:{classId:courses[1].id},publishAt:null}}),1);
+      await button('Thao tác '+newTitle);
+      await exact('Chỉnh sửa bài giảng').click();
+      await button('Tiếp tục đăng');
+      await page.waitForURL(u=>u.pathname==='/lessons/publish');
+      await button('Đăng bài');
+      await page.waitForURL(u=>u.pathname==='/lessons/manage');
+      await exact('Đã đăng').waitFor();
+      const [created]=await db.lesson.findMany({where:{title:newTitle,chapter:{classId:courses[1].id}}});
+      assert.ok(created.publishAt);
+      await db.lesson.delete({where:{id:created.id}});
+      await db.chapter.delete({where:{id:created.chapterId}});
+      await page.context().clearCookies();
+    }
+    if(process.argv.includes('--editor')){
+      await editor();
+      assert.deepEqual(errors,[]);
+      return;
     }
     async function management() {
       const db=app.get(Db);
@@ -2089,6 +2189,7 @@ async function main() {
     await grades();
     await classModule();
     await management();
+    await editor();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();
