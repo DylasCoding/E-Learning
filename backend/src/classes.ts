@@ -232,7 +232,12 @@ export class Classes {
   }
   @Get(":id") async detail(@Me() u: Actor, @Param("id") cid: string) {
     const cls = await access(this.db, u, cid);
-    return (await this.withCovers([cls]))[0];
+    const [result] = await this.withCovers([cls]);
+    if (u.role === "student") return result;
+    const pendingCount = await this.db.enrollment.count({
+      where: { classId: cid, status: "pending" },
+    });
+    return { ...result, pendingCount };
   }
   @Patch(":id") update(
     @Me() u: Actor,
@@ -272,13 +277,78 @@ export class Classes {
         classId,
         status: status ?? "active",
         student: search
-          ? { fullName: { contains: search, mode: "insensitive" } }
+          ? {
+              OR: [
+                { fullName: { contains: search, mode: "insensitive" } },
+                ...(u.role === "lecturer"
+                  ? [{ email: search.toLowerCase() }, { phone: search }]
+                  : []),
+              ],
+            }
           : undefined,
       },
       include: {
         student: { select: { ...person, studentCode: u.role === "lecturer" } },
       },
       orderBy: [{ student: { fullName: "asc" } }, { studentId: "asc" }],
+    });
+  }
+  @Get(":id/enrollments/:studentId") async member(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Param("studentId") studentId: string,
+  ) {
+    await access(this.db, u, classId, false, true);
+    const row = found(
+      await this.db.enrollment.findFirst({
+        where: { classId, studentId, status: "active" },
+        select: {
+          student: { select: { ...person, studentCode: true } },
+          lecturerNote: { select: { content: true } },
+        },
+      }),
+    );
+    return { student: row.student, note: row.lecturerNote?.content ?? "" };
+  }
+  @Patch(":id/enrollments/:studentId/note") note(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Param("studentId") studentId: string,
+    @Body() body: unknown,
+  ) {
+    const { content } = parse(
+      z.strictObject({ content: z.string().trim().max(1000) }),
+      body,
+    );
+    return this.db.$transaction(async (tx) => {
+      await access(tx, u, classId, true, true);
+      const key = { classId, studentId };
+      found(
+        await tx.enrollment.findFirst({ where: { ...key, status: "active" } }),
+      );
+      return tx.lecturerNote.upsert({
+        where: { classId_studentId: key },
+        create: { ...key, content },
+        update: { content },
+        select: { content: true },
+      });
+    });
+  }
+  @Post(":id/enrollments/:studentId/remove") removeMember(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Param("studentId") studentId: string,
+    @Body() body: unknown,
+  ) {
+    parse(z.strictObject({}), body);
+    return this.db.$transaction(async (tx) => {
+      await access(tx, u, classId, true, true);
+      const updated = await tx.enrollment.updateMany({
+        where: { classId, studentId, status: "active" },
+        data: { status: "left" },
+      });
+      check(updated.count === 1);
+      return { status: "left" };
     });
   }
   @Post(":id/invite") invite(

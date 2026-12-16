@@ -452,7 +452,7 @@ async function gradeFixtures(db) {
   return student;
 }
 
-async function lecturerFixtures(db) {
+async function lecturerFixtures(db, rosterOnly = false) {
   const campus = 'Đại học Việt – Hàn (VKU)';
   const school = await db.school.upsert({
     where: { name: campus },
@@ -472,6 +472,57 @@ async function lecturerFixtures(db) {
       department: 'Thiết kế UX/UI',
     };
     return db.user.upsert({ where: { email }, update: data, create: data });
+  }
+  if (rosterOnly) {
+    const teacher = await actor('roster');
+    const code = 'VISROLE1';
+    const cls = await db.class.upsert({
+      where: { code }, update: {}, create: {
+        code, lecturerId: teacher.id, name: 'Toán cao cấp', subject: 'Toán cao cấp',
+        courseCode: 'MAT101.01', semester: '2026–2027', room: 'A201',
+      },
+    });
+    assert.equal(cls.lecturerId, teacher.id);
+    const classId = cls.id;
+    const roster = Array.from({ length: 43 }, (_, i) => ({
+      email: 'phase14-roster-' + i + '@test.invalid',
+      fullName: i === 0 ? 'Nguyễn Minh Anh' : i === 40 ? 'Nguyễn Hải Yến' : i === 41 ? 'Trịnh Đức Anh'
+        : 'Trần Sinh Viên ' + String(i).padStart(2, '0'),
+      studentCode: 'SV' + String(i + 1).padStart(3, '0'), passwordHash, verified: true,
+      schoolId: school.id, role: 'student',
+    }));
+    await db.user.createMany({ data: roster, skipDuplicates: true });
+    const students = await db.user.findMany({ where: { email: { in: roster.map(r => r.email) } } });
+    const members = roster.map((r, i) => ({
+      classId, studentId: students.find(s => s.email === r.email).id, status: i < 40 ? 'active' : 'pending',
+    }));
+    await db.enrollment.createMany({ data: members, skipDuplicates: true });
+    await db.enrollment.updateMany({ where: { classId, studentId: { in: members.slice(40).map(m => m.studentId) } },
+      data: { status: 'pending' } });
+    const studentId = members[0].studentId;
+    const note = 'Minh Anh tích cực phát biểu. Cần luyện thêm phần ứng dụng hàm số bậc hai.';
+    await db.lecturerNote.upsert({ where: { classId_studentId: { classId, studentId } },
+      create: { classId, studentId, content: note }, update: { content: note } });
+    const date = i => new Date(Date.UTC(2026, 8, i + 1, 1));
+    await db.meeting.createMany({ skipDuplicates: true, data: Array.from({ length: 25 }, (_, i) => ({
+      classId, startsAt: date(i), endsAt: new Date(+date(i) + 2700000), title: 'Buổi ' + (i + 1),
+    })) });
+    const meetings = await db.meeting.findMany({ where: { classId }, orderBy: { startsAt: 'asc' } });
+    await db.attendance.createMany({ skipDuplicates: true, data: meetings.map((m, i) => ({
+      meetingId: m.id, studentId, status: i < 23 ? 'present' : 'absent',
+    })) });
+    if (!await db.assignment.count({ where: { classId } })) {
+      for (let i = 0; i < 5; i++) await db.assignment.create({ data: {
+        classId, title: 'Bài ' + (i + 1), kind: 'essay', published: true,
+        opensAt: date(1), dueAt: date(20), duration: 25, attemptsAllowed: 1,
+        late: false, resubmit: false, released: false, showKeys: false, instructions: 'Hàm số', questions: [],
+        ...(i >= 3 ? {} : { submissions: { create: {
+          studentId, requestId: 'review', late: false, content: 'Bài làm', createdAt: date(12),
+          grades: { create: { score: 8.5, authorId: teacher.id, state: 'published', feedback: 'Tốt' } },
+        } } }),
+      } });
+    }
+    return { teacher, classId, studentId, note };
   }
   const empty = await actor('empty');
   const teacher = await actor('catalog');
@@ -510,7 +561,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--grades', '--lecturer', '--board'].some((flag) => process.argv.includes(flag));
+    const focused = ['--grades', '--lecturer', '--board', '--roster'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -569,6 +620,61 @@ async function main() {
       } finally {
         release();
       }
+    }
+    async function roster() {
+      const db = app.get(Db);
+      const { teacher, classId, studentId, note } = await lecturerFixtures(db, true);
+      await page.context().clearCookies();
+      await login(teacher);
+      await exact('Vào lớp →').click();
+      await button('Sinh viên');
+      await capture('F056', 'Nguyễn Minh Anh');
+      const search = page.getByPlaceholder('Tìm tên, email hoặc SĐT');
+      await search.fill('phase14-roster-0@test.invalid');
+      await exact('Nguyễn Minh Anh').waitFor();
+      await exact('Trần Sinh Viên 01').waitFor({ state: 'hidden' });
+      await search.fill('');
+      await exact('Trần Sinh Viên 01').waitFor();
+      await exact('Chờ duyệt (3)').click();
+      await capture('F056-pending', 'Nguyễn Hải Yến');
+      await page.getByText('Từ chối', { exact: true }).last().click();
+      await exact('Chờ duyệt (2)').click();
+      await page.getByText('Duyệt', { exact: true }).first().click();
+      await exact('Tất cả (41)').waitFor();
+      await exact('Chờ duyệt (1)').waitFor();
+      await page.getByLabel('Tùy chọn Nguyễn Hải Yến', { exact: true }).click();
+      await exact('Xóa khỏi lớp học').click();
+      await button('Xác nhận');
+      await exact('Tất cả (40)').waitFor();
+      await exact('Nguyễn Hải Yến').waitFor({ state: 'hidden' });
+      await exact('Nguyễn Minh Anh').click();
+      await exact('Đã xóa sinh viên khỏi lớp.').waitFor({ state: 'hidden' });
+      await exact('8,5').waitFor();
+      await capture('F058', '92%');
+      const field = page.getByLabel('Ghi chú riêng của giảng viên', { exact: true });
+      assert.equal(await field.inputValue(), note);
+      await field.fill('Ôn tập thêm vào tuần sau.');
+      await exact('Lưu ghi chú riêng').click();
+      await exact('Đã lưu ghi chú riêng.').waitFor();
+      await page.reload();
+      await field.waitFor();
+      assert.equal(await field.inputValue(), 'Ôn tập thêm vào tuần sau.');
+      await exact('Xem báo cáo').click();
+      await exact('Trung bình · 8.50').waitFor();
+      assert.equal(await exact('Trần Sinh Viên 01').count(), 0);
+      await page.goBack();
+      await exact('Nhắn tin').click();
+      await page.waitForURL(url => url.pathname.startsWith('/chat/'));
+      const chat = await db.conversation.findUniqueOrThrow({
+        where: { id: new URL(page.url()).pathname.split('/').at(-1) }, include: { participants: true },
+      });
+      assert.equal(chat.classId, classId);
+      assert.deepEqual(chat.participants.map(p => p.userId).sort(), [teacher.id, studentId].sort());
+    }
+    if (process.argv.includes('--roster')) {
+      await roster();
+      assert.deepEqual(errors, []);
+      return;
     }
     async function board() {
       const db = app.get(Db);
@@ -1518,6 +1624,7 @@ async function main() {
     await grades();
     await lecturer();
     await board();
+    await roster();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

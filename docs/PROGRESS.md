@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, module 6, 2026-12-16.** Through F055-S/A, 12 of 26 module 6 comparisons and 142 of 254 overall. All originals are local, hashes in FIGMA_REFERENCES.csv, and 1,262 interaction occurrences in FIGMA_INTERACTIONS.csv. Exact fidelity, remaining 112 captures and interaction acceptance are open.
+**Current · Phase 14, module 6, 2026-12-16.** F056 and F058 reviewed. 15/26 module comparisons, 145/254 overall. All originals available locally, hashes in FIGMA_REFERENCES.csv. Interaction inventory has 1,262 occurrences. Remaining 109 captures, interaction and pixel acceptance open.
 
-**Next** · F056 → F058 roster, invitations and class-specific profiles (759:26884, 26956, 27023, 27075, 27141). Then F059–062 attendance, leave and announcements. Revisit F082 grade weights and ranks, F032 materials and remaining earlier discrepancies before acceptance. Keep the existing screenshots and rerun only affected gates.
+**Next** · F057 invitations (759:27023 and 27075). Restore manual contact entry, Excel template and validated preview, error rows, skip and real invitations. Preserve in-app acceptance. Then F059–062 attendance, leave and announcements. Revisit F082 weights and rank, F032 materials and earlier discrepancies. Keep the existing screenshots and rerun only affected gates.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -213,3 +213,9 @@ Lint caught an impure render timestamp. Refresh now follows server query updates
 Verified b817dd40f0501d5b2f5e2f19bb03c27475258ed8 on GitHub. The original lecturer class screen now renders the authorized board with private cover, pinned art, author, dates, active reader and comment counts, comments and attachments. The options sheet retains sharing, QR, history and navigation. Settings separate academic course code and class description from immutable enrollment code. Semester, schedule, room, subject and auto-join remain editable in the expanded section. Archive confirmation keeps the class for read-only review.
 
 Applied additive migration 015_class_board via prisma migrate deploy only on the guarded local dev and test databases, after prisma validate. Generated client. Backend npm run build, npm run lint, node --test --test-name-pattern="published class files|enrollment serializes" test/api.test.cjs (2/2), node scripts/openapi.cjs (81 paths) passed. Tests cover repeat reads, exclusions for lecturers, outsiders, future announcements and former members, settings validation and access, code immutability and class search. Root npx tsc --noEmit, npm run lint, Expo web export with the same loopback URL, node scripts/visual-fixtures.cjs --board and python scripts/compare-figma.py passed. Removed a duplicate import warning, reran lint and types. Web smoke now follows the restored tab names. Reserve its integrated run for the combined module gate.
+
+## Phase 14 · F056 and F058
+
+GitHub head confirmed at 33755fbc943edb0740167a5c92598b3cd3d7d638 before this batch. Guarded local prisma validate, migrate deploy (016_lecturer_notes) and generate passed. Lecturer-only notes reference a class and student enrollment and are omitted from public roster queries. Email and phone search requires an exact match. The profile uses the class report for that student, counts present and late as attending, includes all recorded session statuses in the denominator, and opens the real peer conversation.
+
+Backend npm run build, npm run lint, node --test --test-name-pattern="roster search|enrollment serializes|attendance, leave" test/api.test.cjs (4/4) and node scripts/openapi.cjs (84 paths) passed. After isolating the new test's initial membership from the join rate budget, the unchanged authorization assertions passed again (roster search 1/1). Frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --roster and python scripts/compare-figma.py passed. The first fixture run exposed missing required quiz flags on essay setup, corrected before the browser verification. Integrated smoke and native checks remain deferred. Exact next checkpoint is F057.

@@ -4,6 +4,7 @@ export type Course = {
   name: string;
   coverId?: string | null;
   courseCode: string;
+  pendingCount?: number;
   description: string;
   subject: string;
   semester: string;
@@ -22,6 +23,7 @@ export function courseTitle(course: { name: string; courseCode?: string }) {
 }
 
 export type Member = {
+  updatedAt: string;
   studentId: string;
   student: { id: string; fullName: string; studentCode?: string };
   status: string;

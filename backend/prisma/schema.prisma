@@ -132,7 +132,17 @@ model Class {
   @@index([lecturerId, archived])
 }
 
+model LecturerNote {
+  classId    String
+  studentId  String
+  enrollment Enrollment @relation(fields: [classId, studentId], references: [classId, studentId], onDelete: Cascade)
+  content    String
+
+  @@id([classId, studentId])
+}
+
 model Enrollment {
+  lecturerNote LecturerNote?
   classId   String
   class     Class      @relation(fields: [classId], references: [id])
   studentId String

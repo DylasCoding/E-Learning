@@ -72,7 +72,7 @@ export function LearningView({
           }
         </Result>
       ) : report ? (
-        <Report id={id} risk={risk} teacher={teacher} />
+        <Report id={id} risk={risk} teacher={teacher} studentId={params.classId ? params.id : undefined} />
       ) : (
         <Sessions id={id} teacher={teacher} />
       )}
@@ -231,12 +231,12 @@ function Decision({ item, teacher }: { item: Meeting['leaves'][number]; teacher:
     </>
   );
 }
-function Report({ id, risk, teacher }: { id: string; risk: boolean; teacher: boolean }) {
+function Report({ id, risk, teacher, studentId }: { id: string; risk: boolean; teacher: boolean; studentId?: string }) {
   const [from, f] = useState(''),
     [to, t] = useState(''),
     [filter, set] = useState(''),
     [skip, page] = useState(0);
-  const params = '?skip=' + skip + filter;
+  const params = '?skip=' + skip + filter + (studentId ? '&studentId=' + encodeURIComponent(studentId) : '');
   const query = useResource<ReportData>('/classes/' + id + '/report' + params);
   return (
     <>
@@ -257,7 +257,7 @@ function Report({ id, risk, teacher }: { id: string; risk: boolean; teacher: boo
           />
         </>
       )}
-      {teacher && (
+      {teacher && !studentId && (
         <Button
           label="Xuất báo cáo →"
           variant="soft"

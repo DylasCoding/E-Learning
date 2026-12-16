@@ -264,6 +264,37 @@ async function joined() {
     studentId: member.studentId,
   };
 }
+test("roster search, private lecturer notes and removal stay within the class", async () => {
+  const { x, a, b, y } = await actors();
+  const cls = await course(x);
+  const root = "classes/" + cls.id;
+  const studentId = (await api("auth/me", null, a)).id;
+  await db.enrollment.create({ data: { classId: cls.id, studentId, status: "active" } });
+  const path = root + "/enrollments/" + studentId;
+  const note = { content: "Follow up next week" };
+  const search = root + "/enrollments?search=a%40test.invalid";
+  const [match] = await api(search, null, x);
+  assert.equal(match.studentId, studentId);
+  assert.equal(match.student.email, undefined);
+  assert.equal(match.student.phone, undefined);
+  assert.deepEqual(await api(search, null, a), []);
+  await api(path, null, a, 403);
+  await api(path, null, y, 404);
+  await api(path + "/note", note, y, 404, "PATCH");
+  await api(path + "/note", note, a, 403, "PATCH");
+  await api(path + "/note", { content: "X".repeat(1001) }, x, 400, "PATCH");
+  await api(path + "/note", note, x, 200, "PATCH");
+  assert.equal((await api(path, null, x)).note, note.content);
+  assert.ok(!JSON.stringify(await api(root + "/enrollments", null, a)).includes(note.content));
+  await api(path + "/remove", {}, y, 404);
+  await api(path + "/remove", {}, b, 403);
+  await api(path + "/remove", {}, x);
+  await api(path + "/remove", {}, x, 409);
+  await api(root, null, a, 404);
+  await api(path, null, x, 404);
+  await api(path + "/note", note, x, 404, "PATCH");
+});
+
 test("visibility, notes, progress and archive", async () => {
   const { x, a, b, root, join } = await joined();
   const input = { title: "Topic", content: "Private class text" };

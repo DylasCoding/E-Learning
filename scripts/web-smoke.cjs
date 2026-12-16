@@ -270,6 +270,7 @@ async function main() {
     await a.getByLabel('Mã lớp', { exact: true }).press('Home');
     await screenshot(a, 'F015-pending-current');
     await button(x, 'Sinh viên');
+    await click(x, 'Chờ duyệt (1)');
     await click(x, 'Duyệt');
     await x.getByText('Duyệt', { exact: true }).waitFor({ state: 'detached' });
     await a.goto(base + '/classes');
