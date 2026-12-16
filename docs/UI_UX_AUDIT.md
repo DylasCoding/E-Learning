@@ -2,6 +2,8 @@
 
 ## Reference and evidence
 
+**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The most recent gallery matches 129 app captures to 129 Figma originals. 125 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Initial recovery counts by module are in the latest log below.
+
 The official Figma connector now reads **UI (Fixed Test)**, node `567:14855`. It supersedes the initial 403 from the web and embed clients. The frame inventory below uses the live canvas. The [interaction inventory](FIGMA_INTERACTIONS.csv) records 1,262 occurrences including repeated component actions, with 904 navigations, 266 back actions, 32 overlay opens, 26 closes, two external URLs, one NONE and 31 UNSUPPORTED. Those 31 require inspection in the prototype. The connector also returned UNSUPPORTED for a detailed sample at 759:19693. Runtime interaction acceptance remains open. [Figma source](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=567-14855)
 
 The secondary reference is commit `3d61beb811032ee30eb88243ab89e43ca084758e`. The starting full-stack branch is `4b5666e`. The baseline [implementation plan](IMPLEMENTATION_PLAN.md) records 254 frames and 1,262 prototype links across eleven modules and a toast section. Its documented flow and frame IDs guide the source audit. The source does not contain the full node or interaction inventory. Numeric node IDs below are copied only where the route source references them. Frame ranges indicate coverage groups when there is no reliable individual match.
@@ -248,33 +250,33 @@ The 254 rows map source variants to their intended screen or overlay. Routes sta
 | 3 | [759:18336](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-18336) | F027-E — Xem tài liệu — Lỗi tải PDF | 390 × 844 | `(student)/lessons/pdf/[id].tsx` | 3 | Yes |
 | 4 | [759:23577](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23577) | F031 — Danh sách bài tập — Mặc định · Cần làm | 390 × 844 | `(student)/(tabs)/assignments.tsx` | 11 | Yes |
 | 4 | [759:23638](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23638) | F031 — Danh sách bài tập — Rỗng · Cần làm | 390 × 844 | `(student)/(tabs)/assignments.tsx` | 7 | Yes |
-| 4 | [759:23664](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23664) | F031 — Danh sách bài tập — Rỗng · Đã nộp | 390 × 844 | `(student)/(tabs)/assignments.tsx` | 7 | Pending |
-| 4 | [759:23690](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23690) | F031 — Danh sách bài tập — Rỗng · Quá hạn | 390 × 844 | `(student)/(tabs)/assignments.tsx` | 7 | Pending |
+| 4 | [759:23664](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23664) | F031 — Danh sách bài tập — Rỗng · Đã nộp | 390 × 844 | `(student)/(tabs)/assignments.tsx` | 7 | Yes |
+| 4 | [759:23690](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23690) | F031 — Danh sách bài tập — Rỗng · Quá hạn | 390 × 844 | `(student)/(tabs)/assignments.tsx` | 7 | Yes |
 | 4 | [759:23716](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23716) | F032 — Chi tiết bài tập tự luận — Chưa nộp | 390 × 844 | `(student)/assignments/essay/[id].tsx` | 3 | Yes |
 | 4 | [759:23746](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23746) | F032 — Chi tiết bài tập tự luận — Đã nộp | 390 × 844 | `(student)/assignments/essay/[id].tsx` | 3 | Yes |
-| 4 | [759:23782](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23782) | F032 — Chi tiết bài tập tự luận — Trả lại để làm lại | 390 × 844 | `(student)/assignments/essay/[id].tsx` | 3 | Pending |
-| 4 | [759:23821](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23821) | F032 — Chi tiết bài tập tự luận — Đã chấm | 390 × 844 | `(student)/assignments/essay/[id].tsx` | 3 | Pending |
+| 4 | [759:23782](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23782) | F032 — Chi tiết bài tập tự luận — Trả lại để làm lại | 390 × 844 | `(student)/assignments/essay/[id].tsx` | 3 | Yes |
+| 4 | [759:23821](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23821) | F032 — Chi tiết bài tập tự luận — Đã chấm | 390 × 844 | `(student)/assignments/essay/[id].tsx` | 3 | Yes |
 | 4 | [759:23860](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23860) | F033 — Soạn bài làm — Đang tải lên | 390 × 844 | `(student)/assignments/compose/[id].tsx` | 6 | Yes |
-| 4 | [759:23904](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23904) | F033 — Soạn bài làm — Lỗi · Tệp quá lớn | 390 × 844 | `(student)/assignments/compose/[id].tsx` | 6 | Pending |
+| 4 | [759:23904](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23904) | F033 — Soạn bài làm — Lỗi · Tệp quá lớn | 390 × 844 | `(student)/assignments/compose/[id].tsx` | 6 | Yes |
 | 4 | [759:23951](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23951) | F034 — Chụp ảnh bài làm — Camera · Chụp nhiều trang | 390 × 844 | `(student)/assignments/camera.tsx` | 4 | Yes |
 | 4 | [759:23980](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23980) | F034 — Chụp ảnh bài làm — Xem trước các trang · Cắt và xoay | 390 × 844 | `(student)/assignments/camera.tsx` | 4 | Yes |
 | 4 | [759:24047](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24047) | F035 — Xác nhận nộp bài (modal) — Đúng hạn · 20:35 ngày 14/10 | 390 × 844 | `(student)/assignments/compose/[id].tsx` | 3 | Yes |
 | 4 | [759:24070](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24070) | F035 — Xác nhận nộp bài (modal) — Nộp muộn · 00:35 ngày 15/10 | 390 × 844 | `(student)/assignments/compose/[id].tsx` | 3 | Yes |
 | 4 | [759:24093](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24093) | F036 — Nộp bài thành công — Mặc định · Nộp đúng hạn | 390 × 844 | `(student)/assignments/success.tsx` | 4 | Yes |
 | 4 | [759:24128](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24128) | F037 — Giới thiệu bài kiểm tra — Đang mở | 390 × 844 | `(student)/assignments/quiz/[id].tsx` | 4 | Yes |
-| 4 | [759:24159](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24159) | F037 — Giới thiệu bài kiểm tra — Chưa mở | 390 × 844 | `(student)/assignments/quiz/[id].tsx` | 3 | Pending |
+| 4 | [759:24159](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24159) | F037 — Giới thiệu bài kiểm tra — Chưa mở | 390 × 844 | `(student)/assignments/quiz/[id].tsx` | 3 | Yes |
 | 4 | [759:24190](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24190) | F037 — Giới thiệu bài kiểm tra — Đã đóng | 390 × 844 | `(student)/assignments/quiz/[id].tsx` | 3 | Yes |
 | 4 | [759:24221](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24221) | F038 — Câu hỏi 1 đáp án — Chưa chọn | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 6 | Yes |
-| 4 | [759:24268](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24268) | F038 — Câu hỏi 1 đáp án — Đã chọn | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 5 | Pending |
+| 4 | [759:24268](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24268) | F038 — Câu hỏi 1 đáp án — Đã chọn | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 5 | Yes |
 | 4 | [759:24315](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24315) | F038 — Câu hỏi 1 đáp án — Sắp hết giờ | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 5 | Yes |
 | 4 | [759:24364](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24364) | F039 — Câu hỏi nhiều đáp án — Chưa chọn | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 7 | Yes |
 | 4 | [759:24409](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24409) | F039 — Câu hỏi nhiều đáp án — Đã chọn | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 6 | Yes |
-| 4 | [759:24454](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24454) | F039 — Câu hỏi nhiều đáp án — Sắp hết giờ | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 6 | Pending |
+| 4 | [759:24454](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24454) | F039 — Câu hỏi nhiều đáp án — Sắp hết giờ | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 6 | Yes |
 | 4 | [759:24501](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24501) | F040 — Câu điền từ / tự luận ngắn — Đã điền | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 5 | Yes |
 | 4 | [759:24537](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24537) | F040 — Câu điền từ / tự luận ngắn — Chưa điền | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 6 | Yes |
 | 4 | [759:24573](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24573) | F041 — Danh sách câu hỏi — Mặc định · 18/20 câu đã làm | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 4 | Yes |
 | 4 | [759:24647](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24647) | F042 — Xác nhận nộp bài kiểm tra — Xác nhận · Còn câu chưa làm | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 4 | Yes |
-| 4 | [759:24674](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24674) | F042 — Xác nhận nộp bài kiểm tra — Hết giờ · Tự động nộp | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 3 | Pending |
+| 4 | [759:24674](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24674) | F042 — Xác nhận nộp bài kiểm tra — Hết giờ · Tự động nộp | 390 × 844 | `(student)/assignments/quiz/take/[id].tsx` | 3 | Yes |
 | 4 | [759:24699](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24699) | F043 — Kết quả bài kiểm tra — Có điểm ngay | 390 × 844 | `(student)/assignments/quiz/result/[id].tsx` | 4 | Yes |
 | 4 | [759:24730](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24730) | F043 — Kết quả bài kiểm tra — Chờ GV công bố | 390 × 844 | `(student)/assignments/quiz/result/[id].tsx` | 4 | Yes |
 | 4 | [759:24753](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-24753) | F044 — Xem lại bài & nhận xét — Mặc định · Đáp án và giải thích | 390 × 844 | `(student)/assignments/quiz/review/[id].tsx` | 3 | Yes |
@@ -293,17 +295,17 @@ The 254 rows map source variants to their intended screen or overlay. Routes sta
 | 5 | [759:25446](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-25446) | F050 — Huy hiệu & thành tích — Nhận huy hiệu mới | 390 × 844 | `(student)/grades/badges.tsx` | 4 | Yes |
 | 5 | [759:25473](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-25473) | F049-C — Đơn xin nghỉ — Xác nhận huỷ | 390 × 844 | `(student)/grades/leave-request.tsx` | 4 | Yes |
 | 6 | [759:26473](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26473) | F051 — Trang chủ giảng viên — Mặc định | 390 × 844 | `(lecturer)/(tabs)/index.tsx` | 10 | Yes |
-| 6 | [759:26532](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26532) | F051 — Trang chủ giảng viên — Trống | 390 × 844 | `(lecturer)/(tabs)/index.tsx` | 7 | Pending |
+| 6 | [759:26532](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26532) | F051 — Trang chủ giảng viên — Trống | 390 × 844 | `(lecturer)/(tabs)/index.tsx` | 7 | Yes |
 | 6 | [759:26549](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26549) | F051 — Trang chủ giảng viên — Đang tải | 390 × 844 | `(lecturer)/(tabs)/index.tsx` | 7 | Yes |
 | 6 | [759:26566](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26566) | F052 — Danh sách lớp giảng viên — Mặc định | 390 × 844 | `(lecturer)/(tabs)/classes.tsx` | 6 | Yes |
-| 6 | [759:26634](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26634) | F052 — Danh sách lớp giảng viên — Đã lưu trữ | 390 × 844 | `(lecturer)/(tabs)/classes.tsx` | 7 | Pending |
-| 6 | [759:26676](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26676) | F052 — Danh sách lớp giảng viên — Trống | 390 × 844 | `(lecturer)/(tabs)/classes.tsx` | 7 | Pending |
+| 6 | [759:26634](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26634) | F052 — Danh sách lớp giảng viên — Đã lưu trữ | 390 × 844 | `(lecturer)/(tabs)/classes.tsx` | 7 | Yes |
+| 6 | [759:26676](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26676) | F052 — Danh sách lớp giảng viên — Trống | 390 × 844 | `(lecturer)/(tabs)/classes.tsx` | 7 | Yes |
 | 6 | [759:26707](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26707) | F053 — Tạo lớp học — Mặc định | 390 × 844 | `(lecturer)/class/create.tsx` | 3 | Yes |
-| 6 | [759:26740](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26740) | F053 — Tạo lớp học — Lỗi dữ liệu | 390 × 844 | `(lecturer)/class/create.tsx` | 3 | Pending |
+| 6 | [759:26740](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26740) | F053 — Tạo lớp học — Lỗi dữ liệu | 390 × 844 | `(lecturer)/class/create.tsx` | 3 | Yes |
 | 6 | [759:26777](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26777) | F054 — Tạo lớp thành công — Mặc định | 390 × 865 | `(lecturer)/class/create-success.tsx` | 9 | Yes |
 | 6 | [759:26808](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26808) | F055 — Bảng tin lớp giảng viên — Mặc định | 390 × 844 | `(lecturer)/class/[id].tsx` | 20 | Yes |
 | 6 | [759:26884](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26884) | F056 — Quản lý sinh viên — Mặc định | 390 × 844 | `(lecturer)/class/students/[id].tsx` | 9 | Yes |
-| 6 | [759:26956](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26956) | F056 — Quản lý sinh viên — Chờ duyệt | 390 × 844 | `(lecturer)/class/students/[id].tsx` | 9 | Pending |
+| 6 | [759:26956](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-26956) | F056 — Quản lý sinh viên — Chờ duyệt | 390 × 844 | `(lecturer)/class/students/[id].tsx` | 9 | Yes |
 | 6 | [759:27023](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27023) | F057 — Thêm sinh viên — Mặc định | 390 × 844 | `(lecturer)/class/add-students/[id].tsx` | 3 | Yes |
 | 6 | [759:27075](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27075) | F057 — Thêm sinh viên — Lỗi danh sách nhập | 390 × 844 | `(lecturer)/class/add-students/[id].tsx` | 3 | Yes |
 | 6 | [759:27141](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27141) | F058 — Hồ sơ sinh viên trong lớp — Mặc định | 390 × 844 | `(lecturer)/class/student-profile/[id].tsx` | 9 | Yes |
@@ -312,12 +314,12 @@ The 254 rows map source variants to their intended screen or overlay. Routes sta
 | 6 | [759:27495](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27495) | F059 — Điểm danh lớp — Chưa lưu | 390 × 844 | `(lecturer)/class/attendance/[id].tsx` | 3 | Yes |
 | 6 | [759:27657](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27657) | F060 — Lịch sử điểm danh — Mặc định | 390 × 844 | `(lecturer)/class/attendance-history/[id].tsx` | 6 | Yes |
 | 6 | [759:27715](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27715) | F061 — Duyệt đơn xin nghỉ — Mặc định | 390 × 844 | `(lecturer)/class/leave-approvals.tsx` | 12 | Yes |
-| 6 | [759:27799](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27799) | F061 — Duyệt đơn xin nghỉ — Trống | 390 × 844 | `(lecturer)/class/leave-approvals.tsx` | 6 | Pending |
+| 6 | [759:27799](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27799) | F061 — Duyệt đơn xin nghỉ — Trống | 390 × 844 | `(lecturer)/class/leave-approvals.tsx` | 6 | Yes |
 | 6 | [759:27834](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27834) | F062 — Đăng thông báo — Mặc định | 390 × 844 | `(lecturer)/class/post-announcement/[id].tsx` | 3 | Yes |
-| 6 | [759:27868](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27868) | F062 — Đăng thông báo — Thiết lập hẹn giờ | 390 × 844 | `(lecturer)/class/post-announcement/[id].tsx` | 2 | Pending |
+| 6 | [759:27868](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27868) | F062 — Đăng thông báo — Thiết lập hẹn giờ | 390 × 844 | `(lecturer)/class/post-announcement/[id].tsx` | 2 | Yes |
 | 6 | [759:27908](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27908) | F055-S — Cài đặt lớp học | 390 × 844 | `(lecturer)/class/settings/[id].tsx` | 5 | Yes |
 | 6 | [759:27947](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-27947) | F055-A — Lưu trữ lớp — Xác nhận | 390 × 844 | `(lecturer)/class/settings/[id].tsx` | 6 | Yes |
-| 6 | [759:28014](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28014) | F061 — Duyệt đơn xin nghỉ — Đã duyệt 1 đơn | 390 × 844 | `(lecturer)/class/leave-approvals.tsx` | 10 | Pending |
+| 6 | [759:28014](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28014) | F061 — Duyệt đơn xin nghỉ — Đã duyệt 1 đơn | 390 × 844 | `(lecturer)/class/leave-approvals.tsx` | 10 | Yes |
 | 7 | [759:21457](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-21457) | F063 — Quản lý bài giảng — Mặc định · Có bài giảng | 390 × 844 | `(lecturer)/lessons/manage.tsx` | 15 | Yes |
 | 7 | [759:21555](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-21555) | F063 — Quản lý bài giảng — Rỗng · Chưa tạo bài giảng | 390 × 844 | `(lecturer)/lessons/manage.tsx` | 9 | Yes |
 | 7 | [759:21603](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-21603) | F064 — Tạo bài giảng — Nháp · Đã lưu | 390 × 844 | `(lecturer)/lessons/create.tsx` | 7 | Yes |
@@ -368,27 +370,27 @@ The 254 rows map source variants to their intended screen or overlay. Routes sta
 | 10 | [759:22152](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22152) | F087 — Tin nhắn — Trống (GV) | 390 × 844 | `(lecturer)/(tabs)/messages.tsx` | 5 | Yes |
 | 10 | [759:22181](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22181) | F087 — Tin nhắn — Danh sách (HS) | 390 × 844 | `(student)/(tabs)/messages.tsx` | 6 | Yes |
 | 10 | [759:22235](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22235) | F088 — Chat 1-1 — Mặc định (GV) | 390 × 844 | `(shared)/chat/[id].tsx` | 5 | Yes |
-| 10 | [759:22257](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22257) | F088 — Chat 1-1 — Đang nhập (GV) | 390 × 844 | `(shared)/chat/[id].tsx` | 3 | Pending |
-| 10 | [759:22280](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22280) | F088 — Chat 1-1 — Lỗi gửi (GV) | 390 × 844 | `(shared)/chat/[id].tsx` | 3 | Pending |
-| 10 | [759:22302](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22302) | F088 — Chat 1-1 — Mặc định (HS) | 390 × 844 | `(shared)/chat/[id].tsx` | 1 | Pending |
+| 10 | [759:22257](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22257) | F088 — Chat 1-1 — Đang nhập (GV) | 390 × 844 | `(shared)/chat/[id].tsx` | 3 | Yes |
+| 10 | [759:22280](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22280) | F088 — Chat 1-1 — Lỗi gửi (GV) | 390 × 844 | `(shared)/chat/[id].tsx` | 3 | Yes |
+| 10 | [759:22302](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22302) | F088 — Chat 1-1 — Mặc định (HS) | 390 × 844 | `(shared)/chat/[id].tsx` | 1 | Yes |
 | 10 | [759:22324](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22324) | F089 — Chat nhóm — Mặc định (GV) | 390 × 844 | `(shared)/chat/group/[id].tsx` | 2 | Yes |
 | 10 | [759:22353](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22353) | F089 — Chat nhóm — Chat tắt (GV) | 390 × 844 | `(shared)/chat/group/[id].tsx` | 2 | Yes |
-| 10 | [759:22385](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22385) | F089 — Chat nhóm — Mặc định (HS) | 390 × 844 | `(shared)/chat/group/[id].tsx` | 1 | Pending |
+| 10 | [759:22385](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22385) | F089 — Chat nhóm — Mặc định (HS) | 390 × 844 | `(shared)/chat/group/[id].tsx` | 1 | Yes |
 | 10 | [759:22410](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22410) | F090 — Hỏi đáp bài học — Danh sách (GV) | 390 × 844 | `(shared)/qa/list.tsx` | 6 | Yes |
 | 10 | [759:22481](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22481) | F090 — Hỏi đáp bài học — Trống (GV) | 390 × 844 | `(shared)/qa/list.tsx` | 5 | Yes |
-| 10 | [759:22515](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22515) | F090 — Hỏi đáp bài học — Danh sách (HS) | 390 × 844 | `(shared)/qa/list.tsx` | 7 | Pending |
+| 10 | [759:22515](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22515) | F090 — Hỏi đáp bài học — Danh sách (HS) | 390 × 844 | `(shared)/qa/list.tsx` | 7 | Yes |
 | 10 | [759:22588](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22588) | F091 — Chi tiết câu hỏi — Mặc định (GV) | 390 × 844 | `(shared)/qa/[id].tsx` | 7 | Yes |
-| 10 | [759:22647](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22647) | F091 — Chi tiết câu hỏi — Mặc định (HS) | 390 × 844 | `(shared)/qa/[id].tsx` | 6 | Pending |
+| 10 | [759:22647](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22647) | F091 — Chi tiết câu hỏi — Mặc định (HS) | 390 × 844 | `(shared)/qa/[id].tsx` | 6 | Yes |
 | 10 | [759:22705](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22705) | F092 — Lịch — Có sự kiện (GV) | 390 × 844 | `(shared)/calendar/month.tsx` | 9 | Yes |
 | 10 | [759:22751](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22751) | F092 — Lịch — Ngày trống (GV) | 390 × 844 | `(shared)/calendar/month.tsx` | 7 | Yes |
-| 10 | [759:22785](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22785) | F092 — Lịch — Có sự kiện (HS) | 390 × 844 | `(shared)/calendar/month.tsx` | 8 | Pending |
+| 10 | [759:22785](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22785) | F092 — Lịch — Có sự kiện (HS) | 390 × 844 | `(shared)/calendar/month.tsx` | 8 | Yes |
 | 10 | [759:22821](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22821) | F088-D — Xác nhận xoá tin nhắn | 390 × 844 | `(shared)/chat/[id].tsx` | 6 | Yes |
 | 10 | [759:22837](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22837) | F088-N — Nhận tin nhắn mới | 390 × 844 | `(shared)/chat/[id].tsx` | 3 | Yes |
 | 10 | [759:22855](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22855) | F090-N — Đặt câu hỏi mới | 390 × 844 | `(shared)/qa/new.tsx` | 3 | Yes |
 | 10 | [759:22897](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22897) | F092-N — Tạo sự kiện lịch | 390 × 844 | `(shared)/calendar/create.tsx` | 2 | Yes |
 | 10 | [759:22926](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22926) | F092-D — Chi tiết sự kiện lịch | 390 × 844 | `(shared)/calendar/[id].tsx` | 3 | Yes |
 | 10 | [759:22964](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-22964) | F092-W — Lịch tuần — Có buổi học (HS) | 390 × 844 | `(shared)/calendar/week.tsx` | 9 | Yes |
-| 10 | [759:23043](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23043) | F092-W — Lịch tuần — Ngày trống (HS) | 390 × 844 | `(shared)/calendar/week.tsx` | 8 | Pending |
+| 10 | [759:23043](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-23043) | F092-W — Lịch tuần — Ngày trống (HS) | 390 × 844 | `(shared)/calendar/week.tsx` | 8 | Yes |
 | 11 | [759:28099](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28099) | F094 — Tài khoản — Mặc định | 390 × 844 | `(student)/(tabs)/profile.tsx` | 18 | Yes |
 | 11 | [759:28133](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28133) | F095 — Chỉnh sửa hồ sơ — Mặc định | 390 × 844 | `(shared)/edit-profile.tsx` | 3 | Yes |
 | 11 | [759:28161](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28161) | F097 — Cài đặt — Mặc định | 390 × 844 | `(shared)/settings.tsx` | 4 | Yes |
@@ -402,7 +404,7 @@ The 254 rows map source variants to their intended screen or overlay. Routes sta
 | 11 | [759:28313](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28313) | F104 — Xác nhận xóa tài khoản | 390 × 844 | `(shared)/security.tsx` | 2 | Yes |
 | 11 | [759:28318](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28318) | F105 — Form liên hệ hỗ trợ | 390 × 844 | `(shared)/support-form.tsx` | 3 | Yes |
 | 11 | [759:28331](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28331) | F106 — Xác nhận chưa lưu hồ sơ | 390 × 844 | `(shared)/edit-profile.tsx` | 2 | Yes |
-| 11 | [759:28351](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28351) | F095 — Chỉnh sửa hồ sơ — Đã thay đổi | 390 × 844 | `(shared)/edit-profile.tsx` | 4 | Pending |
+| 11 | [759:28351](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28351) | F095 — Chỉnh sửa hồ sơ — Đã thay đổi | 390 × 844 | `(shared)/edit-profile.tsx` | 4 | Yes |
 | Toast | [759:28380](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28380) | TOAST — copy | 350 × 46 | `components/ui/ToastHost.tsx` | 2 | Yes |
 | Toast | [759:28383](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28383) | TOAST — share | 350 × 46 | `components/ui/ToastHost.tsx` | 2 | Pending |
 | Toast | [759:28386](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=759-28386) | TOAST — remind | 350 × 46 | `components/ui/ToastHost.tsx` | 2 | Pending |
@@ -495,3 +497,24 @@ After connector recovery the first inventory refresh measured 220 available rend
 | 759:25473 | Keep, reopen and confirm cancellation. The first dialog was too high. Corrected the safe-area offset. | 11.59% |
 
 The latest node scripts/visual-fixtures.cjs --attendance passed after repairing a fixture collision. Timestamp text reflects the server, attachment metadata is real, and typography, dropdown icons, system bars and content beneath the modal still differ. The card layout and approval flow need device verification. Next compare the grade overview and details, progress and collection on the same student fixture.
+
+## Reference recovery · 20:29 local time
+
+The 129 original source images were retained. The other 125 were retrieved from the same Figma file and page with the original MCP session. All decode as PNG. The 241 full screens match the source metadata including 844 × 390 landscape and the taller F054. The 13 toast PNGs are either 350 × 72 or 382 × 78 including shadow. Compare those against corresponding overlay bounds. No stretching or replacement of source files.
+
+| Module | Mapped app captures and measured pairs | Reference PNGs |
+|---|---:|---:|
+| 1 | 39 | 40 |
+| 2 | 24 | 24 |
+| 3 | 14 | 20 |
+| 4 | 34 | 34 |
+| 5 | 10 | 12 |
+| 6 | 1 | 26 |
+| 7 | 0 | 13 |
+| 8 | 1 | 24 |
+| 9 | 3 | 9 |
+| 10 | 1 | 25 |
+| 11 | 2 | 14 |
+| Toasts | 0 | 13 |
+
+The comparison gallery now includes every source. These are counts of paired files, independent of quality. Review the newly matched module 4 variants and resolve outstanding differences. For module 5 capture F045 empty and F050 celebration next. Keep live browser verification separate from synthetic, deterministic PostgreSQL fixture checks.
