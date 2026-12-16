@@ -26,6 +26,13 @@ import {
   date,
 } from "./core";
 
+const lessonOrder = [
+  { chapter: { position: "asc" } },
+  { chapter: { title: "asc" } },
+  { order: "asc" },
+  { id: "asc" },
+] satisfies import("@prisma/client").Prisma.LessonOrderByWithRelationInput[];
+
 const announcement = z.strictObject({
   title: name,
   content: text,
@@ -273,6 +280,81 @@ export class Content {
       lesson: byId.get(resourceId),
     }));
   }
+  @Post("classes/:id/chapters")
+  async addChapter(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Body() body: unknown,
+  ) {
+    const { title } = parse(z.strictObject({ title: name }), body);
+    return this.db.$transaction(async (tx) => {
+      await access(tx, u, classId, true, true);
+      const last = await tx.chapter.aggregate({
+        where: { classId },
+        _max: { position: true },
+      });
+      return tx.chapter.create({
+        data: { classId, title, position: (last._max.position ?? 0) + 1 },
+      });
+    });
+  }
+
+  @Patch("classes/:id/lesson-order")
+  async reorder(
+    @Me() u: Actor,
+    @Param("id") classId: string,
+    @Body() body: unknown,
+  ) {
+    const { kind, source, target } = parse(
+      z.strictObject({
+        kind: z.enum(["chapter", "lesson"]),
+        source: id,
+        target: id,
+      }),
+      body,
+    );
+    check(source !== target);
+    return this.db.$transaction(async (tx) => {
+      await access(tx, u, classId, true, true);
+      const chapters = await tx.chapter.findMany({
+        where: { classId },
+        orderBy: [{ position: "asc" }, { title: "asc" }],
+        select: {
+          id: true,
+          lessons: {
+            select: { id: true },
+            orderBy: [{ order: "asc" }, { id: "asc" }],
+          },
+        },
+      });
+      function move<T extends { id: string }>(rows: T[]) {
+        const from = rows.findIndex((r) => r.id === source);
+        const to = rows.findIndex((r) => r.id === target);
+        check(from >= 0 && to >= 0, "Vị trí không còn hợp lệ");
+        rows.splice(to, 0, rows.splice(from, 1)[0]);
+      }
+      if (kind === "chapter") {
+        move(chapters);
+        const ids = chapters.map((c) => c.id);
+        await tx.$executeRaw`UPDATE "Chapter" c SET position = o.n::int
+          FROM unnest(${ids}::text[]) WITH ORDINALITY AS o(id,n)
+          WHERE c.id = o.id AND c."classId" = ${classId} AND c.position <> o.n`;
+      } else {
+        const parent = found(
+          chapters.find((ch) => ch.lessons.some((l) => l.id === source)),
+        );
+        move(parent.lessons);
+      }
+      // Keep course-wide numbering contiguous when chapters change places.
+      const ids = chapters.flatMap((ch) => ch.lessons.map((l) => l.id));
+      if (ids.length)
+        await tx.$executeRaw`UPDATE "Lesson" l SET "order" = o.n::int, "updatedAt" = NOW()
+        FROM unnest(${ids}::text[]) WITH ORDINALITY AS o(id,n)
+        WHERE l.id = o.id AND l."order" <> o.n`;
+      return { updated: true };
+    });
+  }
+
   @Get("classes/:id/lessons") async lessons(
     @Me() u: Actor,
     @Param("id") classId: string,
@@ -283,6 +365,47 @@ export class Content {
       z.strictObject({ ...page, outline: z.literal("true").optional() }),
       q,
     );
+    if (outline && u.role === "lecturer") {
+      const [chapters, rows] = await this.db.$transaction(
+        [
+          this.db.chapter.findMany({
+            where: { classId, class: scope(u) },
+            orderBy: [{ position: "asc" }, { title: "asc" }],
+            select: {
+              id: true,
+              title: true,
+              _count: { select: { lessons: true } },
+            },
+          }),
+          this.db.lesson.findMany({
+            where: { chapter: { classId, class: scope(u) } },
+            orderBy: lessonOrder,
+            ...pagination,
+            select: {
+              id: true,
+              chapterId: true,
+              order: true,
+              title: true,
+              kind: true,
+              publishAt: true,
+              _count: {
+                select: {
+                  progress: {
+                    where: {
+                      student: {
+                        memberships: { some: { classId, status: "active" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          }),
+        ],
+        { isolationLevel: "RepeatableRead" },
+      );
+      return { chapters, rows };
+    }
     if (outline && u.role === "student") {
       // Scheduled rows expose only order and unlock time, never draft text, files or lesson IDs.
       const now = new Date();
@@ -304,11 +427,7 @@ export class Content {
                 select: { seconds: true, completed: true },
               },
             },
-            orderBy: [
-              { chapter: { title: "asc" } },
-              { order: "asc" },
-              { id: "asc" },
-            ],
+            orderBy: lessonOrder,
             ...pagination,
           }),
           this.db.lesson.count({ where }),
@@ -341,7 +460,7 @@ export class Content {
       where: { chapter: { classId }, ...visible(u) },
       omit: { assignmentId: u.role === "student" },
       include: { chapter: true, progress: { where: { studentId: u.id } } },
-      orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
+      orderBy: lessonOrder,
       ...pagination,
     });
   }
@@ -360,9 +479,17 @@ export class Content {
             select: { id: true },
           }),
         );
+      const last = await tx.chapter.aggregate({
+        where: { classId },
+        _max: { position: true },
+      });
       const parent = await tx.chapter.upsert({
         where: { classId_title: { classId, title: chapter } },
-        create: { classId, title: chapter },
+        create: {
+          classId,
+          title: chapter,
+          position: (last._max.position ?? 0) + 1,
+        },
         update: {},
       });
       const l = await tx.lesson.create({
@@ -435,7 +562,7 @@ export class Content {
         chapter: { classId: l.chapter.classId, class: scope(u) },
         ...visible(u),
       },
-      orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
+      orderBy: lessonOrder,
       select: { id: true, kind: true, title: true, order: true },
     });
     const index = order.findIndex((row) => row.id === id);

@@ -1,28 +1,23 @@
 import { useClass, useClasses } from '@/features/classes/services';
-import { useResource } from '@/services/api/resources';
-import { Result } from '@/components/layout/Resource';
-import { Button, SkeletonCard } from '@/components/ui';
+import { useResource, useWrite } from '@/services/api/resources';
+import { Action, Result } from '@/components/layout/Resource';
+import { Button, SkeletonCard, TextField } from '@/components/ui';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Folder,
-  PlusCircle,
-} from 'lucide-react-native';
+import { Book, Check, ChevronRight, Folder, PlusCircle } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenContainer } from '@/components/layout';
+import { LecturerClassTabs } from '@/features/classes/components/LecturerClassTabs';
+import { errorMessage } from '@/services/api/query';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
-const BACK_ICON = require('@/assets/figma/icon-back.svg');
+const BACK_ICON = require('@/assets/figma/class-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 const GRIP_ICON = require('@/assets/figma/icon-grip-vertical.svg');
 
@@ -37,6 +32,7 @@ interface ManagedLesson {
 }
 
 interface ManagedChapter {
+  _count?: { lessons: number };
   id: string;
   title: string;
 }
@@ -92,7 +88,9 @@ function ManageLessons({ initialId }: { initialId?: string }) {
   const classes = useMockDbStore((s) => s.classes);
   const showToast = useToastStore((s) => s.show);
 
-  const [selectedCourseId, setSelectedCourseId] = useState(demo ? COURSE_OPTIONS[0].id : (initialId ?? ''));
+  const [selectedCourseId, setSelectedCourseId] = useState(
+    demo ? COURSE_OPTIONS[0].id : (initialId ?? ''),
+  );
   const [coursePickerOpen, setCoursePickerOpen] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [demoChapters, setChapters] = useState<ManagedChapter[]>(INITIAL_CHAPTERS);
@@ -106,34 +104,146 @@ function ManageLessons({ initialId }: { initialId?: string }) {
     const timer = setInterval(() => updateCatalogTime(Date.now()), 15000);
     return () => clearInterval(timer);
   }, [demo]);
-  const owned = useClasses('', 0, undefined, !demo);
-  const options = demo ? COURSE_OPTIONS
+  const [courseSkip, setCourseSkip] = useState(0);
+  const owned = useClasses('', courseSkip, undefined, !demo);
+  const options = demo
+    ? COURSE_OPTIONS
     : (owned.data ?? []).map((c) => ({ id: c.id, label: c.name, empty: false }));
   const selectedCourse = options.find((c) => c.id === selectedCourseId) ?? options[0];
-  const classId = demo ? classes.find((c) => c.id === initialId)?.id ?? classes[0]?.id ?? ''
+  const classId = demo
+    ? (classes.find((c) => c.id === initialId)?.id ?? classes[0]?.id ?? '')
     : selectedCourseId || selectedCourse?.id || '';
+  // Include one neighbor on either side for the move menu at a page boundary.
+  const start = skip > 0 ? 1 : 0;
   const query = useResource<{
-    id: string; title: string; order: number; publishAt: string | null;
-    kind: 'video' | 'reading' | 'pdf';
-    chapter: ManagedChapter;
-  }[]>('/classes/' + classId + '/lessons?skip=' + skip, !demo && !!classId, 15000);
-  const chapters = demo ? demoChapters : [...new Map(query.data?.map((l) => [l.chapter.id, l.chapter])).values()];
-  const lessons: ManagedLesson[] = demo ? demoLessons : (query.data ?? []).map((l) => {
-    const status = !l.publishAt ? 'draft' : Date.parse(l.publishAt) > catalogTime ? 'scheduled' : 'published';
-    return {
-      id: l.id,
-      chapterId: l.chapter.id,
-      title: l.title,
-      orderLabel: String(l.order).padStart(2, '0'),
-      status,
-      formatLabel: { video: 'Video', pdf: 'PDF', reading: 'Bài đọc' }[l.kind],
-      metaLine: l.publishAt ? new Date(l.publishAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
-        : 'Chỉ giảng viên nhìn thấy · Chưa đăng',
-    };
-  });
-  const isEmpty = selectedCourse?.empty || lessons.length === 0;
+    chapters: ManagedChapter[];
+    rows: {
+      id: string;
+      title: string;
+      order: number;
+      publishAt: string | null;
+      chapterId: string;
+      kind: 'video' | 'reading' | 'pdf';
+      _count: { progress: number };
+    }[];
+  }>(
+    '/classes/' + classId + '/lessons?outline=true&take=52&skip=' + (skip - start),
+    !demo && !!classId,
+    15000,
+  );
   const course = useClass(demo ? '' : classId);
-  const currentCourseName = demo ? selectedCourse?.label : course.data?.name ?? selectedCourse?.label;
+  const currentCourseName = demo
+    ? selectedCourse?.label
+    : (course.data?.name ?? options.find((c) => c.id === classId)?.label);
+  const readonly = !demo && (!course.data || course.data.archived);
+  const chapters = demo ? demoChapters : (query.data?.chapters ?? []);
+  const pageRows = query.data?.rows ?? [];
+  const lessons: ManagedLesson[] = demo
+    ? demoLessons
+    : pageRows.slice(start, start + 50).map((l) => {
+        const status = !l.publishAt
+          ? 'draft'
+          : Date.parse(l.publishAt) > catalogTime
+            ? 'scheduled'
+            : 'published';
+        const local = l.publishAt
+          ? new Date(Date.parse(l.publishAt) + 7 * 3600000).toISOString()
+          : '';
+        return {
+          id: l.id,
+          chapterId: l.chapterId,
+          title: l.title,
+          orderLabel: String(l.order).padStart(2, '0'),
+          status,
+          formatLabel: { video: 'Video', pdf: 'PDF', reading: 'Bài đọc' }[l.kind],
+          metaLine:
+            status === 'published'
+              ? 'Đã xem ' + l._count.progress + '/' + course.data?._count.enrollments + ' sinh viên'
+              : status === 'scheduled'
+                ? local.slice(11, 16) +
+                  ' · ' +
+                  local.slice(0, 10).split('-').reverse().join('/') +
+                  ' · Chưa đăng'
+                : 'Chỉ giảng viên nhìn thấy · Chưa đăng',
+        };
+      });
+  const isEmpty = demo ? selectedCourse?.empty || lessons.length === 0 : !chapters.length;
+  const [adding, setAdding] = useState(false);
+  const [chapterName, setChapterName] = useState('');
+  const add = useWrite('/classes/' + classId + '/chapters', () => {
+    setAdding(false);
+    setChapterName('');
+    setSkip(0);
+  });
+  const reorder = useWrite(
+    '/classes/' + classId + '/lesson-order',
+    () => setActionLesson(null),
+    'patch',
+  );
+  const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
+  const origin = React.useRef(0);
+  const heights = React.useRef<Record<string, number>>({});
+  function move(kind: 'lesson' | 'chapter', source: string, target?: string) {
+    if (!target || source === target || readonly || reorder.isPending) return;
+    reorder.mutate({ kind, source, target });
+  }
+  function grip(kind: 'lesson' | 'chapter', source: string, rows: { id: string }[]) {
+    const icon = (
+      <Image source={GRIP_ICON} style={{ width: 16, height: 24 }} contentFit="contain" />
+    );
+    if (demo || readonly || rows.length < 2) return icon;
+    const index = rows.findIndex((row) => row.id === source);
+    return (
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={'Sắp xếp ' + (kind === 'lesson' ? 'bài ' : 'chương ') + (index + 1)}
+        accessibilityActions={[
+          { name: 'increment', label: 'Xuống dưới' },
+          { name: 'decrement', label: 'Lên trên' },
+        ]}
+        onAccessibilityAction={(e) =>
+          move(kind, source, rows[index + (e.nativeEvent.actionName === 'increment' ? 1 : -1)]?.id)
+        }
+        hitSlop={4}
+        onStartShouldSetResponder={() => !reorder.isPending}
+        onResponderGrant={(e) => {
+          origin.current = e.nativeEvent.pageY;
+
+          setDrag({ id: source, dy: 0 });
+        }}
+        onResponderTerminationRequest={() => false}
+        onResponderTerminate={() => setDrag(null)}
+        onResponderMove={(e) => setDrag({ id: source, dy: e.nativeEvent.pageY - origin.current })}
+        onResponderRelease={(e) => {
+          setDrag(null);
+          const dy = e.nativeEvent.pageY - origin.current;
+
+          if (Math.abs(dy) < 12) return;
+          const isLesson = kind === 'lesson';
+          const step = dy > 0 ? 1 : -1;
+          let distance = Math.abs(dy);
+          let target = source;
+          for (let i = index + step; i >= 0 && i < rows.length; i += step) {
+            const id = rows[i].id;
+            const height = heights.current[id] ?? (isLesson ? 84 : 24);
+            const span = height + (isLesson ? 8 : 20);
+            if (distance < span / 2) break;
+            target = id;
+            distance -= span;
+          }
+          move(kind, source, target);
+        }}
+      >
+        <View pointerEvents="none">{icon}</View>
+      </View>
+    );
+  }
+  function dragStyle(id: string) {
+    return drag?.id === id
+      ? { zIndex: 1, opacity: 0.8, transform: [{ translateY: drag.dy }] }
+      : undefined;
+  }
 
   const handleTabPress = (tab: (typeof CLASS_TABS)[number]) => {
     if (!classId) return;
@@ -157,7 +267,10 @@ function ManageLessons({ initialId }: { initialId?: string }) {
 
   const handleAddChapter = () => {
     if (!demo) {
-      if (classId) router.push({ pathname: ROUTES.LECTURER_LESSONS.CREATE, params: { classId } });
+      if (!readonly) {
+        add.reset();
+        setAdding(true);
+      }
       return;
     }
     const nextNum = chapters.length + 1;
@@ -168,7 +281,13 @@ function ManageLessons({ initialId }: { initialId?: string }) {
     showToast(`Đã thêm Chương ${nextNum}.`, 'success');
   };
 
+  const neighbors = pageRows.filter((row) => row.chapterId === actionLesson?.chapterId);
+  const activeIndex = neighbors.findIndex((row) => row.id === actionLesson?.id);
   const handleMoveLesson = (lesson: ManagedLesson, dir: -1 | 1) => {
+    if (!demo) {
+      move('lesson', lesson.id, neighbors[activeIndex + dir]?.id);
+      return;
+    }
     setLessons((prev) => {
       const idx = prev.findIndex((l) => l.id === lesson.id);
       const target = idx + dir;
@@ -182,19 +301,27 @@ function ManageLessons({ initialId }: { initialId?: string }) {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <ScreenContainer>
       {/* Header */}
       <View className="bg-[#f8fafc] h-[56px] px-5 flex-row items-center gap-3">
         <Pressable
-          onPress={() => router.back()}
-          className="w-[44px] h-[44px] items-start justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          hitSlop={10}
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace(ROUTES.LECTURER_TABS.CLASSES)
+          }
+          className="w-[24px] h-[24px] items-start justify-center"
         >
           <Image source={BACK_ICON} style={{ width: 24, height: 24 }} contentFit="contain" />
         </Pressable>
         <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Bài giảng</Text>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tùy chọn bài giảng"
+          hitSlop={10}
           onPress={() => setHeaderMenuOpen(true)}
-          className="w-[44px] h-[44px] items-center justify-center"
+          className="w-[24px] h-[24px] items-center justify-center"
         >
           <Image source={MORE_ICON} style={{ width: 20, height: 20 }} contentFit="contain" />
         </Pressable>
@@ -202,64 +329,97 @@ function ManageLessons({ initialId }: { initialId?: string }) {
 
       <ScrollView
         className="flex-1 bg-[#f8fafc]"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 110, gap: 20 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: 16,
+          gap: 20,
+        }}
+        scrollEnabled={!drag}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="text-[26px] font-bold text-[#0f172a] leading-[32px]">
+        <Text className="text-[26px] font-semibold text-[#0f172a] leading-[31px]">
           Quản lý bài giảng học phần.
         </Text>
 
         {/* Course Selector Dropdown (F063 default <-> empty prototype switch) */}
-        <View className="gap-1.5">
-          <Text className="text-[13px] text-[#0f172a]">Học phần</Text>
+        <View className="gap-2">
+          <Text className="text-[13px] leading-5 font-sans text-[#0f172a]">Học phần</Text>
           <Pressable
-            onPress={() => setCoursePickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Chọn học phần"
+            onPress={() => {
+              if (!selectedCourseId) setSelectedCourseId(classId);
+              setCoursePickerOpen(true);
+            }}
             className="bg-white border border-[#e2e8f0] h-[48px] rounded-[12px] px-4 flex-row items-center justify-between"
           >
-            <Text className="text-[14px] text-[#0f172a]">{currentCourseName ?? 'Chọn học phần'}</Text>
-            <ChevronDown size={16} color="#94a3b8" />
+            <Text className="text-[14px] text-[#0f172a]">
+              {currentCourseName ?? 'Chọn học phần'}
+            </Text>
+            <Image
+              source={require('@/assets/figma/grades-dropdown.svg')}
+              style={{ width: 24, height: 24 }}
+            />
           </Pressable>
         </View>
 
         {/* 4 Underline Class Tabs */}
-        <View className="flex-row border-b border-[#e2e8f0]">
+        <View className="flex-row">
           {CLASS_TABS.map((t) => {
             const active = t === 'Bài giảng';
             return (
               <Pressable
                 key={t}
+                accessibilityRole="button"
                 onPress={() => handleTabPress(t)}
                 className="flex-1 h-[44px] items-center justify-center relative"
               >
                 <Text
-                  className={`text-[13px] ${
+                  className={`text-[14px] ${
                     active ? 'font-semibold text-[#2563eb]' : 'text-[#475569]'
                   }`}
                 >
                   {t}
                 </Text>
-                {active && (
-                  <View className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#2563eb]" />
-                )}
+                <View
+                  className={
+                    active
+                      ? 'absolute bottom-0 left-0 right-0 h-[3px] bg-primary'
+                      : 'absolute bottom-0 left-0 right-0 h-[2px] bg-border'
+                  }
+                />
               </Pressable>
             );
           })}
         </View>
 
-        {!demo && (owned.error || query.error) ? <Result query={query.error ? query : { ...owned, data: undefined }}>{() => null}</Result>
-          : !demo && (owned.isLoading || query.isLoading) ? <SkeletonCard /> : isEmpty ? (
+        {reorder.error && (
+          <Text accessibilityRole="alert" className="text-danger">
+            {errorMessage(reorder.error)}
+          </Text>
+        )}
+        {!demo && course.error ? (
+          <Result query={course}>{() => null}</Result>
+        ) : !demo && (owned.error || query.error) ? (
+          <Result query={query.error ? query : { ...owned, data: undefined }}>{() => null}</Result>
+        ) : !demo && (owned.isLoading || query.isLoading || course.isLoading) ? (
+          <SkeletonCard />
+        ) : !classId ? (
+          <Button label="Tạo lớp học" onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)} />
+        ) : isEmpty ? (
           /* F063 Empty State matching Figma */
-          <View className="pt-8 gap-5">
-            <View className="bg-white rounded-[16px] p-6 items-center gap-3">
-              <View className="w-[44px] h-[44px] rounded-[12px] bg-[#dbeafe] items-center justify-center">
-                <BookOpen size={22} color={NetHocColors.primary} />
+          <View className="pt-10 gap-5">
+            <View className="bg-white rounded-[20px] p-6 items-center gap-3.5">
+              <View className="w-11 h-11 rounded-[12px] bg-primary-soft items-center justify-center">
+                <Book size={24} color={NetHocColors.primary} />
               </View>
-              <Text className="text-[18px] font-bold text-[#0f172a] w-full text-center">
+              <Text className="text-[18px] leading-[21px] font-semibold text-[#0f172a] w-full text-center">
                 Bài giảng đầu tiên của học phần
               </Text>
-              <Text className="text-[14px] text-[#475569] leading-[20px] w-full text-center">
-                Tạo chương và thêm video, bài đọc hoặc PDF. Sinh viên sẽ thấy bài sau khi giảng
-                viên đăng.
+              <Text className="font-sans text-[14px] text-[#475569] leading-[20px] w-full">
+                Tạo chương và thêm video, bài đọc hoặc PDF. Sinh viên sẽ thấy bài sau khi giảng viên
+                đăng.
               </Text>
             </View>
             <Pressable
@@ -270,7 +430,7 @@ function ManageLessons({ initialId }: { initialId?: string }) {
                 })
               }
             >
-              <Text className="text-[12px] text-[#475569]">
+              <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
                 Gợi ý: Dùng lại tài liệu từ{' '}
                 <Text className="text-[#2563eb] font-semibold">thư viện</Text> để soạn nhanh hơn.
               </Text>
@@ -278,36 +438,49 @@ function ManageLessons({ initialId }: { initialId?: string }) {
           </View>
         ) : (
           <>
-            <Text className="text-[12px] text-[#475569]">
-{demo ? 'Giữ biểu tượng ⠿ để kéo, sắp xếp chương và bài.' : 'Mở thao tác bài giảng để chỉnh sửa hoặc xem trước.'}
+            <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
+              {readonly ? 'Lớp đã lưu trữ' : 'Giữ biểu tượng ⠿ để kéo, sắp xếp chương và bài.'}
             </Text>
 
             {/* Chapters & Lessons */}
             <View className="gap-5">
               {chapters.map((chapter) => {
                 const chapterLessons = lessons.filter((l) => l.chapterId === chapter.id);
+                if (!demo && chapter._count?.lessons && !chapterLessons.length) return null;
                 const isCollapsed = Boolean(collapsed[chapter.id]);
                 return (
-                  <View key={chapter.id} className="gap-2">
-                    <Pressable
-                      onPress={() =>
-                        setCollapsed((prev) => ({ ...prev, [chapter.id]: !prev[chapter.id] }))
-                      }
-                      className="flex-row items-center gap-2 py-1"
-                    >
-                      <Image source={GRIP_ICON} style={{ width: 16, height: 24 }} contentFit="contain" />
-                      <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
-                        {chapter.title}
-                      </Text>
-                      <Text className="text-[12px] text-[#475569]">
-                        {chapterLessons.length} bài
-                      </Text>
-                      {isCollapsed ? (
-                        <ChevronRight size={14} color="#94a3b8" />
-                      ) : (
-                        <ChevronDown size={14} color="#94a3b8" />
-                      )}
-                    </Pressable>
+                  <View
+                    key={chapter.id}
+                    className="gap-2"
+                    style={dragStyle(chapter.id)}
+                    onLayout={(e) => {
+                      heights.current[chapter.id] = e.nativeEvent.layout.height;
+                    }}
+                  >
+                    <View className="flex-row items-center gap-2">
+                      {grip('chapter', chapter.id, chapters)}
+                      <Pressable
+                        onPress={() =>
+                          setCollapsed((prev) => ({ ...prev, [chapter.id]: !prev[chapter.id] }))
+                        }
+                        className="flex-1 flex-row items-center gap-2"
+                      >
+                        <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
+                          {chapter.title}
+                        </Text>
+                        <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
+                          {chapter._count?.lessons ?? chapterLessons.length} bài
+                        </Text>
+                        {isCollapsed ? (
+                          <ChevronRight size={14} color="#94a3b8" />
+                        ) : (
+                          <Image
+                            source={require('@/assets/figma/grades-dropdown.svg')}
+                            style={{ width: 24, height: 24 }}
+                          />
+                        )}
+                      </Pressable>
+                    </View>
 
                     {!isCollapsed &&
                       chapterLessons.map((les) => {
@@ -331,53 +504,69 @@ function ManageLessons({ initialId }: { initialId?: string }) {
                               : 'Nháp';
 
                         return (
-                          <Pressable
+                          <View
                             key={les.id}
-                            onPress={() =>
-                              router.push({
-                                pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
-                                params: {
-                                  id: demo ? '' : les.id,
-                                  title: les.title,
-                                  courseName: currentCourseName,
-                                  chapter: chapter.title,
-                                },
-                              })
-                            }
-                            className="bg-white rounded-[12px] px-2.5 py-2.5 flex-row items-center gap-2.5"
+                            style={dragStyle(les.id)}
+                            onLayout={(e) => {
+                              heights.current[les.id] = e.nativeEvent.layout.height;
+                            }}
+                            className="bg-white rounded-[12px] px-2.5 py-2 min-h-[84px] flex-row items-center gap-2.5"
                           >
-                            <Image source={GRIP_ICON} style={{ width: 16, height: 24 }} contentFit="contain" />
+                            {grip('lesson', les.id, chapterLessons)}
 
-                            <View className="flex-1 gap-1">
+                            <Pressable
+                              className="flex-1 gap-1"
+                              onPress={() =>
+                                router.push({
+                                  pathname: ROUTES.LECTURER_LESSONS.PREVIEW,
+                                  params: {
+                                    id: demo ? '' : les.id,
+                                    title: les.title,
+                                    courseName: currentCourseName,
+                                    chapter: chapter.title,
+                                  },
+                                })
+                              }
+                            >
                               <Text className="text-[14px] font-semibold text-[#0f172a]">
+                                {demo ? '' : les.orderLabel + '. '}
                                 {les.title}
                               </Text>
                               <View className="flex-row items-center gap-2">
                                 <View
-                                  className="px-2 py-0.5 rounded-full"
+                                  className="px-2.5 py-1 rounded-full"
                                   style={{ backgroundColor: badgeBg }}
                                 >
                                   <Text
-                                    className="text-[12px] font-semibold"
+                                    className="text-[12px] leading-[17px] font-semibold"
                                     style={{ color: badgeText }}
                                   >
                                     {badgeLabel}
                                   </Text>
                                 </View>
-                                <Text className="text-[12px] text-[#475569]">
+                                <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
                                   {les.formatLabel}
                                 </Text>
                               </View>
-                              <Text className="text-[12px] text-[#475569]">{les.metaLine}</Text>
-                            </View>
+                              <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
+                                {les.metaLine}
+                              </Text>
+                            </Pressable>
 
                             <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={'Thao tác ' + les.title}
+                              hitSlop={8}
                               onPress={() => setActionLesson(les)}
-                              className="w-8 h-8 items-center justify-center"
+                              className="w-6 h-6 items-center justify-center"
                             >
-                              <Image source={MORE_ICON} style={{ width: 18, height: 18 }} contentFit="contain" />
+                              <Image
+                                source={MORE_ICON}
+                                style={{ width: 18, height: 18 }}
+                                contentFit="contain"
+                              />
                             </Pressable>
-                          </Pressable>
+                          </View>
                         );
                       })}
                   </View>
@@ -385,19 +574,27 @@ function ManageLessons({ initialId }: { initialId?: string }) {
               })}
             </View>
 
-            <Pressable onPress={handleAddChapter}>
+            <Pressable disabled={readonly} onPress={handleAddChapter}>
               <Text className="text-[14px] font-semibold text-[#2563eb]">+ Thêm chương</Text>
             </Pressable>
           </>
         )}
-        {!demo && skip > 0 && <Button label="Trang trước" variant="ghost" onPress={() => setSkip(skip - 50)} />}
-        {!demo && query.data?.length === 50 && <Button label="Trang sau" variant="ghost" onPress={() => setSkip(skip + 50)} />}
+        {!demo && skip > 0 && (
+          <Button label="Trang trước" variant="ghost" onPress={() => setSkip(skip - 50)} />
+        )}
+        {!demo &&
+          (query.data?.chapters.reduce((n, c) => n + (c._count?.lessons ?? 0), 0) ?? 0) >
+            skip + 50 && (
+            <Button label="Trang sau" variant="ghost" onPress={() => setSkip(skip + 50)} />
+          )}
       </ScrollView>
 
       {/* Fixed Primary Action Pill */}
       <View className="bg-[#f8fafc] px-5 py-4">
         <Pressable
-          disabled={!classId}
+          accessibilityRole="button"
+          disabled={!classId || readonly}
+          style={{ opacity: !classId || readonly ? 0.5 : 1 }}
           onPress={() =>
             router.push({
               pathname: ROUTES.LECTURER_LESSONS.CREATE,
@@ -410,6 +607,24 @@ function ManageLessons({ initialId }: { initialId?: string }) {
         </Pressable>
       </View>
 
+      <LecturerClassTabs />
+      <BottomSheet visible={adding} title="Thêm chương mới" onClose={() => setAdding(false)}>
+        <View className="gap-4">
+          <TextField
+            label="Tên chương"
+            accessibilityLabel="Tên chương"
+            maxLength={160}
+            value={chapterName}
+            onChangeText={setChapterName}
+          />
+          <Action
+            label="Thêm chương"
+            task={add}
+            body={{ title: chapterName.trim() }}
+            disabled={!chapterName.trim() || readonly}
+          />
+        </View>
+      </BottomSheet>
       {/* Course Selector BottomSheet */}
       <BottomSheet
         visible={coursePickerOpen}
@@ -418,10 +633,19 @@ function ManageLessons({ initialId }: { initialId?: string }) {
         onClose={() => setCoursePickerOpen(false)}
       >
         <View className="gap-2">
+          {courseSkip > 0 && (
+            <Button
+              label="Trang trước"
+              variant="ghost"
+              onPress={() => setCourseSkip(courseSkip - 50)}
+            />
+          )}
+          {owned.error && <Result query={owned}>{() => null}</Result>}
           {options.map((c) => (
             <Pressable
               key={c.id}
               onPress={() => {
+                reorder.reset();
                 setSkip(0);
                 setSelectedCourseId(c.id);
                 setCoursePickerOpen(false);
@@ -434,15 +658,20 @@ function ManageLessons({ initialId }: { initialId?: string }) {
             >
               <View>
                 <Text className="text-[14px] font-semibold text-[#0f172a]">{c.label}</Text>
-                <Text className="text-[12px] text-[#475569]">
-                  {demo ? c.empty ? 'Chưa có bài giảng' : '2 chương · 3 bài giảng' : ''}
+                <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
+                  {demo ? (c.empty ? 'Chưa có bài giảng' : '2 chương · 3 bài giảng') : ''}
                 </Text>
               </View>
-              {selectedCourseId === c.id && (
-                <Check size={18} color={NetHocColors.primary} />
-              )}
+              {selectedCourseId === c.id && <Check size={18} color={NetHocColors.primary} />}
             </Pressable>
           ))}
+          {!demo && options.length === 50 && (
+            <Button
+              label="Trang sau"
+              variant="ghost"
+              onPress={() => setCourseSkip(courseSkip + 50)}
+            />
+          )}
         </View>
       </BottomSheet>
 
@@ -470,6 +699,8 @@ function ManageLessons({ initialId }: { initialId?: string }) {
             <ChevronRight size={18} color={NetHocColors.textSecondary} />
           </Pressable>
           <Pressable
+            disabled={!classId || readonly}
+            style={{ opacity: !classId || readonly ? 0.5 : 1 }}
             onPress={() => {
               setHeaderMenuOpen(false);
               handleAddChapter();
@@ -477,9 +708,7 @@ function ManageLessons({ initialId }: { initialId?: string }) {
             className="flex-row items-center gap-3 p-3.5 rounded-[12px] bg-[#f8fafc]"
           >
             <PlusCircle size={20} color={NetHocColors.primary} />
-            <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
-              Thêm chương mới
-            </Text>
+            <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">Thêm chương mới</Text>
           </Pressable>
         </View>
       </BottomSheet>
@@ -493,6 +722,8 @@ function ManageLessons({ initialId }: { initialId?: string }) {
         {actionLesson && (
           <View className="gap-2">
             <Pressable
+              disabled={readonly}
+              style={{ opacity: readonly ? 0.5 : 1 }}
               onPress={() => {
                 const t = actionLesson;
                 setActionLesson(null);
@@ -520,32 +751,47 @@ function ManageLessons({ initialId }: { initialId?: string }) {
                 Xem trước như sinh viên
               </Text>
             </Pressable>
-            {demo && <>
-            <Pressable
-              onPress={() => handleMoveLesson(actionLesson, -1)}
-              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
-            >
-              <Text className="text-[14px] font-semibold text-[#0f172a]">Đẩy lên trên</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => handleMoveLesson(actionLesson, 1)}
-              className="p-3.5 rounded-[12px] bg-[#f8fafc]"
-            >
-              <Text className="text-[14px] font-semibold text-[#0f172a]">Đẩy xuống dưới</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                setLessons((prev) => prev.filter((l) => l.id !== actionLesson.id));
-                setActionLesson(null);
-                showToast('Đã xóa bài giảng.', 'info');
-              }}
-              className="p-3.5 rounded-[12px] bg-[#fee2e2]"
-            >
-              <Text className="text-[14px] font-semibold text-[#b91c1c]">Xóa bài giảng</Text>
-            </Pressable></>}
+            {!readonly && (
+              <>
+                {reorder.error && (
+                  <Text className="text-danger">{errorMessage(reorder.error)}</Text>
+                )}
+                <Pressable
+                  disabled={!demo && (reorder.isPending || activeIndex <= 0)}
+                  onPress={() => handleMoveLesson(actionLesson, -1)}
+                  className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+                >
+                  <Text className="text-[14px] font-semibold text-[#0f172a]">Đẩy lên trên</Text>
+                </Pressable>
+                <Pressable
+                  disabled={
+                    !demo &&
+                    (reorder.isPending || activeIndex < 0 || activeIndex === neighbors.length - 1)
+                  }
+                  onPress={() => handleMoveLesson(actionLesson, 1)}
+                  className="p-3.5 rounded-[12px] bg-[#f8fafc]"
+                >
+                  <Text className="text-[14px] font-semibold text-[#0f172a]">Đẩy xuống dưới</Text>
+                </Pressable>
+              </>
+            )}
+            {demo && (
+              <>
+                <Pressable
+                  onPress={() => {
+                    setLessons((prev) => prev.filter((l) => l.id !== actionLesson.id));
+                    setActionLesson(null);
+                    showToast('Đã xóa bài giảng.', 'info');
+                  }}
+                  className="p-3.5 rounded-[12px] bg-[#fee2e2]"
+                >
+                  <Text className="text-[14px] font-semibold text-[#b91c1c]">Xóa bài giảng</Text>
+                </Pressable>
+              </>
+            )}
           </View>
         )}
       </BottomSheet>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }

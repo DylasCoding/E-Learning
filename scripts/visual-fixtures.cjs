@@ -551,6 +551,44 @@ async function lecturerFixtures(db, rosterOnly = false) {
   return { teacher, creator, empty, names };
 }
 
+async function lessonManagementFixtures(db) {
+  const campus = 'Đại học Việt – Hàn (VKU)';
+  const school = await db.school.upsert({where:{name:campus},create:{name:campus,city:'Đà Nẵng',level:'Đại học'},update:{}});
+  const passwordHash = await hash(process.env.SEED_PASSWORD);
+  const profile = { schoolId:school.id, passwordHash, verified:true };
+  const email = 'phase14-author@test.invalid';
+  const teacher = await db.user.upsert({where:{email},create:{...profile,email,fullName:'Lý Quỳnh Trần',role:'lecturer'},update:profile});
+  const courses = [];
+  for (const [i,name] of ['Giải tích 1 – Nhóm 02','Đại số tuyến tính – Nhóm 01','Giải tích 1 – Nhóm 03','Giải tích 1 – Nhóm 04'].entries()) {
+    const code = 'VISLESS'+i;
+    const cls = await db.class.upsert({where:{code},create:{code,name,lecturerId:teacher.id,subject:name,semester:'2026–2027'},update:{}});
+    assert.equal(cls.lecturerId,teacher.id);
+    courses.push(cls);
+  }
+  const course = courses[0], classId=course.id;
+  const emails = Array.from({length:60},(_,i)=>'phase14-author-s'+i+'@test.invalid');
+  await db.user.createMany({data:emails.map((email,i)=>({...profile,email,fullName:'Sinh viên '+i})),skipDuplicates:true});
+  const students = await db.user.findMany({where:{email:{in:emails}},orderBy:{email:'asc'}});
+  for (const [i,count] of [60,0,58,55].entries()) {
+    if(count) await db.enrollment.createMany({data:students.slice(0,count).map(s=>({classId:courses[i].id,studentId:s.id,status:'active'})),skipDuplicates:true});
+  }
+  const chapterNames=['Chương 1 · Giới hạn và liên tục','Chương 2 · Đạo hàm và vi phân'];
+  const chapters=[];
+  for(const [position,title] of chapterNames.entries()){
+    chapters.push(await db.chapter.upsert({where:{classId_title:{classId,title}},create:{classId,title,position},update:{position}}));
+  }
+  const lessons=[];
+  for (const [i,title] of ['Khái niệm giới hạn dãy số','Giới hạn hàm số một biến','Định nghĩa đạo hàm'].entries()){
+    const chapterId=chapters[i===2?1:0].id;
+    const old=await db.lesson.findFirst({where:{chapterId,title}});
+    const data={title,chapterId,order:i+1,kind:i===1?'reading':'video',content:'Sinh viên nắm được định nghĩa đạo hàm tại một điểm, hiểu ý nghĩa hình học và vật lý của đạo hàm.',
+      publishAt:[new Date('2026-01-01'),new Date('2099-10-20T07:00:00+07:00'),null][i],notified:i===0};
+    lessons.push(old ? await db.lesson.update({where:{id:old.id},data}):await db.lesson.create({data}));
+  }
+  await db.progress.createMany({data:students.slice(0,45).map(s=>({lessonId:lessons[0].id,studentId:s.id,seconds:60})),skipDuplicates:true});
+  return {teacher,course,courses,chapters,lessons};
+}
+
 async function main() {
   mkdirSync(output, { recursive: true });
   const app = await createApp();
@@ -561,7 +599,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
+    const focused = ['--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -1146,6 +1184,55 @@ async function main() {
       await exact('Vào lớp →').click();
       await page.waitForURL(url => url.pathname.endsWith('/' + rows[0].id));
       await page.setViewportSize({ width: 390, height: 844 });
+    }
+    async function management() {
+      const db=app.get(Db);
+      const {teacher,course,courses,chapters,lessons}=await lessonManagementFixtures(db);
+      await page.context().clearCookies();
+      await login(teacher);
+      await page.goto(base+'/lessons/manage?classId='+course.id);
+      await exact('Đã xem 45/60 sinh viên').waitFor();
+      await capture('F063','07:00 · 20/10/2099 · Chưa đăng');
+      await exact(chapters[0].title).click();
+      await exact('01. '+lessons[0].title).waitFor({state:'hidden'});
+      await exact(chapters[0].title).click();
+      await exact('01. '+lessons[0].title).waitFor();
+      async function drag(label,dy){
+        const rect=await page.getByLabel(label,{exact:true}).first().boundingBox();
+        assert.ok(rect);
+        await page.mouse.move(rect.x+8,rect.y+12);
+        await page.mouse.down();
+        await page.mouse.move(rect.x+8,rect.y+12+dy,{steps:8});
+        await page.mouse.up();
+      }
+      await drag('Sắp xếp bài 1',92);
+      await exact('01. '+lessons[1].title).waitFor();
+      await page.reload();
+      await exact('01. '+lessons[1].title).waitFor();
+      await button('Thao tác '+lessons[1].title);
+      await exact('Đẩy xuống dưới').click();
+      await exact('01. '+lessons[0].title).waitFor();
+      await drag('Sắp xếp chương 2',-225);
+      await exact('01. '+lessons[2].title).waitFor();
+      await drag('Sắp xếp chương 1',135);
+      await exact('01. '+lessons[0].title).waitFor();
+      await button('Chọn học phần');
+      await exact(courses[1].name).click();
+      await capture('F063-empty','Bài giảng đầu tiên của học phần');
+      await button('Tùy chọn bài giảng');
+      await exact('Thêm chương mới').click();
+      const chapterName='Chương mới thử nghiệm';
+      await page.getByLabel('Tên chương',{exact:true}).fill(chapterName);
+      await button('Thêm chương');
+      await exact(chapterName).waitFor();
+      const created=await db.chapter.findUniqueOrThrow({where:{classId_title:{classId:courses[1].id,title:chapterName}}});
+      await db.chapter.delete({where:{id:created.id}});
+      await page.context().clearCookies();
+    }
+    if(process.argv.includes('--management')){
+      await management();
+      assert.deepEqual(errors,[]);
+      return;
     }
     async function classModule() {
       await lecturer();
@@ -2001,6 +2088,7 @@ async function main() {
     await capture('F031-overdue-empty', 'Không có bài quá hạn');
     await grades();
     await classModule();
+    await management();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

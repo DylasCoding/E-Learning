@@ -2,7 +2,7 @@
 
 ## Reference and evidence
 
-**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 159 app captures to 159 Figma originals. 95 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
+**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 161 app captures to 161 Figma originals. 93 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
 
 The official Figma connector now reads **UI (Fixed Test)**, node `567:14855`. It supersedes the initial 403 from the web and embed clients. The frame inventory below uses the live canvas. The [interaction inventory](FIGMA_INTERACTIONS.csv) records 1,262 occurrences including repeated component actions, with 904 navigations, 266 back actions, 32 overlay opens, 26 closes, two external URLs, one NONE and 31 UNSUPPORTED. Those 31 require inspection in the prototype. The connector also returned UNSUPPORTED for a detailed sample at 759:19693. Runtime interaction acceptance remains open. [Figma source](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=567-14855)
 
@@ -510,7 +510,7 @@ The 129 original source images were retained. The other 125 were retrieved from 
 | 4 | 34 | 34 |
 | 5 | 12 | 12 |
 | 6 | 26 | 26 |
-| 7 | 0 | 13 |
+| 7 | 2 | 13 |
 | 8 | 1 | 24 |
 | 9 | 3 | 9 |
 | 10 | 1 | 25 |
@@ -622,3 +622,9 @@ F051 now reserves the 76 px below its viewport and uses 12 pending grades and th
 | 759:18057 F028 empty | lessons/notes/[id] | Restored centered card and timestamp action, opened 01:40 editor, cancelled and returned. 24.05 → 2.98%. Font and device chrome remain. |
 | 759:18297 F030 | lessons/video/[id] | Compact completion modal over summary with progress and next lesson. Real targeted assignment opens essay detail, then back and next lesson. 82.09 → 23.59%. Dynamic name, summary, video frame, typography and chrome differ. Original footage unavailable in playable form. |
 Web run --lesson-states, 390×844. Unmasked comparisons. Still need native offline F029 captures at matching dimensions and permission F011. Next F063 populated and empty, then editor and publishing. No visual signoff.
+
+
+## M7 · F063 lesson management
+
+- 759:21457 and 759:21555, (lecturer)/lessons/manage.tsx. The populated and empty prototype variants previously used simplified status lines and incomplete production actions. Restored header, field, tabs, chapter and lesson geometry, badges, fixed create action, bottom navigation, empty card and library entry. --management captures real owner data, checks collapse, drag and menu reordering, reload persistence, course switching and chapter creation.
+- Unmasked 390×844 comparisons 7.45% populated and 5.97% empty. Video durations still need actual media metadata, fixture scheduling uses 2099 to remain future-dated, font metrics, bottom icon sizes, empty icon and device chrome differ. Native drag still requires confirmation. No pixel signoff. Next F064 759:21603 and 21647 then media, schedule, preview and library.

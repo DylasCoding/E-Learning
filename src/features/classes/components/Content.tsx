@@ -10,7 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Attachments, type Meta } from '@/components/ui/Attachments';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, TextField } from '@/components/ui';
 import { Page, Heading, Hint, Result, Action, go } from '@/components/layout/Resource';
 import { ROUTES as R } from '@/constants/routes';
@@ -441,6 +441,11 @@ function StudentLesson({
     finished,
   );
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Opening a reading or PDF counts once even before the student marks it complete.
+  const { mutate: recordView, isError: viewFailed } = useWrite('/lessons/' + l.id + '/progress');
+  useEffect(() => {
+    if (course.data?.archived === false && !l.progress.length) recordView({});
+  }, [course.data?.archived, l.progress.length, recordView]);
   const finish = useWrite('/lessons/' + l.id + '/progress', () => {
     scroll.current?.scrollTo({ y: 0, animated: false });
     showFinished(true);
@@ -497,6 +502,13 @@ function StudentLesson({
           paddingBottom: 44,
         }}
       >
+        {viewFailed && !complete && (
+          <Button
+            label="Chưa lưu lượt xem · Thử lại"
+            variant="ghost"
+            onPress={() => recordView({})}
+          />
+        )}
         {video && (
           <PortraitPlayer
             id={l.id}

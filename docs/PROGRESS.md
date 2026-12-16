@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, 2026-12-16.** M3 lesson error, empty and completion states repaired and recaptured, 159/254 paired, 95 pending. Full pixel and interaction acceptance remain open. All 254 originals available locally.
+**Current · Phase 14, 2026-12-16.** M7 F063 lecturer lesson management captured and interaction tested on web. 161/254 paired, 93 pending. All 254 originals available locally. Pixel and interaction acceptance remain open.
 
-**Next** · Lecturer lesson management F063, F063 empty 759:21457 and 21555, then F064–068. Reuse lecturer class fixtures, existing lesson assignment picker, original assets and metadata. M1 native permissions, M3 offline states and video source, M4 materials, F082 weights and rank, earlier visual differences and native gates remain open.
+**Next** · F064 saved and autosaving 759:21603 and 21647 using lessonManagementFixtures and LessonAssignment. Continue F065 upload and duration metadata, F066 publication, F067 preview and F068 library. Earlier M1 permission, M3 native offline and media, M4 materials, F082 weights and ranking, visual and device gates remain open.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -253,3 +253,7 @@ python scripts/compare-figma.py now pairs 159. Three previously captured web sta
 - F027-E PDF failure and retry, F028 empty timestamped notes and F030 completion with persisted progress and conditional assignment navigation. Migration 018 applied locally, optional same-class assignment with existing publication and targeting checks. No assignment ID in student lists. Corrected partial lesson edits resetting publication to null and verified with tests.
 - PASS backend build, lint, node --test --test-name-pattern="visibility, notes|targeted essay|essay drafts" test/api.test.cjs (3/3), node scripts/openapi.cjs (89 paths). Frontend npm run lint, npx tsc --noEmit (corrected ScrollView instance typing), Expo web export, node scripts/visual-fixtures.cjs --lesson-states, python scripts/compare-figma.py. DB-backed 7/24, assignment detail, next lesson, timestamp editor, PDF retry, zoom and page controls verified. Local lesson-link.log and lesson-states.log under backend/.local/phase14.
 - 159 pairs unchanged. F027-E 5.95%, F028 empty 2.98%, F030 23.59% changed. Remaining exact visual and native gates in audit. No full suite or native rebuild for this batch.
+
+## Phase 14 · M7 F063 chapter and lesson management
+- Applied migration 019 to local dev and test. Lecturer outline, create chapter, active student views, owner-only atomic reordering, synchronized student navigation. Browser drag initially failed to reach the API. Separated grip and preview press targets and used measured heights. Verified persisted order after reload, up/down menu, chapter moves, switching courses, adding a chapter and both layouts.
+- PASS backend build and lint, node --test --test-name-pattern="visibility, notes" test/api.test.cjs (1/1), node scripts/openapi.cjs (91 paths). Frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --management and --lesson-states (first view now records progress), python scripts/compare-figma.py. Logs under backend/.local/phase14. F063 7.45%, empty 5.97% changed. Native drag, video metadata, chrome and typography remain open. Full regression reserved for integration.

@@ -196,6 +196,7 @@ model Comment {
 }
 
 model Chapter {
+  position Int @default(0)
   lessons Lesson[]
   classId String
   class   Class    @relation(fields: [classId], references: [id])
