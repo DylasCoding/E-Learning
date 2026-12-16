@@ -247,14 +247,14 @@ function Attendance({ id, live }: { id: string; live?: Live }) {
           </View>
         </Pressable>
 
-        <Text className="text-[14px] leading-[20px] text-[#475569]">
+        <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
           {[cls.name, cls.room && (/^phòng /i.test(cls.room) ? cls.room : 'Phòng ' + cls.room),
             (live?.cls._count.enrollments ?? summary.total) + ' sinh viên'].filter(Boolean).join(' · ')}
         </Text>
 
         {/* Status Summary Banner */}
         <View className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
-          <Text className="text-[18px] text-[#0f172a]">↗</Text>
+          <Text className="font-sans text-[18px] text-[#0f172a]">↗</Text>
           <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
             Có mặt {summary.present} · Vắng {summary.absent} · Trễ {summary.late} · Phép{' '}
             {summary.excused}
@@ -269,7 +269,7 @@ function Attendance({ id, live }: { id: string; live?: Live }) {
             </View>
             <View className="flex-1 gap-1">
               <Text className="text-[14px] font-semibold text-[#a45309]">Chưa lưu thay đổi</Text>
-              <Text className="text-[12px] text-[#a45309]">
+              <Text className="font-sans text-[12px] text-[#a45309]">
                 Nhấn Lưu điểm danh để xác nhận.
               </Text>
             </View>
@@ -287,7 +287,7 @@ function Attendance({ id, live }: { id: string; live?: Live }) {
             </View>
             <View className="flex-1 gap-1">
               <Text className="text-[14px] font-semibold text-[#15803d]">Đã lưu điểm danh</Text>
-              <Text className="text-[12px] text-[#475569]">Đã cập nhật {live ? updated : summary.marked} sinh viên.</Text>
+              <Text className="font-sans text-[12px] text-[#475569]">Đã cập nhật {live ? updated : summary.marked} sinh viên.</Text>
             </View>
             <Pressable onPress={() => setSavedBanner(false)} hitSlop={8}><X size={16} color="#2563eb" /></Pressable>
           </View>
@@ -315,7 +315,7 @@ function Attendance({ id, live }: { id: string; live?: Live }) {
               <View key={stu.id} className="bg-white rounded-[20px] p-3 gap-3">
                 <View className="flex-row items-center justify-between">
                   <Text className="flex-1 text-[14px] leading-[18px] font-semibold text-[#0f172a]">{stu.name}</Text>
-                  <Text className="text-[12px] leading-[17px] text-[#475569]">{stu.studentCode}</Text>
+                  <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">{stu.studentCode}</Text>
                 </View>
 
                 <View className="flex-row gap-1.5">
@@ -337,7 +337,7 @@ function Attendance({ id, live }: { id: string; live?: Live }) {
                       >
                         {renderStatusIcon(opt.key, active ? opt.activeText : '#475569')}
                         <Text
-                          className="text-[14px] leading-[20px]"
+                          className="font-sans text-[14px] leading-[20px]"
                           style={{ color: active ? opt.activeText : '#475569' }}
                           numberOfLines={1}
                         >
@@ -352,7 +352,7 @@ function Attendance({ id, live }: { id: string; live?: Live }) {
           })}
         </View>
 
-        <Text className="text-[12px] text-[#475569]">
+        <Text className="font-sans text-[12px] text-[#475569]">
           Đã điểm danh {summary.marked}/{summary.total} sinh viên · Có mặt {summary.present} · Vắng{' '}
           {summary.absent} · Trễ {summary.late} · Phép {summary.excused}
         </Text>

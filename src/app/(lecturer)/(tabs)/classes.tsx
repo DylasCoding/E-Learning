@@ -105,7 +105,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
           <Text className="text-[28px] font-bold text-[#0f172a] tracking-[-0.8px] leading-[32px]">
             {mode === 'active' ? 'Lớp đang dạy' : 'Lớp đã lưu trữ'}
           </Text>
-          <Text className="text-[14px] leading-[20px] text-[#475569]">
+          <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
             Đồng hành cùng sinh viên, mỗi ngày.
           </Text>
         </View>
@@ -228,7 +228,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
               <Text className="text-[17px] font-bold text-[#0f172a] w-full leading-[22px]">
                 {mode === 'active' ? empty ? 'Bạn chưa có lớp học nào' : 'Không tìm thấy lớp học' : 'Chưa có lớp đã lưu trữ'}
               </Text>
-              <Text className="text-[14px] text-[#475569] w-full leading-[20px]">
+              <Text className="font-sans text-[14px] text-[#475569] w-full leading-[20px]">
                 {mode === 'active'
                   ? empty ? 'Tạo một lớp mới và chia sẻ mã lớp để kết nối sinh viên.' : 'Thử tìm tên khác hoặc thay đổi bộ lọc.'
                   : 'Các lớp sau khi lưu trữ sẽ xuất hiện tại đây để bạn tra cứu lại.'}
@@ -293,7 +293,7 @@ function LecturerCatalog({ initialMode }: { initialMode: 'active' | 'archived' }
             </View>
           )}
 
-          {mode === 'archived' && filtered.length > 0 && <Text className="p-3 bg-[#f1f5f9] rounded-[12px] text-[14px] text-[#475569]">
+          {mode === 'archived' && filtered.length > 0 && <Text className="font-sans p-3 bg-[#f1f5f9] rounded-[12px] text-[14px] text-[#475569]">
             Lớp đã lưu trữ chỉ để xem lại. Dữ liệu học tập vẫn được giữ nguyên.
           </Text>}
           {!demo && skip > 0 && <Button variant="ghost" label="Trang trước" onPress={() => setSkip(skip - 50)} />}

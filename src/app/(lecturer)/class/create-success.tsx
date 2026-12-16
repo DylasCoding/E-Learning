@@ -115,7 +115,7 @@ function Success({ id, className, classCode, coverId, demo }: {
           </View>
         </View>
 
-        <Text className="text-[14px] text-[#475569] leading-[20px]">
+        <Text className="font-sans text-[14px] text-[#475569] leading-[20px]">
           Gửi mã lớp hoặc liên kết bên dưới để mời sinh viên tham gia.
         </Text>
 
@@ -125,7 +125,7 @@ function Success({ id, className, classCode, coverId, demo }: {
           <Text accessibilityLabel="Mã lớp" className="text-[24px] leading-[34px] font-bold text-[#2563eb] tracking-[1px]">
             {classCode}
           </Text>
-          <Text className="text-[12px] text-[#2563eb]">{joinLink}</Text>
+          <Text className="font-sans text-[12px] text-[#2563eb]">{joinLink}</Text>
         </View>
 
         {/* Row 1: Sao chép | Chia sẻ */}

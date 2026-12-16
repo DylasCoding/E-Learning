@@ -2,7 +2,7 @@
 
 ## Reference and evidence
 
-**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 156 app captures to 156 Figma originals. 98 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
+**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 159 app captures to 159 Figma originals. 95 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
 
 The official Figma connector now reads **UI (Fixed Test)**, node `567:14855`. It supersedes the initial 403 from the web and embed clients. The frame inventory below uses the live canvas. The [interaction inventory](FIGMA_INTERACTIONS.csv) records 1,262 occurrences including repeated component actions, with 904 navigations, 266 back actions, 32 overlay opens, 26 closes, two external URLs, one NONE and 31 UNSUPPORTED. Those 31 require inspection in the prototype. The connector also returned UNSUPPORTED for a detailed sample at 759:19693. Runtime interaction acceptance remains open. [Figma source](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=567-14855)
 
@@ -506,7 +506,7 @@ The 129 original source images were retained. The other 125 were retrieved from 
 |---|---:|---:|
 | 1 | 39 | 40 |
 | 2 | 24 | 24 |
-| 3 | 14 | 20 |
+| 3 | 17 | 20 |
 | 4 | 34 | 34 |
 | 5 | 12 | 12 |
 | 6 | 26 | 26 |
@@ -575,3 +575,41 @@ Real API and browser evidence includes 40 saved records, changed mark after relo
 F062 759:27834 measured 7.37% changed, scheduled 759:27868 measured 7.35%. 26/26 Module 6 references now paired, 156/254 overall. Repaired a 20 px inset retained from loading, matched the input and upload heights, replaced mismatched platform switches with 44×24 tracks and checked the separate scheduled footer. The 390×844 comparison still shows font metrics, line wrapping, name casing, icon and device chrome differences. See fixture/F062-current.png and fixture/F062-scheduled-current.png under backend/.local/phase14. No pixel signoff.
 
 The --announcements run tested a missing body, invalid date, future Vietnam schedule, all versus selected recipients, required selection, pinning, comments disabled and a real PNG opened under the student's session. Restricted delivery and file denial verified independently by backend tests. First integrated smoke exposed a cached zero pending count after another account requested access. The roster now refreshes the class summary and membership rows on entry. The rerun passed approval and student reload. Further integration evidence follows below.
+
+## Module 6 integration · 2026-12-16
+
+Latest unmasked 390×844 web comparisons except F054 at 390×865. The smoke test passed after selecting the leave detail by heading. All 26 class states passed the dedicated --classes workflow including editing one of two schedule rows with a fixed clock. A full run had exposed duplicate timestamp keys there. Replaced them with unique UUIDs. The following measurements supersede the earlier captures. The final three student lesson mappings were recovered from existing evidence and are queued for correction.
+
+| State | Node | Changed pixels |
+|---|---|---:|
+| F027-error | 759:18336 | 33.21% |
+| F028-empty | 759:18057 | 24.05% |
+| F030 | 759:18297 | 82.09% |
+| F051 | 759:26473 | 5.96% |
+| F051-empty | 759:26532 | 6.97% |
+| F051-loading | 759:26549 | 5.03% |
+| F052 | 759:26566 | 7.38% |
+| F052-empty | 759:26676 | 4.27% |
+| F052-archived | 759:26634 | 8.0% |
+| F053-error | 759:26740 | 5.88% |
+| F053 | 759:26707 | 5.59% |
+| F054 | 759:26777 | 7.46% |
+| F055 | 759:26808 | 9.53% |
+| F055-archive | 759:27947 | 5.03% |
+| F055-settings | 759:27908 | 3.93% |
+| F056-pending | 759:26956 | 8.34% |
+| F056 | 759:26884 | 7.5% |
+| F057-error | 759:27075 | 7.07% |
+| F057 | 759:27023 | 8.11% |
+| F058 | 759:27141 | 10.45% |
+| F059-unsaved | 759:27495 | 5.8% |
+| F059 | 759:27172 | 5.48% |
+| F059-saved | 759:27333 | 5.8% |
+| F060 | 759:27657 | 5.98% |
+| F061 | 759:27715 | 7.42% |
+| F061-empty | 759:27799 | 8.47% |
+| F061-approved | 759:28014 | 7.99% |
+| F062 | 759:27834 | 7.35% |
+| F062-scheduled | 759:27868 | 7.09% |
+
+F051 now reserves the 76 px below its viewport and uses 12 pending grades and three pending leave requests. The test day has two real sessions. The source shows two of four complete. F055 now includes 38 distinct readers and six comments before the test adds a seventh. F056 contains additional active members and F058 uses calculated indicators. Real photos, values, timestamps, generated codes, typography, icons and OS chrome still differ. Manual device and interaction checks remain open. No thresholds were introduced.

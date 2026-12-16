@@ -117,7 +117,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
           <Text className={archiveModalOpen ? "text-[17px] font-bold text-[#0f172a]" : "text-[12px] leading-[17px] text-[#0f172a]"}>
             {displayName}
           </Text>
-          <Text className="text-[12px] text-[#475569]">{cls.studentCount} sinh viên</Text>
+          <Text className="font-sans text-[12px] text-[#475569]">{cls.studentCount} sinh viên</Text>
         </View>
 
         {/* Tên lớp */}
@@ -128,7 +128,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
               accessibilityLabel="Tên lớp" maxLength={160}
               value={className}
               onChangeText={setClassName}
-              className="text-[14px] text-[#0f172a]"
+              className="font-sans text-[14px] text-[#0f172a]"
             />
           </View>
         </View>
@@ -143,7 +143,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
               onChangeText={setDescription}
               multiline
               textAlignVertical="top"
-              className="text-[14px] text-[#0f172a] leading-[20px] min-h-[98px]"
+              className="font-sans text-[14px] text-[#0f172a] leading-[20px] min-h-[98px]"
             />
           </View>
         </View>
@@ -156,7 +156,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
               accessibilityLabel="Mã học phần" maxLength={60}
               value={courseCode}
               onChangeText={setCourseCode}
-              className="text-[14px] text-[#0f172a]"
+              className="font-sans text-[14px] text-[#0f172a]"
             />
           </View>
         </View>
@@ -169,7 +169,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
           }
           className="bg-white rounded-[20px] p-4 flex-row items-center justify-between"
         >
-          <Text className="text-[12px] text-[#475569]">Thành viên</Text>
+          <Text className="font-sans text-[12px] text-[#475569]">Thành viên</Text>
           <Text className="text-[14px] font-semibold text-[#0f172a]">
             {cls.studentCount} sinh viên
           </Text>
@@ -178,7 +178,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
         ) : (
           <View className="bg-white rounded-[20px] p-4 gap-3">
             <Text className="text-[17px] font-bold text-ink-primary">Lưu trữ lớp học</Text>
-            <Text className="text-[14px] leading-[20px] text-ink-secondary">Giữ nội dung lớp để tra cứu khi học phần kết thúc.</Text>
+            <Text className="font-sans text-[14px] leading-[20px] text-ink-secondary">Giữ nội dung lớp để tra cứu khi học phần kết thúc.</Text>
           </View>
         )}
 
@@ -193,7 +193,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
         {saved && !archiveModalOpen && (
           <View className="gap-3">
             <Pressable onPress={() => setAdvanced(!advanced)}>
-              <Text className="text-[14px] text-primary py-3">Học kỳ, lịch học và quyền tham gia {advanced ? '⌃' : '⌄'}</Text>
+              <Text className="font-sans text-[14px] text-primary py-3">Học kỳ, lịch học và quyền tham gia {advanced ? '⌃' : '⌄'}</Text>
             </Pressable>
             {advanced && <>
               {([['subject', 'Môn học', 160], ['semester', 'Học kỳ', 160], ['room', 'Phòng học', 120],
@@ -201,12 +201,12 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
                 <View key={key} className="gap-1.5">
                   <Text className="text-[13px] font-semibold text-ink-primary">{label}</Text>
                   <TextInput accessibilityLabel={label} value={extra[key]} maxLength={limit}
-                    className="h-[48px] px-3 rounded-[12px] bg-white border border-border text-[14px]"
+                    className="font-sans h-[48px] px-3 rounded-[12px] bg-white border border-border text-[14px]"
                     onChangeText={(value) => setExtra((old) => ({ ...old, [key]: value }))} />
                 </View>
               ))}
               <View className="flex-row items-center justify-between">
-                <Text className="text-[14px] text-ink-primary">Tự động duyệt sinh viên</Text>
+                <Text className="font-sans text-[14px] text-ink-primary">Tự động duyệt sinh viên</Text>
                 <Switch value={extra.autoJoin} onValueChange={(autoJoin) => setExtra({ ...extra, autoJoin })} />
               </View>
             </>}
@@ -243,7 +243,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
               </Text>
             </View>
 
-            <Text className="text-[14px] text-[#475569] leading-[20px]">
+            <Text className="font-sans text-[14px] text-[#475569] leading-[20px]">
               {displayName} sẽ chuyển sang Lớp đã lưu trữ. Bài giảng, bài tập, bài nộp và
               điểm vẫn được giữ nguyên. Thao tác này không xóa dữ liệu.
             </Text>
@@ -254,7 +254,7 @@ function Settings({ id, saved }: { id: string; saved?: Course }) {
                 disabled={save.isPending} onPress={() => { save.reset(); setArchiveModalOpen(false); }}
                 className="flex-1 h-[52px] rounded-[12px] border border-[#2563eb] items-center justify-center"
               >
-                <Text className="text-[14px] text-[#2563eb]">Hủy</Text>
+                <Text className="font-sans text-[14px] text-[#2563eb]">Hủy</Text>
               </Pressable>
               <Pressable
                 disabled={save.isPending} onPress={handleConfirmArchive}

@@ -119,7 +119,7 @@ function Profile({ student, classId, name, archived = false }: {
             <Text className="text-[24px] font-bold text-[#0f172a] leading-[34px]">
               {student.name}
             </Text>
-            <Text className="text-[14px] text-[#475569]">
+            <Text className="font-sans text-[14px] text-[#475569]">
               {[name, student.studentCode].filter(Boolean).join(' · ')}
             </Text>
           </View>
@@ -131,14 +131,14 @@ function Profile({ student, classId, name, archived = false }: {
         {/* Metric 1: ĐIỂM TRUNG BÌNH */}
         <View className="bg-white rounded-[20px] p-[18px] h-[100px] justify-between">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] text-[#475569]">ĐIỂM TRUNG BÌNH</Text>
-            <Text className="text-[12px] text-[#2563eb]">{student.gpaNote}</Text>
+            <Text className="font-sans text-[12px] text-[#475569]">ĐIỂM TRUNG BÌNH</Text>
+            <Text className="font-sans text-[12px] text-[#2563eb]">{student.gpaNote}</Text>
           </View>
           <View className="flex-row items-baseline gap-1">
             <Text className="text-[24px] font-bold text-[#0f172a]">
               {student.gpa?.toFixed(1).replace('.', ',') ?? '—'}
             </Text>
-            <Text className="text-[12px] text-[#475569]">/ 10</Text>
+            <Text className="font-sans text-[12px] text-[#475569]">/ 10</Text>
           </View>
           <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
             <View
@@ -154,8 +154,8 @@ function Profile({ student, classId, name, archived = false }: {
           className="bg-white rounded-[20px] p-[18px] h-[100px] justify-between"
         >
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] text-[#475569]">CHUYÊN CẦN</Text>
-            <Text className="text-[12px] text-[#2563eb]">
+            <Text className="font-sans text-[12px] text-[#475569]">CHUYÊN CẦN</Text>
+            <Text className="font-sans text-[12px] text-[#2563eb]">
               {student.attendedSessions}/{student.totalSessions} buổi
             </Text>
           </View>
@@ -173,8 +173,8 @@ function Profile({ student, classId, name, archived = false }: {
         {/* Metric 3: BÀI CHƯA NỘP */}
         <View className="bg-white rounded-[20px] p-[18px] h-[100px] justify-between">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] text-[#475569]">BÀI CHƯA NỘP</Text>
-            <Text className="text-[12px] text-[#2563eb]">
+            <Text className="font-sans text-[12px] text-[#475569]">BÀI CHƯA NỘP</Text>
+            <Text className="font-sans text-[12px] text-[#2563eb]">
               {!student.totalAssignments ? 'Chưa có bài tập' : student.missingAssignments > 0 ? 'Cần nhắc nhở' : 'Hoàn thành tốt'}
             </Text>
           </View>
@@ -182,7 +182,7 @@ function Profile({ student, classId, name, archived = false }: {
             <Text className="text-[24px] font-bold text-[#0f172a]">
               {student.missingAssignments}
             </Text>
-            <Text className="text-[12px] text-[#475569]">bài</Text>
+            <Text className="font-sans text-[12px] text-[#475569]">bài</Text>
           </View>
           <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
             <View
@@ -212,10 +212,10 @@ function Profile({ student, classId, name, archived = false }: {
               textAlignVertical="top"
               placeholder="Nhập ghi chú riêng về tiến độ học tập..."
               placeholderTextColor="#94a3b8"
-              className="text-[14px] text-[#0f172a] leading-[20px] min-h-[100px]"
+              className="font-sans text-[14px] text-[#0f172a] leading-[20px] min-h-[100px]"
             />
           </View>
-          <Text className="text-[12px] leading-[17px] text-[#475569]">Chỉ mình bạn thấy</Text>
+          <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">Chỉ mình bạn thấy</Text>
           {!APP_CONFIG.useMockApi && !archived && draft !== undefined && draft !== student.privateNote && (
             <Pressable disabled={save.isPending} onPress={() => save.mutate({ content: draft })}
               className="rounded-[12px] bg-primary-soft items-center py-3">

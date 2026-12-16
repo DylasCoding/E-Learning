@@ -38,7 +38,7 @@ function Toggle({ label, checked, change, hint }: {
       </View>
       <Text className="flex-1 text-[14px] leading-5 font-medium text-[#0f172a]">{label}</Text>
     </View>
-    {!!hint && <Text className="text-[12px] leading-[17px] text-[#475569]">{hint}</Text>}
+    {!!hint && <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">{hint}</Text>}
   </Pressable>;
 }
 
@@ -164,7 +164,7 @@ export default function LecturerPostAnnouncementScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">Gửi điều cần nhắn</Text>
-        <Text className="text-[14px] leading-[20px] text-[#475569]">
+        <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
           {demo ? mock.code + ' – ' + mock.name : cls && courseTitle(cls)} · {user?.fullName}
         </Text>
 
@@ -197,7 +197,7 @@ export default function LecturerPostAnnouncementScreen() {
           <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a] text-center">
             {filename ?? 'Thêm ảnh hoặc tài liệu đính kèm'}
           </Text>
-          <Text className="text-[12px] text-[#475569] text-center">
+          <Text className="font-sans text-[12px] text-[#475569] text-center">
             {filename
               ? 'Đã chọn · Chạm để gỡ bỏ'
               : 'JPG, PNG, PDF hoặc DOCX · Tối đa 10 MB'}
@@ -269,7 +269,7 @@ export default function LecturerPostAnnouncementScreen() {
                 <TextInput
                   accessibilityLabel="Ngày đăng" value={scheduleDate}
                   onChangeText={setScheduleDate}
-                  className="flex-1 text-[14px] text-[#0f172a]"
+                  className="font-sans flex-1 text-[14px] text-[#0f172a]"
                 />
               </View>
               <View className="flex-1 h-[52px] bg-white border border-[#e2e8f0] rounded-[12px] px-3 flex-row items-center gap-2">
@@ -277,13 +277,13 @@ export default function LecturerPostAnnouncementScreen() {
                 <TextInput
                   accessibilityLabel="Giờ đăng" value={scheduleTime}
                   onChangeText={setScheduleTime}
-                  className="flex-1 text-[14px] text-[#0f172a]"
+                  className="font-sans flex-1 text-[14px] text-[#0f172a]"
                 />
               </View>
             </View>
 
             <View className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
-              <Text className="text-[18px] text-[#0f172a]">↗</Text>
+              <Text className="font-sans text-[18px] text-[#0f172a]">↗</Text>
               <Text className="flex-1 text-[14px] leading-[18px] font-semibold text-[#0f172a]">
                 Đăng lúc {scheduleTime}, {scheduleDate.slice(0, 5)}
               </Text>
@@ -293,14 +293,14 @@ export default function LecturerPostAnnouncementScreen() {
 
         <Toggle label="Tắt bình luận" checked={disableComments} change={setDisableComments} />
 
-        <Text className="text-[12px] text-[#475569]">
+        <Text className="font-sans text-[12px] text-[#475569]">
           Thông báo sẽ được gửi đến{' '}
           {recipientMode === 'all' ? `${total} sinh viên trong lớp.` : 'sinh viên đã chọn.'}
         </Text>
       </ScrollView>
 
       {/* Fixed Primary Action Pill */}
-      <View className={scheduled ? 'bg-white px-5 pt-3 pb-5 web:pb-[49px]' : 'bg-white px-5 pt-3 pb-5 web:pb-[44px]'}>
+      <View className={scheduled ? 'bg-white px-5 pt-3 pb-5 web:pb-[48px]' : 'bg-white px-5 pt-3 pb-5 web:pb-[44px]'}>
         {!!(warning || upload.error || post.error) && <Text accessibilityRole="alert" className="text-danger pb-2">
           {warning || (upload.error ? 'Không thể tải tệp. Kiểm tra định dạng và thử lại.' : errorMessage(post.error))}
         </Text>}

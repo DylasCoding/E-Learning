@@ -38,7 +38,7 @@ const TAB_ICONS: Record<
   },
   grading: {
     active: require('@/assets/figma/tab-pencil-blue.svg'),
-    inactive: require('@/assets/figma/tab-pencil-blue.svg'),
+    inactive: require('@/assets/figma/icon-pencil-gray.svg'),
     center: true,
     width: 22,
     height: 22,
@@ -82,10 +82,12 @@ export function TabItems({ items, active, bottom, stacked = false }: {
   bottom: number;
   stacked?: boolean;
 }) {
+  const webInset = items.some(item => item.name === 'grading') ? 23 : 28;
+  const safeBottom = Platform.OS === 'web' ? webInset : bottom;
   return (
     <View
       className="flex-row items-center border-t border-border bg-surface"
-      style={{ height: 65 + (Platform.OS === 'web' ? 28 : bottom), paddingBottom: Platform.OS === 'web' ? 28 : bottom }}>
+      style={{ height: 65 + safeBottom, paddingBottom: safeBottom }}>
       {items.map(({ name, label, navigate }, index) => {
         const isFocused = active === index;
         const iconSpec = TAB_ICONS[name] ?? TAB_ICONS.index;
@@ -117,7 +119,7 @@ export function TabItems({ items, active, bottom, stacked = false }: {
                   elevation: 5,
                 }}>
                 <Image
-                  source={iconSpec.active}
+                  source={name === 'grading' && active === 1 && !stacked ? iconSpec.inactive : iconSpec.active}
                   style={{ width: iconW, height: iconH }}
                   contentFit="contain"
                   cachePolicy="memory-disk"

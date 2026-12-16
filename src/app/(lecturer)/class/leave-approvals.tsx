@@ -137,7 +137,7 @@ export default function LecturerLeaveApprovalsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">Đơn xin nghỉ của lớp</Text>
-        <Text className="text-[14px] leading-[20px] text-[#475569]">
+        <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
           {scoped && course.data ? courseTitle(course.data) + ' · Theo dõi và duyệt đơn' : 'Các lớp đang phụ trách · Theo dõi và duyệt đơn xin nghỉ'}
         </Text>
 
@@ -183,7 +183,7 @@ export default function LecturerLeaveApprovalsScreen() {
           <Result query={pending}>{() => null}</Result> : <>
             {hasPending && <>
               <View className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
-                <Text className="text-[18px] text-[#0f172a]">↗</Text>
+                <Text className="font-sans text-[18px] text-[#0f172a]">↗</Text>
                 <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">{pendingCount} đơn xin nghỉ chờ duyệt</Text>
               </View>
               <Text className="text-[19px] leading-[23px] font-bold text-[#0f172a]">Chờ duyệt</Text>
@@ -196,7 +196,7 @@ export default function LecturerLeaveApprovalsScreen() {
                 <Text className="text-[17px] leading-[22px] font-bold text-[#0f172a]">
                   Không có đơn nào cần duyệt
                 </Text>
-                <Text className="text-[14px] leading-[20px] text-[#475569]">
+                <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
                   Bạn đã xử lý hết đơn xin nghỉ. Đơn mới sẽ hiển thị tại đây.
                 </Text>
               </View>
@@ -214,13 +214,13 @@ export default function LecturerLeaveApprovalsScreen() {
                         <Text className="text-[17px] leading-[22px] font-bold text-[#0f172a]">
                           {lv.studentName}
                         </Text>
-                        <Text className="text-[12px] leading-[17px] text-[#475569]">
+                        <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
                           {scoped ? '' : lv.className + ' · '}Xin nghỉ ngày {lv.sessionDate}
                         </Text>
                       </View>
                     </View>
 
-                    <Text className="text-[14px] text-[#0f172a] leading-[20px]">{lv.reason}</Text>
+                    <Text className="font-sans text-[14px] text-[#0f172a] leading-[20px]">{lv.reason}</Text>
 
                     {!demo ? !!lv.files?.length && <Attachments kind="leave" id={lv.id} editable={false} compact files={lv.files} /> :
                     <Pressable
@@ -228,7 +228,7 @@ export default function LecturerLeaveApprovalsScreen() {
                       className="bg-[#f1f5f9] h-[44px] rounded-[12px] px-3 flex-row items-center gap-2"
                     >
                       <Paperclip size={18} color={NetHocColors.textSecondary} />
-                      <Text className="flex-1 text-[12px] text-[#2563eb]" numberOfLines={1}>
+                      <Text className="font-sans flex-1 text-[12px] text-[#2563eb]" numberOfLines={1}>
                         {ATTACHMENT_NAME_MAP[idx % 3] ?? 'Minh_chung_xin_nghi.pdf'}
                       </Text>
                     </Pressable>}
@@ -244,7 +244,7 @@ export default function LecturerLeaveApprovalsScreen() {
 
         {!demo && (!processed.data || processed.error) ? <Result query={processed}>{() => null}</Result> : processedCount === 0 ? (
           <View className="bg-white rounded-[20px] p-5 items-center">
-            <Text className="text-[14px] leading-[20px] text-[#475569]">Chưa có đơn xin nghỉ nào đã xử lý.</Text>
+            <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">Chưa có đơn xin nghỉ nào đã xử lý.</Text>
           </View>
         ) : (
           <View className="gap-3">
@@ -260,8 +260,8 @@ export default function LecturerLeaveApprovalsScreen() {
                   >
                     {isApproved ? 'Đã duyệt · Nghỉ có phép' : 'Đã từ chối'}
                   </Text>
-                  <Text className="text-[14px] leading-[20px] text-[#475569]">Lý do: {lv.reason}</Text>
-                  {!!lv.feedback && <Text className="text-[14px] text-ink-secondary">{lv.feedback}</Text>}
+                  <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">Lý do: {lv.reason}</Text>
+                  {!!lv.feedback && <Text className="font-sans text-[14px] text-ink-secondary">{lv.feedback}</Text>}
                   {!!lv.files?.length && <Attachments kind="leave" id={lv.id} editable={false} compact files={lv.files} />}
                 </View>
               );

@@ -123,7 +123,8 @@ export default function LecturerHomeScreen() {
       <View className="flex-1 bg-[#f8fafc] relative">
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingBottom: 112 }}
+          style={{ marginBottom: !loading && !isEmpty ? 76 : 0 }}
+          contentContainerStyle={{ paddingBottom: 20 }}
           showsVerticalScrollIndicator={false}
         >
           {/* Teacher Welcome Header + Surface Transition */}
@@ -135,7 +136,7 @@ export default function LecturerHomeScreen() {
                 <Text className="text-[24px] font-bold text-[#0f172a] leading-[34px]">
                   Xin chào, {greetingName}!
                 </Text>
-                <Text className="text-[14px] text-[#0f172a] mt-1 leading-[20px]">
+                <Text className="font-sans text-[14px] text-[#0f172a] mt-1 leading-[20px]">
                   Một ngày dạy học thật ý nghĩa.
                 </Text>
               </View>
@@ -169,15 +170,15 @@ export default function LecturerHomeScreen() {
                 }}
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[12px] text-[#475569]">TIẾT DẠY HÔM NAY</Text>
-                  <Text className="text-[12px] text-[#2563eb]">Lịch dạy →</Text>
+                  <Text className="font-sans text-[12px] text-[#475569]">TIẾT DẠY HÔM NAY</Text>
+                  <Text className="font-sans text-[12px] text-[#2563eb]">Lịch dạy →</Text>
                 </View>
 
                 <View className="flex-row items-baseline gap-1">
                   <Text className="text-[24px] font-bold text-[#0f172a] leading-[30px]">
                     {loading || home.error ? '—' : finished}
                   </Text>
-                  <Text className="text-[12px] text-[#475569]">
+                  <Text className="font-sans text-[12px] text-[#475569]">
                     {loading || home.error ? '/ — tiết' : planned ? '/ ' + planned + ' tiết' : 'tiết'}
                   </Text>
                 </View>
@@ -197,7 +198,7 @@ export default function LecturerHomeScreen() {
             <View className="px-5 pt-5 gap-[18px]">
               <View className="flex-row items-center gap-2">
                 <ActivityIndicator size={14} color={NetHocColors.primary} />
-                <Text className="text-[12px] leading-[17px] text-[#475569]">Đang tải trang chủ...</Text>
+                <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">Đang tải trang chủ...</Text>
               </View>
               {[0, 1, 2, 3].map((n) => (
                 <View key={n} className="bg-white rounded-[16px] p-5 gap-4 flex-row items-center">
@@ -240,7 +241,7 @@ export default function LecturerHomeScreen() {
                 <Text className="text-[17px] font-bold text-[#0f172a] w-full leading-[22px]">
                   Sẵn sàng cho hành trình mới?
                 </Text>
-                <Text className="text-[14px] text-[#475569] leading-[20px] w-full">
+                <Text className="font-sans text-[14px] text-[#475569] leading-[20px] w-full">
                   Tạo lớp để mời sinh viên, chia sẻ bài học và theo dõi tiến bộ mỗi ngày.
                 </Text>
                 <Pressable
@@ -290,7 +291,7 @@ export default function LecturerHomeScreen() {
               <View className="gap-3">
                 <Text className="leading-[23px] text-[19px] font-bold text-[#0f172a]">Lịch dạy hôm nay</Text>
 
-                {!schedule.length && <Text className="text-[13px] text-ink-secondary">Hôm nay chưa có buổi học.</Text>}
+                {!schedule.length && <Text className="font-sans text-[13px] text-ink-secondary">Hôm nay chưa có buổi học.</Text>}
                 {schedule.map((item) => (
                   <Pressable
                     key={item.id}
@@ -305,14 +306,14 @@ export default function LecturerHomeScreen() {
                     <View className="flex-row items-center gap-3 min-h-[44px]">
                       <ProgressRing progress={item.done ? 0.5 : 0.25} />
                       <Text
-                        className="flex-1 text-[14px] text-[#0f172a]"
+                        className="font-sans flex-1 text-[14px] text-[#0f172a]"
                         numberOfLines={1}
                       >
                         {item.title}
                       </Text>
-                      <Text className="text-[12px] text-[#475569]">{item.time}</Text>
+                      <Text className="font-sans text-[12px] text-[#475569]">{item.time}</Text>
                     </View>
-                    <Text className="text-[12px] text-[#475569] leading-[17px]">{item.detail}</Text>
+                    <Text className="font-sans text-[12px] text-[#475569] leading-[17px]">{item.detail}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -356,12 +357,12 @@ export default function LecturerHomeScreen() {
                       />
                     </View>
 
-                    <Text className="text-[12px] text-[#475569]">
+                    <Text className="font-sans text-[12px] text-[#475569]">
                       {recentClass.studentCount} sinh viên
                     </Text>
 
                     {gradedPercent !== null && <View className="gap-1.5">
-                      <Text className="text-[12px] text-[#475569]">Đã chấm {gradedPercent}%</Text>
+                      <Text className="font-sans text-[12px] text-[#475569]">Đã chấm {gradedPercent}%</Text>
                       <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
                         <View className="h-full rounded-full bg-[#2563eb]" style={{ width: `${gradedPercent}%` }} />
                       </View>
@@ -378,7 +379,7 @@ export default function LecturerHomeScreen() {
           <Pressable
             onPress={() => router.push(ROUTES.LECTURER_CLASS.CREATE)}
             accessibilityLabel="Tạo lớp học"
-            className="absolute right-5 bottom-1 w-[52px] h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+            className="absolute right-5 bottom-3 w-[52px] h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
             style={{
               shadowColor: '#2563eb',
               shadowOpacity: 0.28,
@@ -387,7 +388,7 @@ export default function LecturerHomeScreen() {
               elevation: 5,
             }}
           >
-            <Text className="text-[26px] text-white leading-[28px]">+</Text>
+            <Text className="font-sans text-[26px] text-white leading-[28px]">+</Text>
           </Pressable>
         )}
       </View>

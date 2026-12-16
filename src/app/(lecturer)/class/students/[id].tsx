@@ -122,13 +122,13 @@ export default function LecturerStudentsScreen() {
             <View className="flex-row items-center justify-between h-[21px]">
               <Text className="text-[12px] font-bold text-[#2563eb] tracking-wide">NÉT HỌC</Text>
               <View className="bg-[#7dd3fc] px-3 py-0.5 rounded-full">
-                <Text className="text-[12px] text-[#0f172a]">Giảng viên</Text>
+                <Text className="font-sans text-[12px] text-[#0f172a]">Giảng viên</Text>
               </View>
             </View>
             <Text className="text-[28px] font-bold text-[#0f172a] tracking-[-0.8px] leading-[32px]">
               Sinh viên trong lớp
             </Text>
-            <Text className="text-[14px] leading-[20px] text-[#0f172a]">
+            <Text className="font-sans text-[14px] leading-[20px] text-[#0f172a]">
               {courseTitle(cls)} · {cls.studentCount} sinh viên
             </Text>
           </View>
@@ -191,7 +191,7 @@ export default function LecturerStudentsScreen() {
               onPress={() => selectTab('pending')}
               className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5"
             >
-              <Text className="text-[18px] text-[#0f172a]">↗</Text>
+              <Text className="font-sans text-[18px] text-[#0f172a]">↗</Text>
               <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
                 {pending} yêu cầu tham gia chờ duyệt
               </Text>
@@ -207,7 +207,7 @@ export default function LecturerStudentsScreen() {
           {decision.error && <Text accessibilityRole="alert" className="text-danger">{errorMessage(decision.error)}</Text>}
           {!demo && (rows.error || !rows.data) ? <Result query={rows}>{() => null}</Result> : visibleStudents.length === 0 ? (
             <View className="py-10 items-center">
-              <Text className="text-[14px] text-[#475569]">
+              <Text className="font-sans text-[14px] text-[#475569]">
                 {tab === 'all'
                   ? 'Không tìm thấy sinh viên phù hợp.'
                   : 'Không có yêu cầu tham gia nào đang chờ duyệt.'}
@@ -233,8 +233,8 @@ export default function LecturerStudentsScreen() {
                   </View>
 
                   <View className="flex-1 gap-1">
-                    <Text className="text-[14px] text-[#0f172a]">{stu.name}</Text>
-                    <Text className="text-[12px] text-[#475569]">Đang học</Text>
+                    <Text className="font-sans text-[14px] text-[#0f172a]">{stu.name}</Text>
+                    <Text className="font-sans text-[12px] text-[#475569]">Đang học</Text>
                   </View>
 
                   <Pressable
@@ -269,7 +269,7 @@ export default function LecturerStudentsScreen() {
                     </View>
                     <View className="flex-1 gap-0.5">
                       <Text className="text-[17px] font-bold text-[#0f172a]">{stu.name}</Text>
-                      <Text className="text-[12px] text-[#475569]">
+                      <Text className="font-sans text-[12px] text-[#475569]">
                         {stu.requestedAt}
                       </Text>
                     </View>

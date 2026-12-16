@@ -126,9 +126,10 @@ export default function LecturerCreateClassScreen() {
   };
 
   const handleAddSession = () => {
+    const id = Crypto.randomUUID();
     setSchedules((prev) => [
       ...prev,
-      { id: `r-${Date.now()}`, day: DAY_OPTIONS.find((d) => !prev.some((r) => r.day === d)) ?? DAY_OPTIONS[0], time: SLOT_OPTIONS[0] },
+      { id, day: DAY_OPTIONS.find((d) => !prev.some((r) => r.day === d)) ?? DAY_OPTIONS[0], time: SLOT_OPTIONS[0] },
     ]);
   };
 
@@ -205,7 +206,7 @@ export default function LecturerCreateClassScreen() {
         <Text className="text-[24px] font-bold text-[#0f172a] leading-[34px]">
           Một lớp học mới, một hành trình mới.
         </Text>
-        <Text className="text-[14px] text-[#475569] leading-[20px]">
+        <Text className="font-sans text-[14px] text-[#475569] leading-[20px]">
           Thiết lập thông tin để bắt đầu đồng hành cùng sinh viên.
         </Text>
 
@@ -240,7 +241,7 @@ export default function LecturerCreateClassScreen() {
               className="text-[14px] text-[#0f172a]"
             />
           </View>
-          {errors.name && <Text className="text-[12px] leading-[17px] text-[#b91c1c]">{errors.name}</Text>}
+          {errors.name && <Text className="font-sans text-[12px] leading-[17px] text-[#b91c1c]">{errors.name}</Text>}
         </View>
 
         {/* Học phần * & Năm học * (2 columns) */}
@@ -264,7 +265,7 @@ export default function LecturerCreateClassScreen() {
               <Image source={require('@/assets/figma/class-chevron.svg')} style={{ width: 20, height: 20 }} />
             </Pressable>
             {errors.subject && (
-              <Text className="text-[12px] leading-[17px] text-[#b91c1c]">{errors.subject}</Text>
+              <Text className="font-sans text-[12px] leading-[17px] text-[#b91c1c]">{errors.subject}</Text>
             )}
           </View>
 
@@ -274,7 +275,7 @@ export default function LecturerCreateClassScreen() {
               onPress={() => setPickerSheet('year')}
               className="bg-white h-[48px] rounded-[12px] px-3 flex-row items-center justify-between border border-[#e2e8f0]"
             >
-              <Text className="text-[14px] text-[#475569] flex-1" numberOfLines={1}>
+              <Text className="font-sans text-[14px] text-[#475569] flex-1" numberOfLines={1}>
                 {year}
               </Text>
               <Image source={require('@/assets/figma/class-chevron.svg')} style={{ width: 20, height: 20 }} />
@@ -291,7 +292,7 @@ export default function LecturerCreateClassScreen() {
               onChangeText={setRoom}
               placeholder="A201"
               placeholderTextColor={NetHocColors.textSecondary}
-              className="text-[14px] text-[#0f172a]"
+              className="font-sans text-[14px] text-[#0f172a]"
             />
           </View>
         </View>
@@ -319,7 +320,7 @@ export default function LecturerCreateClassScreen() {
               <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a] text-center">
                 Chạm để tải ảnh bìa
               </Text>
-              <Text className="text-[12px] text-[#475569] text-center">
+              <Text className="font-sans text-[12px] text-[#475569] text-center">
                 JPG hoặc PNG · Tối đa 10 MB
               </Text>
             </>
@@ -342,14 +343,14 @@ export default function LecturerCreateClassScreen() {
                 className="flex-1 h-[52px] bg-white border border-[#e2e8f0] rounded-[12px] px-3 flex-row items-center gap-2"
               >
                 <Calendar size={16} color={NetHocColors.textSecondary} />
-                <Text className="text-[14px] text-[#0f172a]">{row.day}</Text>
+                <Text className="font-sans text-[14px] text-[#0f172a]">{row.day}</Text>
               </Pressable>
               <Pressable
                 onPress={() => handleCycleScheduleTime(row.id)}
                 className="flex-1 h-[52px] bg-white border border-[#e2e8f0] rounded-[12px] px-3 flex-row items-center gap-2"
               >
                 <Clock size={16} color={NetHocColors.textSecondary} />
-                <Text className="text-[14px] text-[#0f172a]">{row.time}</Text>
+                <Text className="font-sans text-[14px] text-[#0f172a]">{row.time}</Text>
               </Pressable>
               <Pressable accessibilityLabel="Xóa buổi học" className="justify-center" hitSlop={6}
                 onPress={() => setSchedules((prev) => prev.filter((item) => item.id !== row.id))}>
@@ -376,7 +377,7 @@ export default function LecturerCreateClassScreen() {
               Cho phép tự tham gia
             </Text>
           </View>
-          <Text className="text-[12px] text-[#475569]">
+          <Text className="font-sans text-[12px] text-[#475569]">
             {allowSelfJoin ? 'Sinh viên có mã lớp vào thẳng lớp' : 'Cần giảng viên duyệt'}
           </Text>
         </View>
@@ -413,7 +414,7 @@ export default function LecturerCreateClassScreen() {
             <View className="gap-2">
               <TextInput value={customSubject} onChangeText={setCustomSubject} maxLength={160}
                 placeholder="Nhập tên học phần" accessibilityLabel="Nhập tên học phần"
-                className="h-[48px] border border-[#e2e8f0] px-3 rounded-[12px] text-[14px] text-[#0f172a]" />
+                className="font-sans h-[48px] border border-[#e2e8f0] px-3 rounded-[12px] text-[14px] text-[#0f172a]" />
               <Pressable onPress={() => chooseSubject(customSubject)} disabled={!customSubject.trim()}
                 accessibilityRole="button" className="h-[44px] rounded-[12px] bg-[#2563eb] items-center justify-center">
                 <Text className="text-white text-[14px] font-semibold">Dùng học phần này</Text>

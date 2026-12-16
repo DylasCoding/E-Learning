@@ -561,7 +561,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements'].some((flag) => process.argv.includes(flag));
+    const focused = ['--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -939,6 +939,19 @@ async function main() {
       assert.deepEqual(errors, []);
       return;
     }
+    async function enrolledStudents(db, classId, count) {
+      const roster = await lecturerFixtures(db, true);
+      const members = await db.enrollment.findMany({
+        where: { classId: roster.classId, status: 'active' }, select: { studentId: true },
+        orderBy: { student: { studentCode: 'asc' } }, take: count,
+      });
+      assert.equal(members.length, count);
+      await db.enrollment.createMany({
+        data: members.map(({ studentId }) => ({ classId, studentId, status: 'active' })), skipDuplicates: true,
+      });
+      return members.map(m => m.studentId);
+    }
+
     async function board() {
       const db = app.get(Db);
       const { creator } = await lecturerFixtures(db);
@@ -959,13 +972,24 @@ async function main() {
       await page.context().clearCookies();
       await login(creator);
       await exact('Vào lớp →').click();
+      await exact('Đã xem 0/0 · 0 bình luận').waitFor();
+      const people = await enrolledStudents(db, course.id, 40);
+      const post = await db.announcement.findFirstOrThrow({ where: { classId: course.id, title } });
+      const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+      await db.announcement.update({ where: { id: post.id }, data: {
+        publishAt: new Date(today + 'T07:00:00+07:00'),
+        reads: { create: people.slice(0, 38).map(studentId => ({ studentId })) },
+        comments: { create: people.slice(0, 6).map(authorId => ({ authorId, content: 'Em đã đọc.' })) },
+      } });
+      await page.reload();
+      await exact('Đã xem 38/40 · 6 bình luận').waitFor();
       await capture('F055', title);
       await exact(title).click();
       await page.getByPlaceholder('Viết bình luận', { exact: true }).fill('Ôn bài 1 đến 5');
       await button('Gửi bình luận');
       await exact('Ôn bài 1 đến 5').waitFor();
       await page.reload();
-      await exact('Đã xem 0/0 · 1 bình luận').waitFor();
+      await exact('Đã xem 38/40 · 7 bình luận').waitFor();
       const settings = async () => {
         await page.getByLabel('Tùy chọn lớp', { exact: true }).click();
         await exact(course.code).waitFor();
@@ -1013,6 +1037,28 @@ async function main() {
     async function lecturer() {
       const db = app.get(Db);
       const { teacher, creator, empty, names } = await lecturerFixtures(db);
+      for (const [i, count, pending] of [[0, 40, 5], [1, 38, 7]]) {
+        const cls = await db.class.findUniqueOrThrow({ where: { code: 'VISLEC' + i } });
+        assert.equal(cls.lecturerId, teacher.id);
+        const classId = cls.id;
+        const ids = await enrolledStudents(db, classId, count);
+        if (!await db.assignment.count({ where: { classId } })) {
+          await db.assignment.create({ data: {
+            classId, title: 'Bài tập tuần 1', kind: 'essay', published: true,
+            opensAt: new Date('2026-10-01'), dueAt: new Date('2026-10-13'), duration: 25, attemptsAllowed: 1,
+            late: false, resubmit: false, released: false, showKeys: false, instructions: 'Bài tập', questions: [],
+            submissions: { create: ids.slice(0, pending).map(studentId => ({
+              studentId, requestId: 'week-1', late: false, content: 'Bài làm', createdAt: new Date('2026-10-12'),
+            })) },
+          } });
+        }
+        if (!i && !await db.leave.count({ where: { meeting: { classId } } })) {
+          const m = await db.meeting.findFirstOrThrow({ where: { classId }, orderBy: { startsAt: 'desc' } });
+          await db.leave.createMany({ data: ids.slice(0, 3).map(studentId => ({
+            studentId, meetingId: m.id, reason: 'Lịch khám', status: 'pending', submittedAt: new Date(),
+          })) });
+        }
+      }
       await page.context().clearCookies();
       await login(empty);
       await capture('F051-empty', 'Tạo lớp đầu tiên');
@@ -1024,10 +1070,13 @@ async function main() {
       await login(teacher);
       await exact('Lịch dạy hôm nay').waitFor();
       await duringLoad('**/v1/home', () => page.reload(), 'F051-loading', 'Đang tải trang chủ...');
+      await exact('12 →').waitFor();
+      await exact('3 →').waitFor();
       await capture('F051', 'Toán cao cấp · MAT101.01');
       await exact('Tất cả →').click();
       await exact(names[1]).waitFor();
-      await capture('F052', '0 sinh viên · 0 bài chờ chấm');
+      await exact('38 sinh viên · 7 bài chờ chấm').waitFor();
+      await capture('F052', '40 sinh viên · 5 bài chờ chấm');
       const search = page.getByPlaceholder('Tìm lớp hoặc học phần');
       await search.fill('PHY101');
       await exact(names[0]).waitFor({ state: 'hidden' });
@@ -1097,6 +1146,20 @@ async function main() {
       await exact('Vào lớp →').click();
       await page.waitForURL(url => url.pathname.endsWith('/' + rows[0].id));
       await page.setViewportSize({ width: 390, height: 844 });
+    }
+    async function classModule() {
+      await lecturer();
+      await board();
+      await roster();
+      await invitations();
+      await teaching();
+      await announcements();
+    }
+    if (process.argv.includes('--classes')) {
+      await page.clock.setFixedTime(new Date());
+      await classModule();
+      assert.deepEqual(errors, []);
+      return;
     }
     if (process.argv.includes('--lecturer')) {
       await lecturer();
@@ -1882,12 +1945,7 @@ async function main() {
     await exact('Quá hạn').click();
     await capture('F031-overdue-empty', 'Không có bài quá hạn');
     await grades();
-    await lecturer();
-    await board();
-    await roster();
-    await invitations();
-    await teaching();
-    await announcements();
+    await classModule();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

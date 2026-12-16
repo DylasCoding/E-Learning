@@ -97,7 +97,7 @@ export default function LecturerAttendanceHistoryScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">Chuyên cần của lớp</Text>
-        <Text className="text-[14px] leading-[20px] text-[#475569]">
+        <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
           {subtitle}
         </Text>
 
@@ -130,8 +130,8 @@ export default function LecturerAttendanceHistoryScreen() {
         {/* Monthly Attendance Summary Card */}
         <View className="bg-white rounded-[20px] p-[18px] gap-3 min-h-[146px]">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] leading-[17px] text-[#475569]">TỶ LỆ CÓ MẶT</Text>
-            <Text className="text-[12px] leading-[17px] text-[#2563eb]">
+            <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">TỶ LỆ CÓ MẶT</Text>
+            <Text className="font-sans text-[12px] leading-[17px] text-[#2563eb]">
               {stats.present}/{stats.total} lượt
             </Text>
           </View>
@@ -147,7 +147,7 @@ export default function LecturerAttendanceHistoryScreen() {
             />
           </View>
 
-          <Text className="text-[12px] leading-[17px] text-[#475569]">
+          <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
             {sessions.length} buổi học · {stats.absent} vắng · {stats.late} trễ · {stats.excused}{' '}
             có phép
           </Text>
@@ -169,13 +169,13 @@ export default function LecturerAttendanceHistoryScreen() {
               <Text className="text-[24px] leading-[34px] font-medium text-[#475569]">{item.orderLabel}</Text>
               <View className="flex-1 gap-1">
                 <Text className="text-[14px] leading-[20px] font-semibold text-[#0f172a]">{item.dateLabel}</Text>
-                <Text className="text-[12px] leading-[17px] text-[#2563eb]">{item.slotLabel}</Text>
+                <Text className="font-sans text-[12px] leading-[17px] text-[#2563eb]">{item.slotLabel}</Text>
               </View>
               <View className="w-[44px] h-[44px] rounded-full bg-[#2563eb] items-center justify-center">
                 <ChevronRight size={22} color="#ffffff" />
               </View>
             </View>
-            <Text className="text-[12px] leading-[17px] text-[#475569]">
+            <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
               Có mặt {item.present} · Vắng {item.absent} · Trễ {item.late} · Phép {item.excused}
             </Text>
           </Pressable>

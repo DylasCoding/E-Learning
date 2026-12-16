@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, module 6 integration, 2026-12-16.** 26/26 Module 6 states compared. 156/254 overall with 98 captures outstanding. All references local, 1,262 prototype actions inventoried. Pixel and interaction acceptance open.
+**Current · Phase 14, 2026-12-16.** Module 6 integration tested, 26/26 states compared. 159/254 overall, 95 without captures. Full pixel and interaction acceptance remain open. All 254 originals available locally.
 
-**Next** · Check backend/.local/phase14/m6-smoke.log for the rerun of node scripts/web-smoke.cjs. Then run node scripts/visual-fixtures.cjs against the existing web export, refresh python scripts/compare-figma.py and review differences. Continue the remaining Module 6 fidelity checks and F063–068. Retain F082 weights and rank, F032 materials and earlier discrepancies on the review list.
+**Next** · Fix the three newly mapped student lesson differences F027-E 759:18336, F028 empty 759:18057 and F030 759:18297. Reuse the existing 720s video, PDF and fixture helpers. Then F063–068 with original references starting 759:21457. M1 permission denial, M3 offline state captures, M4 materials, F082 weights and rank, module-specific discrepancies and native gates remain open.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -240,3 +240,11 @@ An initial async iterator assumption failed for the installed JSZip stream. Swit
 - One attachment up to 10 MiB is staged privately and transferred in the publish transaction. Abandoned staged files expire after a day through existing cleanup. Word support accepts bounded ordinary DOCX packages and rejects macro, embedded and unsupported parts. Native DOCX sharing remains unverified.
 - Passed node scripts/visual-fixtures.cjs --announcements twice, 5/5 focused API cases, backend npm run lint, npm test 23/23, node scripts/openapi.cjs 89 paths, root npm test 5/5, npm run lint and npx tsc --noEmit. Expo export --platform web used localhost:3049/v1. Expo export --platform android --platform ios --output-dir dist-native --max-workers 3 succeeded against an inert HTTPS placeholder before the roster cache fix. Bundle evidence only. python scripts/compare-figma.py produced 156 pairs.
 - Integrated smoke first caught a real stale roster count. Refetch on roster entry fixed it. Next run verified membership, lesson, private notes, essay and quiz release then found an ambiguous pending badge between stacked screens. Scoped that assertion to the submitted Medical leave. Latest lint and tsc passed. Retain m6-smoke-roster-fail.log and m6-smoke-leave-fail.log locally. Smoke and full visual integration still pending at this checkpoint. Native runtime, signed builds and external staging remain open.
+
+## Phase 14 · Module 6 integration and source comparison · 2026-12-16
+
+GitHub c0b609f115152ad519ae9027765975cf6c1a6f88 verified. The original Medical selector matched a second badge in the underlying attendance list. Scoping the reason and status assertions to the leave detail heading fixed the ambiguity. NETHOC_SCREENSHOTS=backend/.local/phase14/live node scripts/web-smoke.cjs passed from sign-in through reset including private files, essay, quiz, attendance, approvals, report download, calendar and chat. Logs in backend/.local/phase14/m6-smoke.log.
+
+Applied Inter Regular to lecturer class text, restored the Cá nhân label and adjusted teacher navigation and FAB geometry using Figma viewport bounds. Synthetic catalog and board records now exercise 40 and 38 students, 12 pending grades, three leave requests and 38 of 40 views. Full node scripts/visual-fixtures.cjs reached F053 after the earlier modules passed, then a fixed-clock test exposed duplicate timestamp IDs editing both meeting days together. Replaced timestamps with Crypto.randomUUID and added --classes to reproduce the complete module with the same fixed-clock condition. Latest npm run lint, npx tsc --noEmit, web export and node scripts/visual-fixtures.cjs --classes passed with all 26 states. Root npm test 5/5 passed before that ID fix. The failed monolithic run is retained as m6-fixtures.log and the affected rerun as m6-classes.log. Rerun the full suite at the next integration boundary.
+
+python scripts/compare-figma.py now pairs 159. Three previously captured web states had missing comparison mappings. Reusing them identified large outstanding differences. No visual or device signoff.

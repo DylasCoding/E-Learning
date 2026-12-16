@@ -172,7 +172,7 @@ export default function LecturerAddStudentsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text className="text-[24px] leading-[34px] font-bold text-[#0f172a]">Mời sinh viên vào lớp</Text>
-        <Text className="text-[14px] leading-[20px] text-[#475569]">
+        <Text className="font-sans text-[14px] leading-[20px] text-[#475569]">
           {courseTitle(cls)} · Nhập liên hệ hoặc tải danh sách.
         </Text>
 
@@ -186,7 +186,7 @@ export default function LecturerAddStudentsScreen() {
               placeholder="Ví dụ: minhanh@truong.vn"
               placeholderTextColor="#0f172a"
               autoCapitalize="none"
-              className="text-[14px] text-[#0f172a]"
+              className="font-sans text-[14px] text-[#0f172a]"
             />
           </View>
         </View>
@@ -198,7 +198,7 @@ export default function LecturerAddStudentsScreen() {
           <Text className="text-[14px] font-semibold text-[#2563eb]">+ Thêm vào danh sách</Text>
         </Pressable>
 
-        <Text className="text-[12px] leading-[17px] text-[#475569]">HOẶC NHẬP NHIỀU SINH VIÊN</Text>
+        <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">HOẶC NHẬP NHIỀU SINH VIÊN</Text>
 
         <Pressable accessibilityLabel="Chọn danh sách Excel" disabled={busy}
           onPress={() => preview.mutate(true)}
@@ -207,7 +207,7 @@ export default function LecturerAddStudentsScreen() {
           <Text className="text-[14px] leading-[18px] font-semibold text-[#0f172a] text-center">
             {preview.isPending ? 'Đang kiểm tra…' : sheet?.name ?? 'Chọn danh sách Excel'}
           </Text>
-          <Text className="text-[12px] leading-[17px] text-[#475569] text-center">
+          <Text className="font-sans text-[12px] leading-[17px] text-[#475569] text-center">
             {sheet ? `Đã chọn · ${sheet.count} dòng · ${Math.ceil(sheet.size / 1024)} KB` : 'File .xlsx · Tối đa 1 MB và 200 dòng'}
           </Text>
           <Text className="bg-white px-4 py-1 rounded-full text-[14px] font-semibold text-[#2563eb]">
@@ -246,7 +246,7 @@ export default function LecturerAddStudentsScreen() {
           </>
         ) : (
           <Pressable disabled={!errorCount || busy} onPress={() => setShowErrorState(true)} className="bg-[#dbeafe] h-[50px] rounded-[12px] px-[14px] flex-row items-center gap-2.5">
-            <Text className="text-[18px] text-[#0f172a]">↗</Text>
+            <Text className="font-sans text-[18px] text-[#0f172a]">↗</Text>
             <Text className="flex-1 text-[14px] font-semibold text-[#0f172a]">
               {rows.length} dòng · {validTotalCount} hợp lệ · {errorCount} dòng cần kiểm tra
             </Text>
@@ -259,8 +259,8 @@ export default function LecturerAddStudentsScreen() {
         <View className="rounded-[12px] overflow-hidden border border-[#e2e8f0]">
           {/* Table Heading */}
           <View className="bg-[#dbeafe] p-3 flex-row gap-2">
-            <Text className="w-[118px] text-[12px] text-[#0f172a]">Họ tên</Text>
-            <Text className="flex-1 text-[12px] text-[#0f172a]">Email/SĐT · Hợp lệ</Text>
+            <Text className="font-sans w-[118px] text-[12px] text-[#0f172a]">Họ tên</Text>
+            <Text className="font-sans flex-1 text-[12px] text-[#0f172a]">Email/SĐT · Hợp lệ</Text>
           </View>
 
           {/* Table Rows */}
@@ -271,9 +271,9 @@ export default function LecturerAddStudentsScreen() {
                 row.valid ? 'bg-white' : 'bg-[#fee2e2]'
               }`}
             >
-              <Text className="w-[118px] text-[14px] text-[#0f172a]">{row.name || '—'}</Text>
+              <Text className="font-sans w-[118px] text-[14px] text-[#0f172a]">{row.name || '—'}</Text>
               <View className="flex-1 gap-1">
-                <Text className="text-[14px] text-[#475569]">{row.contact}</Text>
+                <Text className="font-sans text-[14px] text-[#475569]">{row.contact}</Text>
                 <Text
                   className={`text-[12px] ${row.valid ? 'text-[#15803d]' : 'text-[#b91c1c]'}`}
                 >
@@ -286,13 +286,13 @@ export default function LecturerAddStudentsScreen() {
                   setRows(rows.filter(r => r.id !== row.id));
                   invite.reset();
                 }}>
-                <Text className="text-ink-secondary text-[18px]">×</Text>
+                <Text className="font-sans text-ink-secondary text-[18px]">×</Text>
               </Pressable>
             </View>
           ))}
         </View>
 
-        <Text className="text-[12px] text-[#475569] leading-[18px]">
+        <Text className="font-sans text-[12px] text-[#475569] leading-[18px]">
           {validTotalCount} sinh viên hợp lệ sẽ nhận lời mời. Sinh viên cần xác nhận để tham gia lớp.
         </Text>
         </>}

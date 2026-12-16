@@ -294,7 +294,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
                 <Pressable className="gap-2" disabled={!!demoPosts}
                   onPress={() => setSelected(selected === ann.id ? '' : ann.id)}>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[12px] leading-[17px] text-[#475569]">
+                  <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
                     {ann.authorName} · {ann.createdAt}
                   </Text>
                   {isPinned && (
@@ -311,7 +311,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
                     <Text className="text-[17px] font-semibold text-[#0f172a] leading-[22px]">
                       {ann.title}
                     </Text>
-                    <Text className="text-[14px] text-[#475569] leading-[20px]" numberOfLines={4}>
+                    <Text className="font-sans text-[14px] text-[#475569] leading-[20px]" numberOfLines={4}>
                       {ann.content}
                     </Text>
                   </View>
@@ -321,7 +321,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
                   )}
                 </View>
 
-                <Text className="text-[12px] leading-[17px] text-[#475569]">
+                <Text className="font-sans text-[12px] leading-[17px] text-[#475569]">
                   Đã xem {ann.seenCount}/{ann.recipientIds?.length || cls.studentCount} · {ann.commentCount} bình luận
                 </Text>
                 </Pressable>
@@ -337,7 +337,7 @@ function ClassBoard({ cls, demoPosts }: { cls: BoardClass; demoPosts?: Post[] })
       </ScrollView>
 
       {/* Fixed Primary Action: Đăng bài */}
-      {!cls.archived && <View className="bg-[#f8fafc] px-5 pt-2 pb-[12px]">
+      {!cls.archived && <View className="bg-[#f8fafc] px-5 pt-1 pb-5">
         <Pressable
           onPress={() =>
             router.push({

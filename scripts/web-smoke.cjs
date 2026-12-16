@@ -197,11 +197,11 @@ async function main() {
       await page.locator('input[type=password]').fill(process.env.SEED_PASSWORD);
       await page.getByText('Đăng nhập', { exact: true }).last().click();
       await page
-        .getByText(account === 'x' ? 'Tài khoản' : 'Cá nhân', { exact: true })
+        .getByText('Cá nhân', { exact: true })
         .first()
         .waitFor();
       await page
-        .getByText(account === 'x' ? 'Tài khoản' : 'Cá nhân', { exact: true })
+        .getByText('Cá nhân', { exact: true })
         .first()
         .click();
       await page
@@ -671,8 +671,8 @@ async function main() {
     await button(a, '+ Gửi đơn xin nghỉ');
     await a.getByLabel('Lý do xin nghỉ',{exact:true}).fill('Medical');
     await button(a, 'Gửi đơn xin nghỉ');
-    await a.getByText('Medical',{exact:true}).waitFor();
-    const leaveCard = a.getByText('Medical', { exact: true }).locator('xpath=../..');
+    const leaveCard = a.getByText('Đơn xin nghỉ của bạn', { exact: true }).locator('..');
+    await leaveCard.getByText('Medical', { exact: true }).waitFor();
     await leaveCard.getByText('Chờ duyệt', { exact: true }).waitFor();
     await x.reload();
     await button(x, 'Tùy chọn điểm danh');
