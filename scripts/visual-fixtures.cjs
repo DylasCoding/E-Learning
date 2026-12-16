@@ -1525,6 +1525,84 @@ async function main() {
       }
       await page.context().clearCookies();
     }
+    async function verifyPdf() {
+      const pdfUrl = base + '/lessons/pdf/' + pdfLesson.id;
+      await page.route('**/v1/files/*/raw?*', (route) => route.abort('failed'), { times: 1 });
+      await page.goto(pdfUrl);
+      await capture('F027-error', 'Không thể tải tài liệu PDF');
+      await button('Thử tải lại');
+      await exact('Trang 1 / 12').waitFor();
+      await button('Trang sau →');
+      await button('Trang sau →');
+      await page.waitForFunction(() => {
+        const next = [...document.querySelectorAll('[role=button]')].find((el) =>
+          el.textContent.includes('Trang sau'),
+        );
+        return next && next.getAttribute('aria-disabled') !== 'true';
+      });
+      await exact('Tu_duy_thiet_ke.pdf').waitFor();
+      await page.locator('canvas[aria-label="Trang 3"]').evaluate((el) => {
+        for (let p = el.parentElement; p; p = p.parentElement) p.scrollTop = 0;
+      });
+      await capture('F027', 'Trang 3 / 12');
+      await button('Phóng to');
+      await exact('125%').waitFor();
+      await button('Thu nhỏ');
+      await button('← Trang trước');
+      await exact('Trang 2 / 12').waitFor();
+    }
+    async function lessonStates() {
+      const db = app.get(Db);
+      const peer = await db.user.findUniqueOrThrow({ where: { email: 'phase14-peer0@test.invalid' } });
+      const label = 'Bài tập tư duy thiết kế';
+      const task = await db.assignment.findFirst({ where: { classId: fixture.course.id, title: label } }) ??
+        await db.assignment.create({ data: {
+          classId: fixture.course.id, title: label, instructions: 'Phác thảo ý tưởng.', kind: 'essay',
+          opensAt: new Date('2026-10-01'), dueAt: new Date('2099-10-15'), duration: 25, attemptsAllowed: 1,
+          published: true, late: false, resubmit: false, released: false, showKeys: false, questions: [],
+          targets: { create: { studentId: peer.id } },
+        } });
+      await db.lesson.update({ where: { id: videoLesson.id }, data: { assignmentId: task.id } });
+      for (const lesson of fixture.lessons.slice(0, 7)) {
+        const key = { studentId: peer.id, lessonId: lesson.id };
+        const data = { completed: lesson.order <= 6, seconds: lesson.order === 7 ? 100 : 0,
+          completedAt: lesson.order <= 6 ? new Date() : null };
+        await db.progress.upsert({ where: { studentId_lessonId: key }, create: { ...key, ...data }, update: data });
+      }
+      await page.context().clearCookies();
+      await login(peer);
+      await page.goto(base + '/lessons/video/' + videoLesson.id);
+      await exact('01:40 / 12:00').waitFor();
+      await button('Ghi chú');
+      await capture('F028-empty', 'Bạn chưa có ghi chú');
+      await button('+ Ghi chú tại 01:40');
+      await exact('Mốc video · 01:40').waitFor();
+      await button('Hủy chỉnh sửa');
+      await button('Quay lại video');
+      await exact('01:40 / 12:00').waitFor();
+      await button('Đánh dấu đã học');
+      await page.getByText(/Bạn đã hoàn thành 7\/24 bài/).waitFor();
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(a =>
+        a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+      await capture('F030', 'Bạn đã hoàn thành bài học!');
+      await page.getByRole('button', { name: 'Bài tiếp theo →', exact: true }).waitFor();
+      await button('Làm bài tập đi kèm');
+      await page.waitForURL(url => url.pathname === '/assignments/essay/' + task.id);
+      await exact(label).waitFor();
+      await page.goBack();
+      await button('Bài sau →');
+      await exact('08. Xác định vấn đề').waitFor();
+      assert.ok(await db.progress.count({ where: { studentId: peer.id, lessonId: videoLesson.id, completed: true } }));
+      await page.context().clearCookies();
+    }
+    if (process.argv.includes('--lesson-states')) {
+      await lessonStates();
+      await login(fixture.student);
+      await verifyPdf();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    await lessonStates();
     await login(fixture.student);
     await duringLoad(
       '**/v1/home',
@@ -1640,30 +1718,7 @@ async function main() {
     await capture('F024-error', 'Thử phát lại');
     await button('Thử phát lại');
     await player.waitFor();
-    const pdfUrl = base + '/lessons/pdf/' + pdfLesson.id;
-    await page.route('**/v1/files/*/raw?*', (route) => route.abort('failed'), { times: 1 });
-    await page.goto(pdfUrl);
-    await capture('F027-error', 'Không thể tải tệp PDF');
-    await button('Thử lại');
-    await exact('Trang 1 / 12').waitFor();
-    await button('Trang sau →');
-    await button('Trang sau →');
-    await page.waitForFunction(() => {
-      const next = [...document.querySelectorAll('[role=button]')].find((el) =>
-        el.textContent.includes('Trang sau'),
-      );
-      return next && next.getAttribute('aria-disabled') !== 'true';
-    });
-    await exact('Tu_duy_thiet_ke.pdf').waitFor();
-    await page.locator('canvas[aria-label="Trang 3"]').evaluate((el) => {
-      for (let p = el.parentElement; p; p = p.parentElement) p.scrollTop = 0;
-    });
-    await capture('F027', 'Trang 3 / 12');
-    await button('Phóng to');
-    await exact('125%').waitFor();
-    await button('Thu nhỏ');
-    await button('← Trang trước');
-    await exact('Trang 2 / 12').waitFor();
+    await verifyPdf();
     await page.goto(base + '/class/join');
     await enterCode('UI');
     await button('Quét mã QR');

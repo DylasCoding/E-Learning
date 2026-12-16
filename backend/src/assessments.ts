@@ -26,7 +26,7 @@ import {
   date,
   page,
 } from "./core";
-import { access, person, scope } from "./classes";
+import { access, eligible, person } from "./classes";
 import { Me } from "./auth";
 import { notify } from "./content";
 
@@ -116,20 +116,6 @@ export function score(qs: Questions, values: Answers) {
       : a.length === q.key.length && a.every((s) => q.key.includes(s));
   });
   return Math.round((points.filter(Boolean).length * 1000) / qs.length) / 100;
-}
-export function eligible(u: Actor): Prisma.AssignmentWhereInput {
-  return {
-    class: scope(u),
-    ...(u.role === "student"
-      ? {
-          published: true,
-          OR: [
-            { targets: { none: {} } },
-            { targets: { some: { studentId: u.id } } },
-          ],
-        }
-      : {}),
-  };
 }
 async function assignment(tx: Tx, u: Actor, id: string, kind?: string) {
   const a = found(

@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '@/services/api/client';
 import { useAuthStore } from '@/store/useAuthStore';
 import { router, useLocalSearchParams } from 'expo-router';
-import { NotebookPen } from 'lucide-react-native';
+import { Book } from 'lucide-react-native';
 import { ClassHeader } from '@/features/classes/components/StudentBoard';
 import { useClass } from '@/features/classes/services';
 import { ROUTES } from '@/constants/routes';
@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge, Button, EmptyState, SkeletonCard } from '@/components/ui';
+import { Badge, Button, SkeletonCard } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
@@ -53,7 +53,12 @@ function Notes({ lessonId }: { lessonId: string }) {
     kind: string;
     chapter: { classId: string };
     progress: { seconds: number }[];
-    notes: { id: string; content: string; seconds: number; updatedAt: string }[];
+    notes: {
+      id: string;
+      content: string;
+      seconds: number;
+      updatedAt: string;
+    }[];
   }>(path, !demo && !!lessonId);
   const course = useClass(lesson.data?.chapter.classId ?? '');
   const video = demo || lesson.data?.kind === 'video';
@@ -94,7 +99,9 @@ function Notes({ lessonId }: { lessonId: string }) {
     mutationFn: (id: string) => apiClient.delete('/notes/' + id),
     onSuccess: () => {
       if (!account || useAuthStore.getState().user?.id !== account) return;
-      void queryClient.invalidateQueries({ queryKey: [...keys.account(account), path] });
+      void queryClient.invalidateQueries({
+        queryKey: [...keys.account(account), path],
+      });
       showToast('Đã xóa ghi chú', 'info');
     },
   });
@@ -232,33 +239,50 @@ function Notes({ lessonId }: { lessonId: string }) {
         ) : (
           <>
             <Text className="text-[26px] font-semibold leading-[38px] text-ink-primary">
-              Ý tưởng của riêng bạn.
+              {lessonNotes.length ? 'Ý tưởng của riêng bạn.' : 'Ghi lại để nhớ lâu hơn.'}
             </Text>
             <Text className="text-[14px] leading-5 text-ink-secondary">
-              {[heading, course.data?.name].filter(Boolean).join(' · ')}
+              {lessonNotes.length
+                ? [heading, course.data?.name].filter(Boolean).join(' · ')
+                : heading}
             </Text>
-            <View className="gap-3 rounded-[20px] bg-primary-soft p-4">
-              <Text className="text-[12px] font-semibold leading-[17px] text-ink-primary">
-                CHỈ BẠN XEM ĐƯỢC
-              </Text>
-              <Text className="text-[14px] leading-5 text-ink-secondary">
-                Ghi chú được lưu theo {video ? 'video' : 'bài học'}, không chia sẻ với lớp hoặc
-                giảng viên.
-              </Text>
-            </View>
+            {!!lessonNotes.length && (
+              <View className="gap-3 rounded-[20px] bg-primary-soft p-4">
+                <Text className="text-[12px] font-semibold leading-[17px] text-ink-primary">
+                  CHỈ BẠN XEM ĐƯỢC
+                </Text>
+                <Text className="text-[14px] leading-5 text-ink-secondary">
+                  Ghi chú được lưu theo {video ? 'video' : 'bài học'}, không chia sẻ với lớp hoặc
+                  giảng viên.
+                </Text>
+              </View>
+            )}
             {remove.error && (
               <Text accessibilityRole="alert" className="text-danger">
                 {errorMessage(remove.error)}
               </Text>
             )}
             {!lessonNotes.length ? (
-              <EmptyState
-                icon={<NotebookPen size={28} color={NetHocColors.primary} />}
-                title="Chưa có ghi chú nào"
-                description="Thêm ghi chú để dễ ôn tập lại trước kỳ thi."
-                actionLabel="Tạo ghi chú đầu tiên"
-                onAction={startNew}
-              />
+              <View className="min-h-[377px] pt-4 justify-center">
+                <View className="items-center gap-3.5 rounded-[20px] bg-white p-6">
+                  <View className="w-11 h-11 rounded-[12px] bg-primary-soft items-center justify-center">
+                    <Book size={24} color={NetHocColors.primary} />
+                  </View>
+                  <Text className="text-[18px] leading-[22px] font-semibold text-ink-primary">
+                    Bạn chưa có ghi chú
+                  </Text>
+                  <Text className="font-sans text-center text-[14px] leading-5 text-ink-secondary">
+                    {video
+                      ? 'Dừng video ở phần quan trọng rồi thêm ghi chú. Mốc thời gian giúp bạn tìm lại đoạn đó nhanh hơn.'
+                      : 'Thêm ghi chú để dễ ôn tập lại trước kỳ thi.'}
+                  </Text>
+                  <Button
+                    label={video ? '+ Ghi chú tại ' + stamp(current) : 'Tạo ghi chú đầu tiên'}
+                    size="lg"
+                    onPress={startNew}
+                  />
+                </View>
+              </View>
             ) : (
               <>
                 <Button
@@ -307,6 +331,7 @@ function Notes({ lessonId }: { lessonId: string }) {
               </>
             )}
             <Button
+              size="lg"
               label={video ? 'Quay lại video' : 'Quay lại bài học'}
               variant="outline"
               onPress={() =>

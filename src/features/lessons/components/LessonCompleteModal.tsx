@@ -1,13 +1,15 @@
-import { Award, CheckCircle2 } from 'lucide-react-native';
+import { CheckCircle2 } from 'lucide-react-native';
 import { Modal, Pressable, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
-import { NetHocColors } from '@/constants/theme';
 
 export interface LessonCompleteModalProps {
   visible: boolean;
   lessonTitle: string;
+  studentName?: string;
+  progress?: { completed: number; total: number };
   onNextLesson?: () => void;
+  onAssignment?: () => void;
   onDismiss?: () => void;
   onBackToList: () => void;
 }
@@ -18,47 +20,68 @@ export interface LessonCompleteModalProps {
 export function LessonCompleteModal({
   visible,
   lessonTitle,
+  studentName,
+  progress,
   onNextLesson,
+  onAssignment,
   onBackToList,
   onDismiss,
 }: LessonCompleteModalProps) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onBackToList}>
-      <Pressable
-        onPress={onDismiss ?? onBackToList}
-        className="flex-1 items-center justify-center bg-black/55 px-6">
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onDismiss ?? onBackToList}
+    >
+      <View
+        className="flex-1 justify-center px-5"
+        style={{ backgroundColor: 'rgba(15,23,42,0.5)' }}
+      >
         <Pressable
-          onPress={() => {}}
-          className="w-full max-w-[350px] items-center rounded-[24px] bg-surface p-6">
-          <View className="h-16 w-16 items-center justify-center rounded-full bg-success-soft">
-            <Award size={34} color={NetHocColors.success} />
+          accessibilityLabel="Ở lại bài học"
+          onPress={onDismiss ?? onBackToList}
+          className="absolute inset-0"
+        />
+        <View className="self-center w-full max-w-[350px] rounded-[20px] bg-white p-6 gap-4">
+          <View className="flex-row items-center gap-3">
+            <View className="h-11 w-11 items-center justify-center rounded-[12px] bg-primary-soft">
+              <CheckCircle2 size={24} color="#fff" fill="#2563eb" />
+            </View>
+            <Text className="flex-1 text-[18px] leading-[22px] font-semibold text-ink-primary">
+              Bạn đã hoàn thành bài học!
+            </Text>
           </View>
-
-          <View className="mt-4 flex-row items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1">
-            <CheckCircle2 size={14} color={NetHocColors.primary} />
-            <Text className="text-[12px] font-semibold text-primary">Đã lưu tiến độ</Text>
-          </View>
-
-          <Text className="mt-3 text-center text-[20px] font-bold text-ink-primary">
-            Hoàn thành bài học!
+          <Text className="font-sans text-[14px] leading-5 text-ink-secondary">
+            Tuyệt lắm{studentName ? ', ' + studentName : ''}! {lessonTitle} đã được đánh dấu đã học.{' '}
+            {progress && progress.total > 0
+              ? 'Bạn đã hoàn thành ' + progress.completed + '/' + progress.total + ' bài. '
+              : ''}
+            Tiếp tục giữ nhịp nhé!
           </Text>
-          <Text className="mt-1.5 text-center text-[13px] leading-[20px] text-ink-secondary">
-            Bạn đã hoàn thành <Text className="font-semibold text-ink-primary">{lessonTitle}</Text>.
-            Tiếp tục giữ vững nhịp học nhé!
-          </Text>
-
-          <View className="mt-6 w-full gap-2.5">
-            {onNextLesson && <Button label="Học bài tiếp theo" size="md" onPress={onNextLesson} />}
-            {onDismiss && <Button label="Ở lại bài học" size="md" variant="ghost" onPress={onDismiss} />}
-            <Button
-              label="Về danh sách bài học"
-              variant="secondary"
-              size="md"
-              onPress={onBackToList}
-            />
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <Button
+                label={onAssignment ? 'Làm bài tập đi kèm' : 'Ở lại bài học'}
+                variant="outline"
+                style={{ paddingHorizontal: 2 }}
+                textClassName="font-sans text-center"
+                size="lg"
+                onPress={onAssignment ?? onDismiss ?? onBackToList}
+              />
+            </View>
+            <View className="flex-1">
+              <Button
+                label={onNextLesson ? 'Bài tiếp theo →' : 'Danh sách bài học'}
+                style={{ paddingHorizontal: 2 }}
+                textClassName="text-center"
+                size="lg"
+                onPress={onNextLesson ?? onBackToList}
+              />
+            </View>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

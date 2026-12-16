@@ -613,3 +613,12 @@ Latest unmasked 390×844 web comparisons except F054 at 390×865. The smoke test
 | F062-scheduled | 759:27868 | 7.09% |
 
 F051 now reserves the 76 px below its viewport and uses 12 pending grades and three pending leave requests. The test day has two real sessions. The source shows two of four complete. F055 now includes 38 distinct readers and six comments before the test adds a seventh. F056 contains additional active members and F058 uses calculated indicators. Real photos, values, timestamps, generated codes, typography, icons and OS chrome still differ. Manual device and interaction checks remain open. No thresholds were introduced.
+
+
+## M3 follow-up · PDF, empty notes and completion
+| Node | Route | Change and observed result |
+|---|---|---|
+| 759:18336 F027-E | lessons/pdf/[id] | Replaced inline failure with full PDF failure layout, retained retry and return. Aborted real file request then restored it and exercised paging and zoom. Changed pixels 33.21 → 5.95%, F027 success 9.98%. File details, status chrome and type differ. |
+| 759:18057 F028 empty | lessons/notes/[id] | Restored centered card and timestamp action, opened 01:40 editor, cancelled and returned. 24.05 → 2.98%. Font and device chrome remain. |
+| 759:18297 F030 | lessons/video/[id] | Compact completion modal over summary with progress and next lesson. Real targeted assignment opens essay detail, then back and next lesson. 82.09 → 23.59%. Dynamic name, summary, video frame, typography and chrome differ. Original footage unavailable in playable form. |
+Web run --lesson-states, 390×844. Unmasked comparisons. Still need native offline F029 captures at matching dimensions and permission F011. Next F063 populated and empty, then editor and publishing. No visual signoff.

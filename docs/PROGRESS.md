@@ -4,9 +4,9 @@ Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-f
 
 ## Current status · 2026-12-16 · Phase 14
 
-**Current · Phase 14, 2026-12-16.** Module 6 integration tested, 26/26 states compared. 159/254 overall, 95 without captures. Full pixel and interaction acceptance remain open. All 254 originals available locally.
+**Current · Phase 14, 2026-12-16.** M3 lesson error, empty and completion states repaired and recaptured, 159/254 paired, 95 pending. Full pixel and interaction acceptance remain open. All 254 originals available locally.
 
-**Next** · Fix the three newly mapped student lesson differences F027-E 759:18336, F028 empty 759:18057 and F030 759:18297. Reuse the existing 720s video, PDF and fixture helpers. Then F063–068 with original references starting 759:21457. M1 permission denial, M3 offline state captures, M4 materials, F082 weights and rank, module-specific discrepancies and native gates remain open.
+**Next** · Lecturer lesson management F063, F063 empty 759:21457 and 21555, then F064–068. Reuse lecturer class fixtures, existing lesson assignment picker, original assets and metadata. M1 native permissions, M3 offline states and video source, M4 materials, F082 weights and rank, earlier visual differences and native gates remain open.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -248,3 +248,8 @@ GitHub c0b609f115152ad519ae9027765975cf6c1a6f88 verified. The original Medical s
 Applied Inter Regular to lecturer class text, restored the Cá nhân label and adjusted teacher navigation and FAB geometry using Figma viewport bounds. Synthetic catalog and board records now exercise 40 and 38 students, 12 pending grades, three leave requests and 38 of 40 views. Full node scripts/visual-fixtures.cjs reached F053 after the earlier modules passed, then a fixed-clock test exposed duplicate timestamp IDs editing both meeting days together. Replaced timestamps with Crypto.randomUUID and added --classes to reproduce the complete module with the same fixed-clock condition. Latest npm run lint, npx tsc --noEmit, web export and node scripts/visual-fixtures.cjs --classes passed with all 26 states. Root npm test 5/5 passed before that ID fix. The failed monolithic run is retained as m6-fixtures.log and the affected rerun as m6-classes.log. Rerun the full suite at the next integration boundary.
 
 python scripts/compare-figma.py now pairs 159. Three previously captured web states had missing comparison mappings. Reusing them identified large outstanding differences. No visual or device signoff.
+
+## Phase 14 · M3 lesson states and assignment handoff
+- F027-E PDF failure and retry, F028 empty timestamped notes and F030 completion with persisted progress and conditional assignment navigation. Migration 018 applied locally, optional same-class assignment with existing publication and targeting checks. No assignment ID in student lists. Corrected partial lesson edits resetting publication to null and verified with tests.
+- PASS backend build, lint, node --test --test-name-pattern="visibility, notes|targeted essay|essay drafts" test/api.test.cjs (3/3), node scripts/openapi.cjs (89 paths). Frontend npm run lint, npx tsc --noEmit (corrected ScrollView instance typing), Expo web export, node scripts/visual-fixtures.cjs --lesson-states, python scripts/compare-figma.py. DB-backed 7/24, assignment detail, next lesson, timestamp editor, PDF retry, zoom and page controls verified. Local lesson-link.log and lesson-states.log under backend/.local/phase14.
+- 159 pairs unchanged. F027-E 5.95%, F028 empty 2.98%, F030 23.59% changed. Remaining exact visual and native gates in audit. No full suite or native rebuild for this batch.

@@ -10,7 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Attachments, type Meta } from '@/components/ui/Attachments';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Badge, Button, Card, TextField } from '@/components/ui';
 import { Page, Heading, Hint, Result, Action, go } from '@/components/layout/Resource';
 import { ROUTES as R } from '@/constants/routes';
@@ -27,8 +27,9 @@ type Post = {
   publishAt: string;
   comments: { id: string; content: string; author: { fullName: string } }[];
 };
-type Neighbor = { id: string; kind: string };
+type Neighbor = { id: string; kind: string; title: string; order: number };
 type Lesson = {
+  assignment?: { id: string; title: string; kind: 'essay' | 'quiz' } | null;
   previous: Neighbor | null;
   next: Neighbor | null;
   updatedAt: string;
@@ -111,17 +112,31 @@ export function Comments({ id, archived = false }: { id: string; archived?: bool
               <Text>{m.content}</Text>
             </Card>
           ))}
-          {p.commentsDisabled ? <Hint>Đã tắt bình luận</Hint> : !archived && <>
-          <TextField placeholder="Viết bình luận" value={content} onChangeText={set} />
-          <Action label="Gửi bình luận" task={task} body={{ content }} disabled={!content.trim()} />
-          </>}
+          {p.commentsDisabled ? (
+            <Hint>Đã tắt bình luận</Hint>
+          ) : (
+            !archived && (
+              <>
+                <TextField placeholder="Viết bình luận" value={content} onChangeText={set} />
+                <Action
+                  label="Gửi bình luận"
+                  task={task}
+                  body={{ content }}
+                  disabled={!content.trim()}
+                />
+              </>
+            )
+          )}
         </>
       )}
     </Result>
   );
 }
 export function Library() {
-  const { id, classId } = useLocalSearchParams<{ id?: string; classId?: string }>();
+  const { id, classId } = useLocalSearchParams<{
+    id?: string;
+    classId?: string;
+  }>();
   const teacher = useTeacher();
   const classes = useClasses();
   const cid = classId || id || '';
@@ -189,6 +204,80 @@ export function Library() {
     </Page>
   );
 }
+export function LessonAssignment({
+  classId,
+  value,
+  change,
+}: {
+  classId: string;
+  value: Lesson['assignment'];
+  change: (next: Lesson['assignment']) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [skip, setSkip] = useState(0);
+  const choices = useResource<NonNullable<Lesson['assignment']>[]>(
+    '/classes/' + classId + '/assignments?skip=' + skip,
+    !!classId && open,
+  );
+  return (
+    <View className="gap-2 rounded-[12px] bg-white p-3">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Chọn bài tập đi kèm"
+        className="flex-row items-center gap-3 min-h-[44px]"
+        onPress={() => setOpen(!open)}
+      >
+        <View className="flex-1 gap-1">
+          <Text className="text-[14px] font-semibold text-ink-primary">
+            {value?.title ?? 'Gắn bài tập đi kèm'}
+          </Text>
+          {!!value && (
+            <Text className="font-sans text-[12px] text-ink-secondary">
+              {value.kind === 'essay' ? 'Tự luận' : 'Kiểm tra'} · Đã gắn bài tập
+            </Text>
+          )}
+        </View>
+        <Text className="text-[22px] text-ink-secondary">{open ? '⌄' : '›'}</Text>
+      </Pressable>
+      {open && (
+        <>
+          <Result query={choices} empty="Chưa có bài tập trong lớp.">
+            {(rows) =>
+              rows.map((row) => (
+                <Button
+                  key={row.id}
+                  label={row.title}
+                  variant="ghost"
+                  onPress={() => {
+                    change(row);
+                    setOpen(false);
+                  }}
+                />
+              ))
+            }
+          </Result>
+          {skip > 0 && (
+            <Button label="Trang trước" variant="soft" onPress={() => setSkip(skip - 50)} />
+          )}
+          {choices.data?.length === 50 && (
+            <Button label="Trang sau" variant="soft" onPress={() => setSkip(skip + 50)} />
+          )}
+          {value && (
+            <Button
+              label="Gỡ bài tập"
+              variant="outline"
+              onPress={() => {
+                change(null);
+                setOpen(false);
+              }}
+            />
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
 function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
   const [title, t] = useState(lesson?.title ?? ''),
     [chapter, ch] = useState(lesson?.chapter.title ?? ''),
@@ -196,6 +285,7 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
     [at, set] = useState(''),
     [order, o] = useState(String(lesson?.order ?? 1));
   const [kind, setKind] = useState(lesson?.kind ?? 'reading');
+  const [assignment, setAssignment] = useState(lesson?.assignment);
   const task = useWrite(
     lesson ? '/lessons/' + lesson.id : '/classes/' + classId + '/lessons',
     () => router.back(),
@@ -205,6 +295,7 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
     title,
     content,
     chapter: lesson ? undefined : chapter,
+    assignmentId: assignment?.id ?? null,
     kind,
     order: Number(order),
   };
@@ -241,6 +332,7 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
         value={content}
         onChangeText={c}
       />
+      <LessonAssignment classId={classId} value={assignment} change={setAssignment} />
       <Schedule value={at} change={set} />
       <Action
         label={at ? 'Hẹn giờ' : 'Đăng bài'}
@@ -253,7 +345,10 @@ function LessonForm({ classId, lesson }: { classId: string; lesson?: Lesson }) {
   );
 }
 export function LessonEditor() {
-  const { classId, id } = useLocalSearchParams<{ classId: string; id?: string }>();
+  const { classId, id } = useLocalSearchParams<{
+    classId: string;
+    id?: string;
+  }>();
   const query = useResource<Lesson>('/lessons/' + id, !!id);
   return (
     <Page title="Soạn bài giảng">
@@ -278,7 +373,11 @@ function openLesson(lesson: Neighbor) {
 }
 
 export function Reading({ format = 'default' }: { format?: 'default' | 'reading' | 'pdf' }) {
-  const { id, fileId, at } = useLocalSearchParams<{ id: string; fileId?: string; at?: string }>();
+  const { id, fileId, at } = useLocalSearchParams<{
+    id: string;
+    fileId?: string;
+    at?: string;
+  }>();
   const teacher = useTeacher();
   const query = useResource<Lesson>('/lessons/' + id, !!id);
   if (teacher)
@@ -335,8 +434,17 @@ function StudentLesson({
   const course = useClass(l.chapter.classId);
   const uid = useAuthStore((s) => s.user?.id);
   const [size, changeSize] = useState(16);
+  const studentName = useAuthStore((s) => s.user?.fullName.trim().split(/\s+/).slice(-2).join(' '));
   const [finished, showFinished] = useState(false);
-  const finish = useWrite('/lessons/' + l.id + '/progress', () => showFinished(true));
+  const outline = useResource<{ completed: number; total: number }>(
+    '/classes/' + l.chapter.classId + '/lessons?outline=true&take=1',
+    finished,
+  );
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const finish = useWrite('/lessons/' + l.id + '/progress', () => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    showFinished(true);
+  });
   const cache = useMutation({
     mutationFn: async () => {
       if (!uid || useAuthStore.getState().user?.id !== uid) throw Error();
@@ -344,6 +452,7 @@ function StudentLesson({
     },
   });
   const reading = format === 'reading';
+  const [failedPdf, setFailedPdf] = useState(false);
   const pdf = format === 'pdf';
   const video = !reading && !pdf;
   const complete = l.progress[0]?.completed || finish.isSuccess;
@@ -376,9 +485,10 @@ function StudentLesson({
               ? 'Trình xem tài liệu'
               : (course.data?.name ?? 'Bài học')
         }
-        options={materials}
+        options={failedPdf ? undefined : materials}
       />
       <ScrollView
+        ref={scroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 20,
@@ -395,7 +505,7 @@ function StudentLesson({
             resume={offset ?? l.progress[0]?.seconds ?? 0}
           />
         )}
-        {!pdf && (
+        {!pdf && !finished && (
           <Text className="text-[12px] uppercase leading-[17px] text-primary">
             {l.chapter.title}
             {reading && ' · Bài đọc'}
@@ -410,6 +520,10 @@ function StudentLesson({
               return file ? (
                 <PdfDocument
                   key={file.id}
+                  lesson={'Bài ' + String(l.order).padStart(2, '0') + ' · ' + l.title}
+                  course={course.data?.name}
+                  onFailure={setFailedPdf}
+                  onBack={() => (router.canGoBack() ? router.back() : list())}
                   title={l.title}
                   file={file}
                   author={course.data?.lecturer.fullName}
@@ -461,151 +575,219 @@ function StudentLesson({
             </Pressable>
           </View>
         )}
-        {complete && <Badge label="✓ Đã học · Tiến độ đã được lưu" tone="success" />}
-        {video && (
+        {!failedPdf && (
           <>
-            <View className="flex-row gap-3">
-              <View className="flex-1">
-                <Button
-                  label="← Bài trước"
-                  variant="outline"
-                  disabled={!previous}
-                  onPress={() => previous && openLesson(previous)}
-                />
-              </View>
-              <View className="flex-1">
-                <Button
-                  label="Bài sau →"
-                  variant="outline"
-                  disabled={!next}
-                  onPress={() => next && openLesson(next)}
-                />
-              </View>
-            </View>
-            <View className="flex-row">
-              {['Mô tả', 'Ghi chú', 'Hỏi đáp', 'Tài liệu'].map((label, i) => (
-                <Pressable
-                  key={label}
-                  accessibilityRole="button"
-                  onPress={[undefined, notes, qa, materials][i]}
-                  className={
-                    i
-                      ? 'h-[39px] flex-1 items-center justify-center border-b border-border'
-                      : 'h-[39px] flex-1 items-center justify-center border-b-[3px] border-primary'
-                  }
-                >
-                  <Text
-                    className={
-                      i
-                        ? 'text-[12px] text-ink-secondary'
-                        : 'text-[12px] font-semibold text-primary'
-                    }
+            {complete && !finished && (
+              <Badge label="✓ Đã học · Tiến độ đã được lưu" tone="success" />
+            )}
+            {video && (
+              <>
+                {!finished && (
+                  <View className="flex-row gap-3">
+                    <View className="flex-1">
+                      <Button
+                        label="← Bài trước"
+                        variant="outline"
+                        disabled={!previous}
+                        onPress={() => previous && openLesson(previous)}
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Button
+                        label="Bài sau →"
+                        variant="outline"
+                        disabled={!next}
+                        onPress={() => next && openLesson(next)}
+                      />
+                    </View>
+                  </View>
+                )}
+                <View className="flex-row">
+                  {['Mô tả', 'Ghi chú', 'Hỏi đáp', 'Tài liệu'].map((label, i) => (
+                    <Pressable
+                      key={label}
+                      accessibilityRole="button"
+                      onPress={[undefined, notes, qa, materials][i]}
+                      className={
+                        i
+                          ? 'h-[39px] flex-1 items-center justify-center border-b border-border'
+                          : 'h-[39px] flex-1 items-center justify-center border-b-[3px] border-primary'
+                      }
+                    >
+                      <Text
+                        className={
+                          i
+                            ? 'text-[12px] text-ink-secondary'
+                            : 'text-[12px] font-semibold text-primary'
+                        }
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {finished ? (
+                  <>
+                    <View className="min-h-[104px] gap-3 rounded-[20px] bg-surface p-4">
+                      <Text
+                        numberOfLines={1}
+                        className="text-[14px] font-semibold leading-5 text-ink-primary"
+                      >
+                        {paragraphs[0]}
+                      </Text>
+                      {paragraphs[1] && (
+                        <Text
+                          numberOfLines={2}
+                          className="font-sans text-[14px] leading-5 text-ink-primary"
+                        >
+                          {paragraphs[1]}
+                        </Text>
+                      )}
+                    </View>
+                    {next && (
+                      <View className="min-h-[84px] gap-3 rounded-[20px] bg-primary-soft p-4">
+                        <Text className="text-[14px] font-semibold leading-5 text-ink-primary">
+                          Tiếp theo · Bài {String(next.order).padStart(2, '0')}
+                        </Text>
+                        <Text className="font-sans text-[14px] leading-5 text-ink-primary">
+                          {next.title} ·{' '}
+                          {next.kind === 'reading'
+                            ? 'Bài đọc'
+                            : next.kind === 'pdf'
+                              ? 'PDF'
+                              : 'Video'}
+                        </Text>
+                      </View>
+                    )}
+                    <Button label="✓ Đã đánh dấu đã học" variant="outline" disabled />
+                  </>
+                ) : (
+                  <View className="gap-3 rounded-[20px] bg-surface p-4">
+                    {paragraphs.map((part, i) => (
+                      <Text
+                        key={i}
+                        className={
+                          paragraphs.length > 1 && i === 0
+                            ? 'text-[18px] font-semibold leading-[22px] text-ink-primary'
+                            : 'text-[14px] leading-5 text-ink-primary'
+                        }
+                      >
+                        {part}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
+            {reading &&
+              paragraphs.map((part, i) => {
+                const caption = i === 2 && illustration.media && part.length < 90;
+                const callout = part.startsWith('> ');
+                const heading = !caption && !callout && part.length < 65 && paragraphs.length > 1;
+                return (
+                  <View
+                    key={i}
+                    className={callout ? 'gap-3 rounded-[20px] bg-primary-soft p-4' : 'gap-5'}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View className="gap-3 rounded-[20px] bg-surface p-4">
-              {paragraphs.map((part, i) => (
-                <Text
-                  key={i}
-                  className={
-                    paragraphs.length > 1 && i === 0
-                      ? 'text-[18px] font-semibold leading-[22px] text-ink-primary'
-                      : 'text-[14px] leading-5 text-ink-primary'
-                  }
-                >
-                  {part}
-                </Text>
-              ))}
-            </View>
-          </>
-        )}
-        {reading &&
-          paragraphs.map((part, i) => {
-            const caption = i === 2 && illustration.media && part.length < 90;
-            const callout = part.startsWith('> ');
-            const heading = !caption && !callout && part.length < 65 && paragraphs.length > 1;
-            return (
-              <View
-                key={i}
-                className={callout ? 'gap-3 rounded-[20px] bg-primary-soft p-4' : 'gap-5'}
-              >
-                <Text
-                  style={{
-                    fontSize: caption ? Math.max(12, size - 4) : heading ? size + 2 : size,
-                    lineHeight: caption ? size + 1 : Math.round(size * 1.45),
-                  }}
-                  className={
-                    caption
-                      ? 'text-ink-secondary'
-                      : heading || callout
-                        ? 'font-semibold text-ink-primary'
-                        : 'text-ink-primary'
-                  }
-                >
-                  {callout ? part.slice(2) : part}
-                </Text>
-                {i === Math.min(1, paragraphs.length - 1) &&
-                  (illustration.media ? (
-                    <Image
-                      accessibilityLabel="Hình minh họa bài đọc"
-                      source={{
-                        uri: illustration.media.uri,
-                        headers:
-                          Platform.OS === 'web'
-                            ? undefined
-                            : { Authorization: 'Bearer ' + illustration.media.token },
+                    <Text
+                      style={{
+                        fontSize: caption ? Math.max(12, size - 4) : heading ? size + 2 : size,
+                        lineHeight: caption ? size + 1 : Math.round(size * 1.45),
                       }}
-                      style={{ width: '100%', height: 164, borderRadius: 20 }}
-                      cachePolicy="none"
-                      contentFit="cover"
-                    />
-                  ) : illustration.error ? (
-                    <Button
-                      variant="ghost"
-                      label="Tải lại hình minh họa"
-                      onPress={illustration.retry}
-                    />
-                  ) : null)}
-              </View>
-            );
-          })}
-        {(!pdf || Platform.OS !== 'web' || (files.data?.length ?? 0) > 1) && (
-          <Attachments
-            kind="lesson"
-            id={l.id}
-            title={l.title}
-            seconds={l.progress[0]?.seconds}
-            editable={false}
-            selectedFile={fileId}
-            mediaType={pdf ? 'application/pdf' : undefined}
-          />
-        )}
-        {reading && Platform.OS !== 'web' && (
-          <>
-            <Button
-              variant="soft"
-              label={cache.isSuccess ? 'Đã lưu bài đọc' : 'Lưu bài đọc ngoại tuyến'}
-              loading={cache.isPending}
-              onPress={() => cache.mutate()}
+                      className={
+                        caption
+                          ? 'text-ink-secondary'
+                          : heading || callout
+                            ? 'font-semibold text-ink-primary'
+                            : 'text-ink-primary'
+                      }
+                    >
+                      {callout ? part.slice(2) : part}
+                    </Text>
+                    {i === Math.min(1, paragraphs.length - 1) &&
+                      (illustration.media ? (
+                        <Image
+                          accessibilityLabel="Hình minh họa bài đọc"
+                          source={{
+                            uri: illustration.media.uri,
+                            headers:
+                              Platform.OS === 'web'
+                                ? undefined
+                                : {
+                                    Authorization: 'Bearer ' + illustration.media.token,
+                                  },
+                          }}
+                          style={{
+                            width: '100%',
+                            height: 164,
+                            borderRadius: 20,
+                          }}
+                          cachePolicy="none"
+                          contentFit="cover"
+                        />
+                      ) : illustration.error ? (
+                        <Button
+                          variant="ghost"
+                          label="Tải lại hình minh họa"
+                          onPress={illustration.retry}
+                        />
+                      ) : null)}
+                  </View>
+                );
+              })}
+            {!finished && (!pdf || Platform.OS !== 'web' || (files.data?.length ?? 0) > 1) && (
+              <Attachments
+                kind="lesson"
+                id={l.id}
+                title={l.title}
+                seconds={l.progress[0]?.seconds}
+                editable={false}
+                selectedFile={fileId}
+                mediaType={pdf ? 'application/pdf' : undefined}
+              />
+            )}
+            {reading && Platform.OS !== 'web' && (
+              <>
+                <Button
+                  variant="soft"
+                  label={cache.isSuccess ? 'Đã lưu bài đọc' : 'Lưu bài đọc ngoại tuyến'}
+                  loading={cache.isPending}
+                  onPress={() => cache.mutate()}
+                />
+                {cache.isError && <Hint>Không thể lưu. Kiểm tra dung lượng và thử lại.</Hint>}
+              </>
+            )}
+            {!video && <Button label="Hỏi đáp" variant="soft" onPress={qa} />}
+            <Action
+              label={complete ? 'Đã học' : 'Đánh dấu đã học'}
+              task={finish}
+              body={{ completed: true }}
+              disabled={complete}
             />
-            {cache.isError && <Hint>Không thể lưu. Kiểm tra dung lượng và thử lại.</Hint>}
+            {!video && <Button variant="soft" label="Ghi chú cá nhân" onPress={notes} />}
           </>
         )}
-        {!video && <Button label="Hỏi đáp" variant="soft" onPress={qa} />}
-        <Action
-          label={complete ? 'Đã học' : 'Đánh dấu đã học'}
-          task={finish}
-          body={{ completed: true }}
-          disabled={complete}
-        />
-        {!video && <Button variant="soft" label="Ghi chú cá nhân" onPress={notes} />}
       </ScrollView>
       <LessonCompleteModal
         visible={finished}
-        lessonTitle={l.title}
+        lessonTitle={'Bài ' + String(l.order).padStart(2, '0') + ' · ' + l.title}
+        studentName={studentName}
+        progress={outline.data}
+        onAssignment={
+          l.assignment
+            ? () => {
+                const task = l.assignment;
+                if (!task) return;
+                showFinished(false);
+                go(
+                  task.kind === 'essay'
+                    ? R.STUDENT_ASSIGNMENTS.ESSAY_DETAIL
+                    : R.STUDENT_ASSIGNMENTS.QUIZ_INTRO,
+                  task.id,
+                );
+              }
+            : undefined
+        }
         onDismiss={() => showFinished(false)}
         onNextLesson={next ? () => openLesson(next) : undefined}
         onBackToList={list}

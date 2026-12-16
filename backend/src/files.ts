@@ -39,11 +39,10 @@ import {
   id,
 } from "./core";
 import { Me } from "./auth";
-import { access } from "./classes";
+import { eligible, access } from "./classes";
 import { room } from "./community";
 import { docx, validateDocx } from "./docx";
 import { loadLesson, visiblePost } from "./content";
-import { eligible } from "./assessments";
 const target = z.strictObject({
   kind: z.enum([
     "lesson",

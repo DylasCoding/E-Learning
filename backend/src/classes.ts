@@ -47,6 +47,20 @@ export function scope(u: Actor): Prisma.ClassWhereInput {
     ? { lecturerId: u.id }
     : { enrollments: { some: { studentId: u.id, status: "active" } } };
 }
+export function eligible(u: Actor): Prisma.AssignmentWhereInput {
+  return {
+    class: scope(u),
+    ...(u.role === "student"
+      ? {
+          published: true,
+          OR: [
+            { targets: { none: {} } },
+            { targets: { some: { studentId: u.id } } },
+          ],
+        }
+      : {}),
+  };
+}
 export async function access(
   tx: Tx,
   u: Actor,

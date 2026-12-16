@@ -599,10 +599,26 @@ test("targeted essay, retry and graded revision", async () => {
   await join(b);
   const add = (data) => api(root + "/assignments", essay(data), x);
   const task = await add({ targetIds: [studentId], published: false });
+  const lesson = { title: "Linked", content: "Read", kind: "reading", chapter: "One",
+    order: 1, publishAt: new Date().toISOString(), assignmentId: task.id };
+  const otherClass = await course(x, true);
+  await api("classes/" + otherClass.id + "/lessons", lesson, x, 404);
+  const linked = await api(root + "/lessons", lesson, x);
+  const lessonPath = "lessons/" + linked.id;
+  await api(lessonPath, { assignmentId: randomUUID() }, x, 404, "PATCH");
+  assert.equal((await api(lessonPath, null, x)).assignment.id, task.id);
+  assert.equal((await api(lessonPath, null, a)).assignment, null);
   const path = "assignments/" + task.id;
   await api(path, null, a, 404);
   await api(path + "/publish", {}, x);
   await api(path, null, b, 404);
+  assert.equal((await api(lessonPath, null, a)).assignment.id, task.id);
+  const otherView = await api(lessonPath, null, b);
+  assert.equal(otherView.assignment, null);
+  assert.equal(otherView.assignmentId, undefined);
+  assert.equal((await api(root + "/lessons", null, b))[0].assignmentId, undefined);
+  await api(lessonPath, { assignmentId: null }, x, 200, "PATCH");
+  assert.equal((await api(lessonPath, null, a)).assignment, null);
   const body = { content: "A", requestId: randomUUID() };
   const submit = () => api(path + "/submissions", body, a);
   const [s, t] = await Promise.all([submit(), submit()]);

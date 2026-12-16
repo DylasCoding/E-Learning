@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post, Param, Query } from "@nestjs/common";
 import { z } from "zod";
-import { access, person, scope } from "./classes";
+import { eligible, access, person, scope } from "./classes";
 import { Me } from "./auth";
 import {
   Actor,
@@ -18,7 +18,6 @@ import {
   check,
 } from "./core";
 import { notify, visiblePost } from "./content";
-import { eligible } from "./assessments";
 export const period = z
   .strictObject({ title: name, startsAt: date, endsAt: date })
   .refine((v) => v.startsAt < v.endsAt);

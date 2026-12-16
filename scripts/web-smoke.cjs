@@ -413,7 +413,7 @@ async function main() {
       finish.click(),
     ]);
     assert.equal(completed.status(), 201);
-    await a.getByText('Hoàn thành bài học!', { exact: true }).waitFor();
+    await a.getByText('Bạn đã hoàn thành bài học!', { exact: true }).waitFor();
     await screenshot(a, 'F030-current');
     await click(a, 'Ở lại bài học');
     await a.reload();
@@ -421,7 +421,7 @@ async function main() {
     await screenshot(a, 'F026-done-current');
     console.log('content published and completed');
     await click(a, 'Ghi chú cá nhân');
-    await a.getByText('Chưa có ghi chú nào', { exact: true }).waitFor();
+    await a.getByText('Bạn chưa có ghi chú', { exact: true }).waitFor();
     await screenshot(a, 'F028-empty-current');
     await click(a, 'Tạo ghi chú đầu tiên');
     await fill(a, 'Ghi lại ý chính hoặc câu hỏi cần xem lại...', 'Review note');
@@ -437,7 +437,7 @@ async function main() {
     await a.getByText('Edited review note', { exact: true }).waitFor();
     await screenshot(a, 'F028-current');
     await a.getByRole('button', { name: 'Xóa ghi chú' }).click();
-    await a.getByText('Chưa có ghi chú nào', { exact: true }).waitFor();
+    await a.getByText('Bạn chưa có ghi chú', { exact: true }).waitFor();
     console.log('private notes saved, reloaded, edited and deleted');
     if (evidence) {
       const lessonId = new URL(a.url()).pathname.split('/').pop();

@@ -206,6 +206,8 @@ model Chapter {
 }
 
 model Lesson {
+  assignmentId String?
+  assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   questions Question[]
   notes     Note[]
   progress  Progress[]
@@ -265,6 +267,7 @@ model Notification {
 }
 
 model Assignment {
+  lessons Lesson[]
   essayDrafts     EssayDraft[]
   attempts        Attempt[]
   submissions     Submission[]

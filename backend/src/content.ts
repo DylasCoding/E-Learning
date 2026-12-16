@@ -9,7 +9,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { access, person, scope } from "./classes";
+import { access, eligible, person, scope } from "./classes";
 import { Me } from "./auth";
 import {
   Actor,
@@ -37,12 +37,13 @@ const announcement = z.strictObject({
   publishAt: date.optional(),
 });
 const lesson = z.strictObject({
+  assignmentId: id.nullable().optional(),
   title: name,
   chapter: name,
   order: z.number().int().min(1).max(9999),
   kind: z.enum(["reading", "pdf", "video"]),
   content: text,
-  publishAt: date.nullable().default(null),
+  publishAt: date.nullable().optional(),
 });
 const seconds = z.number().int().min(0).max(86400);
 const note = z.strictObject({ seconds, content: text.max(1000) });
@@ -338,6 +339,7 @@ export class Content {
     }
     return this.db.lesson.findMany({
       where: { chapter: { classId }, ...visible(u) },
+      omit: { assignmentId: u.role === "student" },
       include: { chapter: true, progress: { where: { studentId: u.id } } },
       orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
       ...pagination,
@@ -351,6 +353,13 @@ export class Content {
     return this.db.$transaction(async (tx) => {
       await access(tx, u, classId, true, true);
       const { chapter, ...data } = parse(lesson, body);
+      if (data.assignmentId)
+        found(
+          await tx.assignment.findFirst({
+            where: { classId, id: data.assignmentId },
+            select: { id: true },
+          }),
+        );
       const parent = await tx.chapter.upsert({
         where: { classId_title: { classId, title: chapter } },
         create: { classId, title: chapter },
@@ -383,6 +392,13 @@ export class Content {
     const data = parse(lesson.omit({ chapter: true }).partial(), body);
     return this.db.$transaction(async (tx) => {
       const old = await loadLesson(tx, u, id, true);
+      if (data.assignmentId)
+        found(
+          await tx.assignment.findFirst({
+            where: { classId: old.chapter.classId, id: data.assignmentId },
+            select: { id: true },
+          }),
+        );
       const publishAt =
         data.publishAt === undefined ? old.publishAt : data.publishAt;
       const due = !!publishAt && publishAt <= new Date();
@@ -402,7 +418,17 @@ export class Content {
     });
   }
   @Get("lessons/:id") async read(@Me() u: Actor, @Param("id") id: string) {
-    const l = await loadLesson(this.db, u, id);
+    const { assignmentId, ...l } = await loadLesson(this.db, u, id);
+    const assignment = assignmentId
+      ? await this.db.assignment.findFirst({
+          where: {
+            id: assignmentId,
+            classId: l.chapter.classId,
+            ...eligible(u),
+          },
+          select: { id: true, kind: true, title: true },
+        })
+      : null;
     const where = { lessonId: id, studentId: u.id };
     const order = await this.db.lesson.findMany({
       where: {
@@ -410,11 +436,12 @@ export class Content {
         ...visible(u),
       },
       orderBy: [{ chapter: { title: "asc" } }, { order: "asc" }, { id: "asc" }],
-      select: { id: true, kind: true },
+      select: { id: true, kind: true, title: true, order: true },
     });
     const index = order.findIndex((row) => row.id === id);
     return {
       ...l,
+      assignment,
       previous: index > 0 ? order[index - 1] : null,
       next: index >= 0 ? (order[index + 1] ?? null) : null,
       progress: await this.db.progress.findMany({ where }),
