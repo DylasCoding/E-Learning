@@ -395,6 +395,18 @@ test("visibility, notes, progress and archive", async () => {
     ...input, chapter: "First", order: 2, kind: "video", publishAt: future,
   }, x);
   assert.equal((await api(path, null, a)).next, null);
+  const preview=outline+"&preview="+l.id;
+  await api(preview,null,a,403);
+  const previewRows=await api(preview,null,x);
+  assert.equal(previewRows.rows.length,1);
+  assert.equal(previewRows.chapters[0]._count.lessons,1);
+  await api(path+"/preview-notes",{seconds:5,content:"Preview"},a,403);
+  const privateNote=await api(path+"/preview-notes",{seconds:5,content:"Preview"},x);
+  assert.equal((await api(path,null,a)).notes.length,0);
+  assert.equal((await api(path,null,x)).notes[0].id,privateNote.id);
+  await api("notes/"+privateNote.id,null,a,404,"DELETE");
+  await api("notes/"+privateNote.id,null,x,200,"DELETE");
+  await api(path+"/progress",{completed:true},x,403);
   await api("lessons/" + next.id, { publishAt: new Date().toISOString() }, x, 200, "PATCH");
   assert.equal((await api(path, null, a)).next.id, next.id);
   assert.equal((await api("lessons/" + next.id, null, a)).previous.id, l.id);

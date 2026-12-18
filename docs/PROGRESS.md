@@ -2,11 +2,11 @@
 
 Baseline 3d61beb, main, 2026-12-15 Asia/Ho_Chi_Minh. Local branch codex/nethoc-fullstack. FULLSTACK_PLAN.md absent from history. The untracked NETHOC_IMPLEMENTATION_PLAN.md matches that commit and supplies P9–13. CONTEXT paths and passing claims describe the previous workstation only.
 
-## Current status · 2026-12-16 · Phase 14
+## Current status · 2026-12-18 · Phase 14
 
-**Current · Phase 14, 2026-12-16.** M7 F063–066 web tested. 168/254 paired, 86 pending. All 254 originals local. Full pixel and interaction acceptance pending.
+**Current · Phase 14, 2026-12-18.** M7 F063–067 web tested. 169/254 paired, 85 pending. All 254 originals local. Pixel and interaction acceptance pending.
 
-**Next** · F067 lecturer preview 759:21836 with private media and notes, then F068 library 21875, 21952, 22022. Reuse lessonManagementFixtures, --editor/--upload/--publish. Finish M7 integration before broader checks. Earlier M1 permissions, M3 offline, M4 materials, F082, visual differences, cloud and native gates remain.
+**Next** · Refine F067 using a dedicated 20-minute QA clip from assets/figma/lesson-preview-video.png, separate from the F065 caption fixture. Then F068 library 759:21875, 21952, 22022. Verify private file handling and reuse with F064, then M7 integration. Keep M1 and M3 device gaps and earlier visual deltas open.
 
 ## Full-stack release gates · Phases 9–13
 
@@ -270,3 +270,9 @@ python scripts/compare-figma.py now pairs 159. Three previously captured web sta
 ## Phase 14 · M7 F066 publish and schedule
 - Applied migration 021 locally. Atomic lecturer publication checks all classes, locks in stable order and guards stale versions. Independent copies share only immutable file bytes. Scope tickets to each lesson and retain bytes until the final ready reference goes away. Suppression applies to immediate and scheduled notifications. Restored explicit return to draft in editor settings.
 - PASS backend build/lint and node --test --test-name-pattern="private object intent|authenticated realtime|visibility, notes" test/api.test.cjs 3/3 after fixing the transaction result type, node scripts/openapi.cjs 94 paths. Checked foreign classes, stale replay, files after source deletion and target-only authorization. PASS frontend npm run lint, npx tsc --noEmit, Expo web export, node scripts/visual-fixtures.cjs --editor and --publish. Immediate and two-group scheduled publishing, invalid dates, notification control and reverting to draft verified. python scripts/compare-figma.py F066 6.55%, success 5.16%. Logs publish.log and publish-ui.log. No production or device checks.
+
+## Phase 14 · M7 F067 lecturer preview · December 18 checkpoint
+
+- The lecturer can preview the current draft alongside published lessons, play, seek, change speed, manage personal timestamped notes and open materials or questions. Returning to management leaves student progress untouched. Fixed React Native Web click coordinates and added an explicit materials close action after failed seek and dismissal checks.
+- PASS backend build, lint, node --test --test-name-pattern="visibility, notes" test/api.test.cjs (1/1) and node scripts/openapi.cjs (95 paths). PASS frontend npm run lint, npx tsc --noEmit, npx expo export --platform web --max-workers 3 and node scripts/visual-fixtures.cjs with --preview, --editor and --lesson-states individually. Local logs under backend/.local/phase14 include preview.log and preview-ui.log. The updated two-user smoke still needs the M7 integration run.
+- python scripts/compare-figma.py paired 169 frames. F067 differs on 25.41% of pixels. Playback fixture, text and system bars still differ. No native rebuild or release acceptance.

@@ -1,4 +1,4 @@
-import { Reading } from '@/features/classes';
+import { LessonPreview } from '@/features/lessons/components/LessonPreview';
 import { APP_CONFIG } from '@/constants/config';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,7 +25,7 @@ interface PreviewNote {
  * F067 — Xem trước bài giảng như sinh viên khớp Figma frame
  */
 export default function LessonStudentPreviewScreen() {
-  return APP_CONFIG.useMockApi ? <DemoScreen /> : <Reading />;
+  return APP_CONFIG.useMockApi ? <DemoScreen /> : <LessonPreview />;
 }
 function DemoScreen() {
   const { title, chapter, courseName } = useLocalSearchParams<{

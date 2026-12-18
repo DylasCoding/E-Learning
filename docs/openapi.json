@@ -2735,6 +2735,46 @@
         }
       }
     },
+    "/v1/lessons/{id}/preview-notes": {
+      "post": {
+        "operationId": "post_v1_lessons_id_preview_notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful JSON response"
+          },
+          "default": {
+            "description": "Error with success=false, code and message"
+          }
+        },
+        "tags": [
+          "Content"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/notes/{id}": {
       "patch": {
         "operationId": "patch_v1_notes_id",

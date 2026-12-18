@@ -21,13 +21,13 @@ export function PdfDocument({
   course?: string;
   lesson: string;
   onBack: () => void;
-  onFailure: (failed: boolean) => void;
+  onFailure?: (failed: boolean) => void;
 }) {
   const { media, error, retry } = useLessonMedia(file.id);
   const [failed, fail] = useState(false);
   useEffect(() => {
-    onFailure(error || failed);
-    return () => onFailure(false);
+    onFailure?.(error || failed);
+    return () => onFailure?.(false);
   }, [error, failed, onFailure]);
   const [pages, setPages] = useState(0);
   const [page, select] = useState(1);

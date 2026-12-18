@@ -2,7 +2,7 @@
 
 ## Reference and evidence
 
-**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 168 app captures to 168 Figma originals. 86 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
+**December 16 recovery** · All 254 source PNGs have been retrieved. [Source checksums](FIGMA_REFERENCES.csv) are the recorded Figma node IDs, decoded dimensions and SHA-256 hashes. Earlier notes on 403 responses, partial source coverage and plan limits are historical. The latest gallery matches 169 app captures to 169 Figma originals. 85 states still need mapped app captures. Pixel acceptance and interaction acceptance remain open. Counts by module are in the reference recovery table below.
 
 The official Figma connector now reads **UI (Fixed Test)**, node `567:14855`. It supersedes the initial 403 from the web and embed clients. The frame inventory below uses the live canvas. The [interaction inventory](FIGMA_INTERACTIONS.csv) records 1,262 occurrences including repeated component actions, with 904 navigations, 266 back actions, 32 overlay opens, 26 closes, two external URLs, one NONE and 31 UNSUPPORTED. Those 31 require inspection in the prototype. The connector also returned UNSUPPORTED for a detailed sample at 759:19693. Runtime interaction acceptance remains open. [Figma source](https://www.figma.com/design/soCqX3gkgZKJEyd53C6yIn/Project-E-Learning?node-id=567-14855)
 
@@ -74,7 +74,7 @@ The secondary reference is commit `3d61beb811032ee30eb88243ab89e43ca084758e`. Th
 | F063–068 | `(lecturer)/lessons/create.tsx` | local / child UI · local / read | LessonEditor | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F068 · F068-D | `(lecturer)/lessons/library.tsx` | F068 (Thư viện tài liệu: Mặc định & Rỗng) + F068-D (Chi tiết tài liệu) | Library | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F063 | `(lecturer)/lessons/manage.tsx` | useMockDbStore · local / read | Library | Restored the class selector, chapters, item badges and options using server data. Chapter creation uses the existing lesson form. Reorder and deletion controls in the prototype still need a supported real flow. | Chrome opened the manager and published a lesson. |
-| F067 | `(lecturer)/lessons/preview.tsx` | F067 — Xem trước bài giảng như sinh viên | Reading | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
+| F067 | `(lecturer)/lessons/preview.tsx` | F067 — Xem trước bài giảng như sinh viên | LessonPreview | Different clip, lecturer metadata, document count and system bars. Match test media and remeasure. | Web flow passed, pixel review open. |
 | F066 · F066-S | `(lecturer)/lessons/publish.tsx` | F066 (BottomSheet Đăng & hẹn giờ) & F066-S (Đã hẹn giờ / Đã đăng bài giảng thành công) | LessonEditor | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F065 · 759:21711, 759:21722 | `(lecturer)/lessons/upload.tsx` | local / child UI · local / read | LessonEditor | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
 | F083 · 759:23196 | `(lecturer)/reports/[id].tsx` | local / child UI · local / read | LearningView report | Compare rendering and reachability through real navigation. Shared components may differ. | Unchanged route source. Visual and interaction checks pending. |
@@ -510,7 +510,7 @@ The 129 original source images were retained. The other 125 were retrieved from 
 | 4 | 34 | 34 |
 | 5 | 12 | 12 |
 | 6 | 26 | 26 |
-| 7 | 9 | 13 |
+| 7 | 10 | 13 |
 | 8 | 1 | 24 |
 | 9 | 3 | 9 |
 | 10 | 1 | 25 |
@@ -646,3 +646,8 @@ Web run --lesson-states, 390×844. Unmasked comparisons. Still need native offli
 
 - 759:21797 and 759:21991, (lecturer)/lessons/publish.tsx. Restored publication sheet, class checkboxes, timing controls, notification toggle and success summary around an atomic API. Immediate single-group posting verified in --editor. --publish checked 60 + 58 students, invalid calendar date, 07:00 Vietnam schedule, server persistence in both classes, return to management and reverting the original to draft.
 - Unmasked 390×844 differences F066 6.55%, F066-S 5.16%. Reference uses a past date, different video, title prefix and system bars. QA uses 2099 and real 12-minute media. F064 refreshed to 5.88% each following duration support. Next F067 759:21836 and F068 variants. Native, interaction and pixel gates remain open.
+
+## F067 · 759:21836 · December 18 checkpoint
+
+- 390 × 844 lecturer preview replaces the generic reading screen in API mode. The --preview run opened a draft from management and checked the filtered outline, playback, pause, seek, speed, note persistence after reload, deletion, materials dismissal and completion to the same class. No progress request or lecturer progress row. --editor covered preview and back. Still check the edit link and device behavior.
+- fixture/F067-current.png against figma/759-21836.png in backend/.local/phase14 shows 25.41% changed. The QA video has captions and lasts 12 minutes. Figma uses a different 20-minute lecture with two materials. Reuse the existing chalkboard asset for a separate test clip, then compare without masking. Keep production media private and dynamic. F068 selected, empty and detail remain unpaired.

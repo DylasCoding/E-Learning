@@ -378,11 +378,19 @@ export class Content {
     @Query() q: unknown,
   ) {
     await access(this.db, u, classId);
-    const { outline, ...pagination } = parse(
-      z.strictObject({ ...page, outline: z.literal("true").optional() }),
+    const { outline, preview, ...pagination } = parse(
+      z.strictObject({
+        ...page,
+        outline: z.literal("true").optional(),
+        preview: id.optional(),
+      }),
       q,
     );
+    if (preview) requireRole(u, "lecturer");
     if (outline && u.role === "lecturer") {
+      const filter = preview
+        ? { OR: [{ id: preview }, { publishAt: { lte: new Date() } }] }
+        : {};
       const [chapters, rows] = await this.db.$transaction(
         [
           this.db.chapter.findMany({
@@ -391,11 +399,11 @@ export class Content {
             select: {
               id: true,
               title: true,
-              _count: { select: { lessons: true } },
+              _count: { select: { lessons: { where: filter } } },
             },
           }),
           this.db.lesson.findMany({
-            where: { chapter: { classId, class: scope(u) } },
+            where: { chapter: { classId, class: scope(u) }, ...filter },
             orderBy: lessonOrder,
             ...pagination,
             select: {
@@ -827,6 +835,18 @@ export class Content {
     @Body() body: unknown,
   ) {
     requireRole(u, "student");
+    return this.addPrivateNote(u, lessonId, body);
+  }
+  @Post("lessons/:id/preview-notes")
+  previewNote(
+    @Me() u: Actor,
+    @Param("id") lessonId: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(u, "lecturer");
+    return this.addPrivateNote(u, lessonId, body);
+  }
+  private addPrivateNote(u: Actor, lessonId: string, body: unknown) {
     return this.db.$transaction(async (tx) => {
       await loadLesson(tx, u, lessonId, true);
       return tx.note.create({

@@ -333,6 +333,7 @@ async function main() {
     await x.getByText('01. Intro', { exact: true }).waitFor();
     await screenshot(x, 'F063-current');
     await click(x, '01. Intro');
+    await button(x, 'Tài liệu bài giảng');
     const pick = x.waitForEvent('filechooser');
     await click(x, 'Đính kèm tệp');
     await (await pick).setFiles('assets/images/favicon.png');
@@ -724,6 +725,7 @@ async function main() {
       await p.goto(space);
       await button(p, p === x ? 'Bài giảng' : 'Bài học');
       await click(p, p === x ? '01. Intro' : 'Intro');
+      if (p === x) await button(p, 'Tài liệu bài giảng');
       await button(p, 'Hỏi đáp');
       if (p === a) {
         await fill(p, 'Đặt câu hỏi', 'Which chapter?');

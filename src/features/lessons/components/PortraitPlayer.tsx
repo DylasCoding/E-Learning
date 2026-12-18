@@ -3,7 +3,7 @@ import { useEvent, useEventListener } from 'expo';
 import { useIsFocused } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { CircleAlert, Pause, Play } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { Badge, Button } from '@/components/ui';
 import type { Meta } from '@/components/ui/Attachments';
@@ -19,8 +19,10 @@ function clock(seconds: number) {
     .join(':');
 }
 
+type Preview = { chapter: string; toggle: React.RefObject<(() => void) | null> };
 type Position = React.RefObject<number | undefined>;
 export function PortraitPlayer({
+  preview,
   id,
   resume,
   position,
@@ -30,6 +32,7 @@ export function PortraitPlayer({
   resume: number;
   position: Position;
   onDuration: (duration: number) => void;
+  preview?: Preview;
 }) {
   const list = useResource<Meta[]>('/files/lesson/' + id + '/list');
   const file = list.data?.find((item) => item.mime === 'video/mp4');
@@ -42,6 +45,7 @@ export function PortraitPlayer({
   if (!media || failed) return <MediaState failed={failed} retry={reload} />;
   return (
     <Player
+      preview={preview}
       captionId={file?.captionName ? file.id : undefined}
       key={media.uri}
       id={id}
@@ -78,6 +82,7 @@ function MediaState({ failed, retry }: { failed: boolean; retry: () => void }) {
 }
 
 function Player({
+  preview,
   captionId,
   media,
   position: currentRef,
@@ -88,6 +93,7 @@ function Player({
 }: {
   position: Position;
   onDuration: (duration: number) => void;
+  preview?: Preview;
   captionId?: string;
   media: { uri: string; token: string | null };
   id: string;
@@ -116,13 +122,14 @@ function Player({
   const [ended, setEnded] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const save = useCallback(() => {
+    if (preview) return;
     const seconds = Math.floor(player.currentTime);
     if (!Number.isFinite(seconds) || seconds < 0) return;
     void apiClient
       .post('/lessons/' + id + '/progress', { seconds })
       .then(() => setSaveError(false))
       .catch(() => setSaveError(true));
-  }, [player, id]);
+  }, [player, id, preview]);
   useEventListener(player, 'playToEnd', () => {
     setEnded(true);
     save();
@@ -134,10 +141,10 @@ function Player({
     if (resume > 0 && resume < duration) player.seekBy(resume);
   }, [player, duration, resume, onDuration]);
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || preview) return;
     const interval = setInterval(save, 15000);
     return () => clearInterval(interval);
-  }, [isPlaying, save]);
+  }, [isPlaying, save, preview]);
   const focused = useIsFocused();
   useEffect(() => {
     if (!focused && isPlaying) {
@@ -145,8 +152,7 @@ function Player({
       save();
     }
   }, [focused, isPlaying, player, save]);
-  if (status === 'error') return <MediaState failed retry={retry} />;
-  const toggle = () => {
+  const toggle = useCallback(() => {
     if (isPlaying) {
       player.pause();
       save();
@@ -154,17 +160,25 @@ function Player({
       setEnded(false);
       player.replay();
     } else player.play();
-  };
+  }, [isPlaying, player, save, ended]);
+  useImperativeHandle(preview?.toggle, () => toggle, [toggle]);
+  if (status === 'error') return <MediaState failed retry={retry} />;
   const resolution = player.videoTrack?.size.height;
   return (
     <>
-      <View className="aspect-video overflow-hidden bg-[#0f172a]">
+      <View
+        className={
+          preview
+            ? 'h-[180px] overflow-hidden bg-black'
+            : 'aspect-video overflow-hidden bg-[#0f172a]'
+        }
+      >
         <VideoView
           player={player}
           style={{ width: '100%', height: '100%' }}
           playsInline
           nativeControls={false}
-          contentFit="contain"
+          contentFit={preview ? 'cover' : 'contain'}
         />
         <Pressable
           accessibilityRole="button"
@@ -191,8 +205,13 @@ function Player({
             player.seekBy(e.nativeEvent.actionName === 'increment' ? 10 : -10)
           }
           onPress={(e) => {
-            const x = e.nativeEvent.locationX;
-            if (width.current && duration) {
+            // React Native Web forwards the browser click instead of a responder event.
+            const event = e.nativeEvent;
+            const x =
+              'offsetX' in event && typeof event.offsetX === 'number'
+                ? event.offsetX
+                : event.locationX;
+            if (Number.isFinite(x) && width.current && duration) {
               setEnded(false);
               player.seekBy(
                 Math.max(0, Math.min(1, x / width.current)) * duration - player.currentTime,
@@ -217,39 +236,57 @@ function Player({
           </View>
         </Pressable>
       </View>
-      <View className="min-h-[25px] flex-row items-center justify-between">
-        <Badge label={isPlaying ? 'Đang phát' : 'Tạm dừng'} tone="primary" />
-        {isPlaying && (
-          <Pressable hitSlop={10} onPress={toggle} className="flex-row items-center gap-1">
-            <Pause color="#2563eb" size={14} />
-            <Text className="text-[12px] text-primary">Tạm dừng</Text>
-          </Pressable>
-        )}
-        <View className="flex-row gap-2">
+      {preview ? (
+        <View className="flex-row items-center px-5 pt-3.5 gap-3">
+          <Text className="flex-1 text-[12px] leading-[17px] uppercase font-semibold text-primary">
+            {preview.chapter}
+          </Text>
           <Pressable
-            hitSlop={8}
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Tốc độ phát"
             onPress={() => changeSpeed(player)}
           >
-            <Text className="text-[12px] text-primary">{rate}×</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Toàn màn hình"
-            hitSlop={8}
-            onPress={() =>
-              go(ROUTES.STUDENT_LESSONS.VIDEO_LANDSCAPE, id, {
-                at: String(Math.floor(player.currentTime)),
-              })
-            }
-          >
-            <Text className="text-[12px] text-primary">
-              {resolution ? '· ' + resolution + 'p ' : ''}↗
+            <Text className="text-[12px] leading-[17px] font-semibold text-ink-secondary">
+              {rate}×
             </Text>
           </Pressable>
         </View>
-      </View>
+      ) : (
+        <View className="min-h-[25px] flex-row items-center justify-between">
+          <Badge label={isPlaying ? 'Đang phát' : 'Tạm dừng'} tone="primary" />
+          {isPlaying && (
+            <Pressable hitSlop={10} onPress={toggle} className="flex-row items-center gap-1">
+              <Pause color="#2563eb" size={14} />
+              <Text className="text-[12px] text-primary">Tạm dừng</Text>
+            </Pressable>
+          )}
+          <View className="flex-row gap-2">
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Tốc độ phát"
+              onPress={() => changeSpeed(player)}
+            >
+              <Text className="text-[12px] text-primary">{rate}×</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Toàn màn hình"
+              hitSlop={8}
+              onPress={() =>
+                go(ROUTES.STUDENT_LESSONS.VIDEO_LANDSCAPE, id, {
+                  at: String(Math.floor(player.currentTime)),
+                })
+              }
+            >
+              <Text className="text-[12px] text-primary">
+                {resolution ? '· ' + resolution + 'p ' : ''}↗
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
       {saveError && (
         <Button variant="ghost" label="Chưa lưu được tiến độ · Thử lại" onPress={save} />
       )}

@@ -599,7 +599,7 @@ async function main() {
   let browser;
   try {
     await app.listen(3049, '127.0.0.1');
-    const focused = ['--publish','--captions','--upload','--editor','--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
+    const focused = ['--preview','--publish','--captions','--upload','--editor','--management', '--grades', '--lecturer', '--board', '--roster', '--invitations', '--teaching', '--announcements', '--classes'].some((flag) => process.argv.includes(flag));
     const fixture = focused ? null : await fixtures(app.get(Db));
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
     const base = process.env.WEB_ORIGIN;
@@ -1185,6 +1185,65 @@ async function main() {
       await page.waitForURL(url => url.pathname.endsWith('/' + rows[0].id));
       await page.setViewportSize({ width: 390, height: 844 });
     }
+    async function preview(){
+      const db=app.get(Db);
+      const {teacher,course,lessons}=await lessonManagementFixtures(db);
+      const draft=lessons[2];
+      const where={lessonId:draft.id,studentId:teacher.id};
+      const note='Xem lại phần định nghĩa';
+      await db.note.deleteMany({where:{...where,content:note}});
+      await page.context().clearCookies();
+      await login(teacher);
+      if(!await db.attachment.count({where:{kind:'lesson',resourceId:draft.id,status:'ready',mime:'video/mp4'}})){
+        await page.goto(base+'/lessons/create?id='+draft.id);
+        await button('Tải lên nội dung');
+        const chooser=page.waitForEvent('filechooser');
+        await button('Từ thiết bị');
+        await (await chooser).setFiles('test/portrait-lesson.mp4');
+        await exact('Tải lên hoàn tất').waitFor();
+      }
+      const progress=[];
+      const observe=r=>{if(r.url().endsWith('/progress'))progress.push(r.url())};
+      page.on('request',observe);
+      await page.goto(base+'/lessons/manage?classId='+course.id);
+      await exact('03. '+draft.title).click();
+      await exact('Bài giảng (2)').waitFor();
+      await exact('12 phút · Bản xem trước').waitFor();
+      await button('Xem trước '+draft.title);
+      await button('Tạm dừng video');
+      await page.getByLabel('Tua video').click({position:{x:73,y:16}});
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('video')).some(v=>v.currentTime>133&&v.currentTime<136));
+      await page.getByText(/^02:1[34] \/ 12:00$/).waitFor();
+      await capture('F067','Đang xem trước');
+      await button('Tốc độ phát');
+      await exact('1.25×').waitFor();
+      await exact('Ghi chú (0)').click();
+      await page.getByLabel('Ghi chú xem trước',{exact:true}).fill(note);
+      await button('Thêm ghi chú');
+      await exact('Ghi chú (1)').waitFor();
+      await page.reload();
+      await exact('Ghi chú (1)').click();
+      await exact(note).waitFor();
+      await button('Xóa ghi chú');
+      await exact('Ghi chú (0)').waitFor();
+      await button('Tài liệu bài giảng');
+      await exact('Đính kèm tệp').waitFor();
+      await button('Đóng tài liệu');
+      await exact('Đính kèm tệp').waitFor({state:'hidden'});
+      await button('Hoàn thành & học tiếp →');
+      await page.waitForURL(u=>u.pathname==='/lessons/manage'&&u.searchParams.get('classId')===course.id);
+      page.off('request',observe);
+      assert.deepEqual(progress,[]);
+      assert.equal(await db.progress.count({where}),0);
+      assert.equal(await db.note.count({where}),0);
+      console.log('PASS F067 playback, speed, private notes after reload, attachments, return without progress');
+      await page.context().clearCookies();
+    }
+    if(process.argv.includes('--preview')){
+      await preview();
+      assert.deepEqual(errors,[]);
+      return;
+    }
     async function publication(){
       const db=app.get(Db);
       const {teacher,course,courses,lessons}=await lessonManagementFixtures(db);
@@ -1364,6 +1423,7 @@ async function main() {
       const filename='Dinh_nghia_dao_ham.mp4';
       if(!await db.attachment.findFirst({where:{resourceId:draft.id,kind:'lesson',status:'ready',mime:'video/mp4'}})){
         await page.goto(base+'/lessons/preview?id='+draft.id);
+        await button('Tài liệu bài giảng');
         const choose=page.waitForEvent('filechooser');
         await button('Đính kèm tệp');
         const response=page.waitForResponse(r=>r.url().endsWith('/bytes')&&r.request().method()==='POST');
@@ -1849,7 +1909,7 @@ async function main() {
       ]) {
         if (!missing) continue;
         await page.goto(base + '/lessons/preview?id=' + lesson.id);
-        await exact(lesson.title).waitFor();
+        await button('Tài liệu bài giảng');
         await attach(0, lesson.kind);
         assert.ok(await fileReady(lesson.id));
       }
@@ -2356,6 +2416,7 @@ async function main() {
     await editor();
     await lessonUpload();
     await publication();
+    await preview();
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();
