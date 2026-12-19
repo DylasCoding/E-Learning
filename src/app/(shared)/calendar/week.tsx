@@ -132,9 +132,11 @@ export default function WeeklyTimetableScreen() {
                       active ? 'bg-[#bfdbfe]/60' : 'bg-[#dbeafe]'
                     }`}>
                     <Text
-                      className="text-[11px] font-bold"
+                      className="text-[10px] font-bold"
                       style={{ color: first.dotColor }}
-                      numberOfLines={1}>
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}>
                       {first.classCode}
                     </Text>
                     <Text className="text-[10px] font-medium text-[#0f172a]">{first.startTime}</Text>
@@ -161,7 +163,9 @@ export default function WeeklyTimetableScreen() {
         {/* Legend */}
         {weekCodes.size > 0 ? (
           <Text className="px-1 text-[12px] leading-[18px] text-[#475569]">
-            {[...weekCodes].map(([code, label]) => `${code}: ${label}`).join(' · ')}
+            {[...weekCodes]
+              .map(([code, label]) => (label.startsWith(code) ? label : `${code}: ${label}`))
+              .join(' · ')}
           </Text>
         ) : null}
 

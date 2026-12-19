@@ -51,7 +51,11 @@ export default function MonthCalendarScreen() {
       if (!seen.has(key))
         seen.set(key, {
           color: ev.dotColor,
-          label: ev.classId ? `${ev.classCode} · ${ev.classLabel}` : 'Lịch cá nhân',
+          label: !ev.classId
+            ? 'Lịch cá nhân'
+            : ev.classLabel.startsWith(ev.classCode)
+              ? ev.classLabel
+              : `${ev.classCode} · ${ev.classLabel}`,
         });
     }
     return [...seen.values()];
