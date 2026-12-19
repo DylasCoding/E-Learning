@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -5,60 +6,183 @@ import {
   Check,
   CheckCircle2,
   CloudUpload,
+  FileText,
   Globe,
   Plus,
   Video,
-  X,
 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { NetHocColors } from '@/constants/theme';
+
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
+import { NetHocColors } from '@/constants/theme';
+import {
+  attachCaptions,
+  createDraftLesson,
+  uploadLessonContent,
+  type LessonKind,
+  type PickedLessonFile,
+} from '@/features/lessons/services/lessonUpload';
+import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
-const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-type UploadState = 'uploading' | 'error' | 'done';
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const MAX_BYTES = 500 * 1024 * 1024;
+const ACCEPT: Record<LessonKind, string[]> = {
+  video: ['video/mp4'],
+  pdf: ['application/pdf'],
+  reading: ['application/pdf', DOCX],
+};
+const ACCEPT_LABEL: Record<LessonKind, string> = {
+  video: 'Video MP4 · Tối đa 500 MB',
+  pdf: 'Tệp PDF · Tối đa 500 MB',
+  reading: 'PDF hoặc DOCX · DOCX tối đa 32 MB',
+};
 
+type UploadState = 'idle' | 'uploading' | 'error' | 'done';
+
+const mb = (bytes?: number) =>
+  bytes ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB` : '';
+
+/** Guesses the MIME type when the picker does not report one (some Android providers). */
+function mimeOf(asset: DocumentPicker.DocumentPickerAsset) {
+  if (asset.mimeType) return asset.mimeType;
+  const name = asset.name.toLowerCase();
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  if (name.endsWith('.mp4')) return 'video/mp4';
+  if (name.endsWith('.docx')) return DOCX;
+  return '';
+}
+
+/**
+ * F065 — Tải lên nội dung bài giảng. Picks a real file, creates the lesson as a hidden draft
+ * and uploads the file to it; "Dùng tệp này" continues to publishing.
+ */
 export default function LecturerLessonUploadScreen() {
-  const { classId, title, type } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     classId?: string;
     title?: string;
     type?: string;
+    description?: string;
+    chapter?: string;
   }>();
+  const kind: LessonKind = params.type === 'pdf' || params.type === 'reading' ? params.type : 'video';
   const showToast = useToastStore((s) => s.show);
+  const classes = useMockDbStore((s) => s.classes);
+  const lessons = useMockDbStore((s) => s.lessons);
 
-  const [uploadState, setUploadState] = useState<UploadState>('uploading');
-  const [progress, setProgress] = useState(64);
-  const [displayName, setDisplayName] = useState(title || 'Định nghĩa đạo hàm');
-  const [hasSubtitle, setHasSubtitle] = useState(false);
+  const cls = classes.find((c) => c.id === params.classId) ?? classes[0];
+  const classLessons = useMemo(
+    () => lessons.filter((l) => l.classId === cls?.id),
+    [lessons, cls?.id]
+  );
 
-  // F065 prototype AFTER_DELAY: 64% -> 100% done smoothly
-  useEffect(() => {
-    if (uploadState !== 'uploading') return;
-    const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(timer);
-          setUploadState('done');
-          setHasSubtitle(true);
-          return 100;
-        }
-        return Math.min(100, prev + 12);
-      });
-    }, 900);
-    return () => clearInterval(timer);
-  }, [uploadState]);
+  const [picked, setPicked] = useState<PickedLessonFile | null>(null);
+  const [uploadState, setUploadState] = useState<UploadState>('idle');
+  const [progress, setProgress] = useState(0);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [displayName, setDisplayName] = useState(params.title || 'Bài giảng mới');
+  const [fileId, setFileId] = useState<string | null>(null);
+  const [caption, setCaption] = useState<string | null>(null);
+  const [captionBusy, setCaptionBusy] = useState(false);
+  // The draft lesson is created once and reused when the upload is retried or the file changed.
+  const [lessonId, setLessonId] = useState<string | null>(null);
 
-  const uploadedMb = ((142 * progress) / 100).toFixed(1).replace('.', ',');
-
-  const startFreshUpload = (sourceLabel: string) => {
+  const startUpload = async (file: PickedLessonFile) => {
     setUploadState('uploading');
-    setProgress(64);
-    showToast(`Đang tải tệp từ ${sourceLabel}…`, 'info');
+    setProgress(0);
+    setErrorMessage('');
+    setFileId(null);
+    setCaption(null);
+    if (APP_CONFIG.useMockApi) {
+      setProgress(100);
+      setUploadState('done');
+      return;
+    }
+    try {
+      if (!cls) throw new Error('Bạn chưa có lớp học nào để thêm bài giảng.');
+      let draftId = lessonId;
+      if (!draftId) {
+        const lastChapter = [...classLessons].sort((a, b) => b.order - a.order)[0]?.chapterTitle;
+        const lesson = await createDraftLesson(cls.id, {
+          title: displayName.trim() || 'Bài giảng mới',
+          chapter: params.chapter || lastChapter || 'Chương mới',
+          kind,
+          content: params.description || displayName,
+          order: classLessons.length + 1,
+        });
+        draftId = lesson.id;
+        setLessonId(draftId);
+      }
+      const stored = await uploadLessonContent(draftId, file, (ratio) =>
+        setProgress(Math.round(ratio * 100))
+      );
+      setFileId(stored.id);
+      setUploadState('done');
+    } catch (e) {
+      setErrorMessage(e instanceof Error ? e.message : 'Tải lên thất bại, vui lòng thử lại.');
+      setUploadState('error');
+    }
   };
+
+  const pickFile = async () => {
+    if (uploadState === 'uploading') return;
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ACCEPT[kind],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    const mime = mimeOf(asset);
+    if (!ACCEPT[kind].includes(mime)) {
+      showToast(`Không hỗ trợ tệp này. ${ACCEPT_LABEL[kind]}.`, 'error');
+      return;
+    }
+    if (asset.size && asset.size > MAX_BYTES) {
+      showToast(`Tệp ${asset.name} (${mb(asset.size)}) vượt quá 500 MB.`, 'error');
+      return;
+    }
+    const file = { uri: asset.uri, name: asset.name, mime, size: asset.size };
+    setPicked(file);
+    void startUpload(file);
+  };
+
+  const pickCaption = async () => {
+    if (!fileId || captionBusy) return;
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['application/x-subrip', 'text/vtt', 'text/plain', '*/*'],
+      copyToCacheDirectory: true,
+    });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    if (!/\.(srt|vtt)$/i.test(asset.name)) {
+      showToast('Phụ đề phải là tệp .srt hoặc .vtt', 'error');
+      return;
+    }
+    setCaptionBusy(true);
+    try {
+      await attachCaptions(fileId, { uri: asset.uri, name: asset.name });
+      setCaption(asset.name);
+      showToast(`Đã gắn phụ đề ${asset.name}.`, 'success');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Không gắn được phụ đề', 'error');
+    } finally {
+      setCaptionBusy(false);
+    }
+  };
+
+  const tone =
+    uploadState === 'error'
+      ? { bg: '#fee2e2', bar: '#b91c1c', pill: '#fecaca' }
+      : uploadState === 'done'
+        ? { bg: '#dcfce7', bar: '#15803d', pill: '#bbf7d0' }
+        : { bg: '#ffffff', bar: '#2563eb', pill: '#dbeafe' };
+  const uploadedBytes = picked?.size ? (picked.size * progress) / 100 : 0;
 
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top']}>
@@ -82,19 +206,19 @@ export default function LecturerLessonUploadScreen() {
           Thêm nội dung bài giảng
         </Text>
         <Text className="text-[14px] text-[#475569]">
-          {displayName} · Thiết kế giao diện UX01
+          {displayName} · {cls?.name ?? 'Chưa chọn lớp'}
         </Text>
 
-        {/* 2 Source Buttons (pill outline) */}
+        {/* 2 Source Buttons (pill outline). The system picker also lists Google Drive. */}
         <View className="flex-row gap-2.5">
           <Pressable
-            onPress={() => startFreshUpload('thiết bị')}
+            onPress={pickFile}
             className="flex-1 h-[48px] rounded-full border border-[#2563eb] bg-white items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-[#2563eb]">Từ thiết bị</Text>
           </Pressable>
           <Pressable
-            onPress={() => startFreshUpload('Google Drive')}
+            onPress={pickFile}
             className="flex-1 h-[48px] rounded-full border border-[#2563eb] bg-white items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-[#2563eb]">Google Drive</Text>
@@ -103,121 +227,76 @@ export default function LecturerLessonUploadScreen() {
 
         {/* Dashed Upload Zone */}
         <Pressable
-          onPress={() => startFreshUpload('thiết bị')}
+          onPress={pickFile}
           className="bg-[#dbeafe] border border-dashed border-[#cbd5e1] rounded-[12px] p-4 min-h-[140px] items-center justify-center gap-2"
         >
           <CloudUpload size={24} color="#64748b" />
           <Text className="text-[14px] font-semibold text-[#2563eb] text-center">
-            Chọn video hoặc tài liệu
+            {kind === 'video' ? 'Chọn video bài giảng' : 'Chọn tài liệu bài giảng'}
           </Text>
-          <Text className="text-[12px] text-[#475569] text-center">
-            MP4, PDF, DOCX · Tối đa 500 MB
-          </Text>
+          <Text className="text-[12px] text-[#475569] text-center">{ACCEPT_LABEL[kind]}</Text>
         </Pressable>
 
-        {/* Upload Status Card (3 Figma States: Uploading / Error / Done) */}
-        <View
-          className="rounded-[20px] p-4 gap-3.5"
-          style={{
-            backgroundColor:
-              uploadState === 'error'
-                ? '#fee2e2'
-                : uploadState === 'done'
-                  ? '#dcfce7'
-                  : '#ffffff',
-          }}
-        >
-          <View className="flex-row items-center gap-3">
-            {uploadState === 'error' ? (
-              <AlertCircle size={24} color="#b91c1c" />
-            ) : uploadState === 'done' ? (
-              <CheckCircle2 size={24} color="#15803d" />
-            ) : (
-              <Video size={24} color="#64748b" />
-            )}
-            <View className="flex-1 gap-0.5">
-              <Text className="text-[14px] font-semibold text-[#0f172a]">
-                Dinh_nghia_dao_ham.mp4
-              </Text>
-              <Text className="text-[12px] text-[#475569]">142 MB · Video 20 phút</Text>
-            </View>
-            {uploadState === 'uploading' ? (
-              <Pressable onPress={() => setUploadState('error')} hitSlop={8}>
-                <X size={22} color="#64748b" />
-              </Pressable>
-            ) : (
-              <Image source={MORE_ICON} style={{ width: 18, height: 18 }} contentFit="contain" />
-            )}
-          </View>
-
-          {/* Progress Bar + Status Pill */}
-          <View className="gap-2.5">
-            <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
-              <View
-                className="h-full rounded-full"
-                style={{
-                  width: `${uploadState === 'done' ? 100 : progress}%`,
-                  backgroundColor:
-                    uploadState === 'error'
-                      ? '#b91c1c'
-                      : uploadState === 'done'
-                        ? '#15803d'
-                        : '#2563eb',
-                }}
-              />
-            </View>
-
-            <View className="flex-row items-center justify-between">
-              <View
-                className="px-2.5 py-1 rounded-full"
-                style={{
-                  backgroundColor:
-                    uploadState === 'error'
-                      ? '#fecaca'
-                      : uploadState === 'done'
-                        ? '#bbf7d0'
-                        : '#dbeafe',
-                }}
-              >
-                <Text
-                  className="text-[12px] font-semibold"
-                  style={{
-                    color:
-                      uploadState === 'error'
-                        ? '#b91c1c'
-                        : uploadState === 'done'
-                          ? '#15803d'
-                          : '#2563eb',
-                  }}
-                >
-                  {uploadState === 'error'
-                    ? 'Tải lên thất bại'
-                    : uploadState === 'done'
-                      ? 'Tải lên hoàn tất'
-                      : `Đang tải · ${progress}%`}
+        {/* Upload Status Card (Uploading / Error / Done) */}
+        {picked ? (
+          <View className="rounded-[20px] p-4 gap-3.5" style={{ backgroundColor: tone.bg }}>
+            <View className="flex-row items-center gap-3">
+              {uploadState === 'error' ? (
+                <AlertCircle size={24} color="#b91c1c" />
+              ) : uploadState === 'done' ? (
+                <CheckCircle2 size={24} color="#15803d" />
+              ) : picked.mime === 'video/mp4' ? (
+                <Video size={24} color="#64748b" />
+              ) : (
+                <FileText size={24} color="#64748b" />
+              )}
+              <View className="flex-1 gap-0.5">
+                <Text numberOfLines={1} className="text-[14px] font-semibold text-[#0f172a]">
+                  {picked.name}
+                </Text>
+                <Text className="text-[12px] text-[#475569]">
+                  {[mb(picked.size), picked.mime === 'video/mp4' ? 'Video' : picked.mime === DOCX ? 'DOCX' : 'PDF']
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
               </View>
-              <Text className="text-[12px] text-[#475569]">
-                {uploadState === 'done' ? '142 / 142 MB' : `${uploadedMb} / 142 MB`}
-              </Text>
+              {uploadState === 'uploading' ? <ActivityIndicator color={NetHocColors.primary} /> : null}
             </View>
-          </View>
 
-          {/* Helper text (tapping while uploading simulates disconnect error per prototype 759:21711 -> 759:21722) */}
-          <Pressable
-            onPress={() => {
-              if (uploadState === 'uploading') setUploadState('error');
-            }}
-          >
+            <View className="gap-2.5">
+              <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
+                <View
+                  className="h-full rounded-full"
+                  style={{ width: `${uploadState === 'done' ? 100 : progress}%`, backgroundColor: tone.bar }}
+                />
+              </View>
+              <View className="flex-row items-center justify-between">
+                <View className="px-2.5 py-1 rounded-full" style={{ backgroundColor: tone.pill }}>
+                  <Text className="text-[12px] font-semibold" style={{ color: tone.bar }}>
+                    {uploadState === 'error'
+                      ? 'Tải lên thất bại'
+                      : uploadState === 'done'
+                        ? 'Tải lên hoàn tất'
+                        : `Đang tải · ${progress}%`}
+                  </Text>
+                </View>
+                {picked.size ? (
+                  <Text className="text-[12px] text-[#475569]">
+                    {uploadState === 'done' ? mb(picked.size) : `${mb(uploadedBytes) || '0 MB'} / ${mb(picked.size)}`}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+
             <Text className="text-[12px] text-[#475569] leading-[18px]">
               {uploadState === 'error'
-                ? 'Mất kết nối mạng. Kiểm tra kết nối rồi thử lại; tệp đã chọn vẫn được giữ.'
+                ? errorMessage
                 : uploadState === 'done'
-                  ? 'Video đã sẵn sàng và được lưu vào thư viện tài liệu học phần.'
-                  : 'Còn khoảng 25 giây. Giữ màn hình này mở. (Chạm để mô phỏng mất mạng)'}
+                  ? 'Tệp đã sẵn sàng. Bài giảng đang ở dạng nháp, sinh viên chưa thấy cho tới khi bạn đăng.'
+                  : 'Giữ màn hình này mở cho tới khi tải xong.'}
             </Text>
-          </Pressable>
-        </View>
+          </View>
+        ) : null}
 
         {/* Tên hiển thị */}
         <View className="gap-1.5">
@@ -226,55 +305,56 @@ export default function LecturerLessonUploadScreen() {
             <TextInput
               value={displayName}
               onChangeText={setDisplayName}
+              editable={!lessonId}
               className="text-[14px] text-[#0f172a]"
             />
           </View>
         </View>
 
         {/* Phụ đề video */}
-        <Pressable
-          onPress={() => {
-            setHasSubtitle((v) => !v);
-            showToast(!hasSubtitle ? 'Đã gắn phụ đề Dao_ham.vi.srt.' : 'Đã gỡ phụ đề.', 'info');
-          }}
-          className="bg-white rounded-[12px] p-3.5 flex-row items-center gap-3"
-        >
-          <Globe size={22} color="#64748b" />
-          <View className="flex-1 gap-0.5">
-            <Text className="text-[14px] font-semibold text-[#0f172a]">
-              {hasSubtitle ? 'Dao_ham.vi.srt' : 'Thêm phụ đề'}
-            </Text>
-            <Text className="text-[12px] text-[#475569]">
-              {hasSubtitle ? 'Tiếng Việt · Đã thêm' : 'Tùy chọn · Tệp SRT hoặc VTT'}
-            </Text>
-          </View>
-          {hasSubtitle ? (
-            <Check size={20} color={NetHocColors.success} />
-          ) : (
-            <Plus size={20} color="#64748b" />
-          )}
-        </Pressable>
-
-        {uploadState === 'done' && (
-          <Text className="text-[12px] text-[#475569]">
-            Tệp được lưu một lần, có thể dùng lại cho nhiều học phần.
-          </Text>
-        )}
+        {kind === 'video' ? (
+          <Pressable
+            onPress={pickCaption}
+            disabled={!fileId || captionBusy}
+            className="bg-white rounded-[12px] p-3.5 flex-row items-center gap-3"
+            style={{ opacity: fileId ? 1 : 0.5 }}
+          >
+            <Globe size={22} color="#64748b" />
+            <View className="flex-1 gap-0.5">
+              <Text className="text-[14px] font-semibold text-[#0f172a]">{caption ?? 'Thêm phụ đề'}</Text>
+              <Text className="text-[12px] text-[#475569]">
+                {caption ? 'Đã thêm' : fileId ? 'Tùy chọn · Tệp SRT hoặc VTT' : 'Tải video lên trước'}
+              </Text>
+            </View>
+            {captionBusy ? (
+              <ActivityIndicator color={NetHocColors.primary} />
+            ) : caption ? (
+              <Check size={20} color={NetHocColors.success} />
+            ) : (
+              <Plus size={20} color="#64748b" />
+            )}
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       {/* Fixed Primary Action Pill */}
       <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
+        {uploadState === 'idle' && (
+          <Pressable
+            onPress={pickFile}
+            className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
+          >
+            <Text className="text-[14px] font-semibold text-white">Chọn tệp</Text>
+          </Pressable>
+        )}
         {uploadState === 'uploading' && (
           <View className="h-[52px] rounded-full bg-[#afafaf] items-center justify-center">
-            <Text className="text-[14px] font-semibold text-[#484848]">Đang tải lên…</Text>
+            <Text className="text-[14px] font-semibold text-[#484848]">Đang tải lên… {progress}%</Text>
           </View>
         )}
-        {uploadState === 'error' && (
+        {uploadState === 'error' && picked && (
           <Pressable
-            onPress={() => {
-              setUploadState('uploading');
-              setProgress(64);
-            }}
+            onPress={() => void startUpload(picked)}
             className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-white">Thử tải lại</Text>
@@ -286,15 +366,19 @@ export default function LecturerLessonUploadScreen() {
               router.push({
                 pathname: ROUTES.LECTURER_LESSONS.PUBLISH,
                 params: {
-                  classId: classId || 'cls-ux01',
-                  title: displayName.trim() || 'Định nghĩa đạo hàm',
-                  type: type || 'video',
+                  classId: cls?.id ?? params.classId ?? '',
+                  title: displayName.trim() || 'Bài giảng mới',
+                  type: kind,
+                  ...(lessonId ? { lessonId } : {}),
+                  ...(params.chapter ? { chapter: params.chapter } : {}),
                 },
               })
             }
             className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
           >
-            <Text className="text-[14px] font-semibold text-white">Dùng video này</Text>
+            <Text className="text-[14px] font-semibold text-white">
+              {kind === 'video' ? 'Dùng video này' : 'Dùng tệp này'}
+            </Text>
           </Pressable>
         )}
       </View>

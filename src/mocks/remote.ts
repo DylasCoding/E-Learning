@@ -1170,3 +1170,8 @@ export async function openDirectConversation(classId: string, peerId: string) {
 export async function refreshAssignments() {
   if (ctx.me) await loadAssignments(ctx.me);
 }
+
+/** Reloads lessons (and the class lesson counts that depend on them) after a lecturer publishes. */
+export async function refreshLessons(classIds?: string[]) {
+  if (ctx.me) await loadLessons(ctx.me, classIds);
+}

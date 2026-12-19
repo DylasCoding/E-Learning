@@ -76,6 +76,7 @@ export default function LecturerCreateLessonScreen() {
         classId: classId || 'cls-ux01',
         title: title.trim(),
         type: format,
+        description: description.trim(),
       },
     });
   };

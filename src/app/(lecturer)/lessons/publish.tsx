@@ -2,12 +2,15 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, Check, CheckCircle2, Clock, Video } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { publishLesson } from '@/features/lessons/services/lessonUpload';
 import { type MockLesson, useMockDbStore } from '@/mocks';
+import { refreshLessons } from '@/mocks/remote';
 import { useToastStore } from '@/store';
 
 const PUBLISH_GROUPS = [
@@ -16,27 +19,60 @@ const PUBLISH_GROUPS = [
   { id: 'cls-db03', name: 'Hệ quản trị Cơ sở dữ liệu', shortName: 'DB03', studentCount: 45 },
 ];
 
+const pad = (n: number) => String(n).padStart(2, '0');
+const tomorrow = () => {
+  const d = new Date(Date.now() + 86400000);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+/** Parses "DD/MM/YYYY" + "HH:mm" in local time; null when the text is not a valid date. */
+function parseSchedule(date: string, time: string) {
+  const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date.trim());
+  const t = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!d || !t) return null;
+  const at = new Date(+d[3], +d[2] - 1, +d[1], +t[1], +t[2]);
+  return at.getDate() === +d[1] && +t[1] < 24 && +t[2] < 60 ? at : null;
+}
+
 /**
  * F066 (BottomSheet Đăng & hẹn giờ) & F066-S (Đã hẹn giờ / Đã đăng bài giảng thành công)
  */
 export default function PublishLessonScreen() {
-  const { classId, title, chapter, type } = useLocalSearchParams<{
+  const { classId, title, chapter, type, lessonId } = useLocalSearchParams<{
     classId?: string;
     title?: string;
     chapter?: string;
     type?: string;
+    /** Draft lesson created by the upload screen (API mode). */
+    lessonId?: string;
   }>();
+  const live = !APP_CONFIG.useMockApi && Boolean(lessonId);
 
   const createLesson = useMockDbStore((s) => s.createLesson);
+  const classes = useMockDbStore((s) => s.classes);
+  // With the API the lecturer publishes to their own active classes.
+  const groups = useMemo(
+    () =>
+      live
+        ? classes
+            .filter((c) => c.status === 'active')
+            .map((c) => ({ id: c.id, name: c.name, shortName: c.code, studentCount: c.studentCount }))
+        : PUBLISH_GROUPS,
+    [live, classes]
+  );
+  const [publishing, setPublishing] = useState(false);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const [selectedIds, setSelectedIds] = useState<string[]>([
-    PUBLISH_GROUPS.some((g) => g.id === classId) ? (classId as string) : PUBLISH_GROUPS[0].id,
-    PUBLISH_GROUPS[1].id,
-  ]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    live
+      ? [classId ?? groups[0]?.id].filter((id): id is string => Boolean(id))
+      : [
+          PUBLISH_GROUPS.some((g) => g.id === classId) ? (classId as string) : PUBLISH_GROUPS[0].id,
+          PUBLISH_GROUPS[1].id,
+        ]
+  );
   const [publishMode, setPublishMode] = useState<'now' | 'schedule'>('schedule');
-  const [scheduleDate, setScheduleDate] = useState('15/10/2026');
+  const [scheduleDate, setScheduleDate] = useState(() => (live ? tomorrow() : '15/10/2026'));
   const [scheduleTime, setScheduleTime] = useState('07:00');
   const [notifyStudents, setNotifyStudents] = useState(true);
   const [publishedSuccess, setPublishedSuccess] = useState(false);
@@ -54,8 +90,8 @@ export default function PublishLessonScreen() {
         : 'Bài đọc · 10 phút';
 
   const selectedGroups = useMemo(
-    () => PUBLISH_GROUPS.filter((g) => selectedIds.includes(g.id)),
-    [selectedIds]
+    () => groups.filter((g) => selectedIds.includes(g.id)),
+    [groups, selectedIds]
   );
 
   const totalStudents = useMemo(
@@ -69,9 +105,43 @@ export default function PublishLessonScreen() {
     );
   };
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (selectedIds.length === 0) {
       showPreset('required', 'Vui lòng chọn ít nhất 1 nhóm lớp');
+      return;
+    }
+
+    if (live && lessonId) {
+      let publishAt: Date | undefined;
+      if (publishMode === 'schedule') {
+        const at = parseSchedule(scheduleDate, scheduleTime);
+        if (!at) {
+          showToast('Ngày giờ không hợp lệ (DD/MM/YYYY và HH:mm)', 'error');
+          return;
+        }
+        if (at.getTime() <= Date.now()) {
+          showToast('Chọn thời gian trong tương lai', 'error');
+          return;
+        }
+        publishAt = at;
+      }
+      setPublishing(true);
+      try {
+        await publishLesson(lessonId, { classIds: selectedIds, publishAt, notifyStudents });
+        await refreshLessons(selectedIds).catch(() => undefined);
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : 'Không đăng được bài giảng', 'error');
+        return;
+      } finally {
+        setPublishing(false);
+      }
+      showToast(
+        publishAt
+          ? `Đã hẹn giờ đăng cho ${selectedIds.length} nhóm lớp`
+          : `Đã đăng bài giảng tới ${selectedIds.length} nhóm lớp`,
+        'success'
+      );
+      setPublishedSuccess(true);
       return;
     }
 
@@ -275,7 +345,7 @@ export default function PublishLessonScreen() {
                   Chọn nhóm đăng · Đã chọn {selectedIds.length} nhóm
                 </Text>
 
-                {PUBLISH_GROUPS.map((group) => {
+                {groups.map((group) => {
                   const checked = selectedIds.includes(group.id);
                   return (
                     <Pressable
@@ -397,7 +467,9 @@ export default function PublishLessonScreen() {
               {/* Primary Pill CTA */}
               <Pressable
                 onPress={handlePublish}
-                className="mt-1 h-[48px] items-center justify-center rounded-full bg-[#2563eb]">
+                disabled={publishing}
+                className="mt-1 h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-[#2563eb]">
+                {publishing ? <ActivityIndicator color="#ffffff" /> : null}
                 <Text className="text-[14px] font-semibold text-white">
                   {publishMode === 'schedule'
                     ? `Hẹn giờ đăng cho ${selectedIds.length} nhóm`
