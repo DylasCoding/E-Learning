@@ -2,6 +2,9 @@
 module.exports = {
   content: ['./src/**/*.{js,jsx,ts,tsx}'],
   presets: [require('nativewind/preset')],
+  // 'media' (the default) makes NativeWind throw "Cannot manually set color scheme" on web.
+  // The app has no dark: styles, so class mode changes nothing visually.
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
