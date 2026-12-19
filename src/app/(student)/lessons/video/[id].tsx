@@ -1,176 +1,176 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  AlertCircle,
-  MoreVertical,
-  Pause,
-  Play,
-  RotateCcw,
-} from 'lucide-react-native';
-import { useState } from 'react';
+import { AlertCircle, RotateCcw } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Badge, Button } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { LessonCompleteModal } from '@/features/lessons';
+import { LessonVideoPlayer } from '@/features/lessons/components/LessonVideoPlayer';
 import { useMockDbStore } from '@/mocks';
+import { api } from '@/services/api';
+import { downloadFile, listFiles, type DownloadedFile } from '@/services/files';
 import { cn } from '@/utils';
 
-type PlayerState = 'playing' | 'paused' | 'loading' | 'error';
 type LessonTab = 'desc' | 'notes' | 'qa' | 'docs';
 
+interface LessonLink {
+  id: string;
+  kind: 'video' | 'reading' | 'pdf';
+  title: string;
+}
+interface LessonDetail {
+  id: string;
+  title: string;
+  content: string;
+  chapter?: { title: string } | null;
+  previous: LessonLink | null;
+  next: LessonLink | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ROUTE_BY_KIND = {
+  video: ROUTES.STUDENT_LESSONS.VIDEO,
+  reading: ROUTES.STUDENT_LESSONS.READING,
+  pdf: ROUTES.STUDENT_LESSONS.PDF,
+} as const;
+
 /**
- * F024 — Video player – dọc khớp từng chi tiết Figma node 759:17611
+ * F024 — Video bài học. Downloads the lesson's MP4 from the API (kept in the app cache) and
+ * plays it with expo-video; description and previous/next come from the lesson itself.
  */
 export default function VideoLessonScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const [playerState, setPlayerState] = useState<PlayerState>('playing');
   const [activeTab, setActiveTab] = useState<LessonTab>('desc');
   const [completeOpen, setCompleteOpen] = useState(false);
+  const [detail, setDetail] = useState<LessonDetail | null>(null);
+  const [video, setVideo] = useState<DownloadedFile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const lessons = useMockDbStore((s) => s.lessons);
+  const classes = useMockDbStore((s) => s.classes);
   const notes = useMockDbStore((s) => s.notes);
   const completeLesson = useMockDbStore((s) => s.completeLesson);
 
-  const lesson = lessons.find((l) => l.id === id) ?? lessons[1] ?? lessons[0];
-  const lessonNotes = notes.filter((n) => n.lessonId === lesson.id);
+  // Screens built from the Figma mock pass ids like "les-2"; use the first real video lesson then.
+  const lesson = useMemo(
+    () =>
+      lessons.find((l) => l.id === id) ??
+      (id && UUID.test(id) ? undefined : lessons.find((l) => l.type === 'video')),
+    [lessons, id]
+  );
+  const lessonId = lesson?.id ?? (id && UUID.test(id) ? id : undefined);
+  const lessonNotes = notes.filter((n) => n.lessonId === lessonId);
+  const cls = classes.find((c) => c.id === lesson?.classId);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (APP_CONFIG.useMockApi) throw new Error('Xem video cần kết nối backend (EXPO_PUBLIC_USE_MOCK_API=false).');
+      if (!lessonId) throw new Error('Lớp học của bạn chưa có bài giảng video nào.');
+      const [info, files] = await Promise.all([
+        api.get<LessonDetail>(`/lessons/${lessonId}`),
+        listFiles('lesson', lessonId),
+      ]);
+      if (cancelled) return;
+      setDetail(info);
+      const mp4 = files.find((f) => f.mime === 'video/mp4');
+      if (!mp4) throw new Error('Bài giảng này chưa có video.');
+      const file = await downloadFile(mp4.id, 'video/mp4');
+      if (!cancelled) setVideo(file);
+    })().catch((e: unknown) => {
+      if (!cancelled) setError(e instanceof Error ? e.message : 'Không tải được video.');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lessonId, attempt]);
+
+  const title = detail?.title ?? lesson?.title ?? 'Bài giảng video';
+  const chapter = detail?.chapter?.title ?? lesson?.chapterTitle;
+
+  const openLesson = (target: LessonLink | null) => {
+    if (!target) {
+      router.replace(ROUTES.STUDENT_LESSONS.LIST);
+      return;
+    }
+    router.replace({ pathname: ROUTE_BY_KIND[target.kind], params: { id: target.id } });
+  };
 
   const handleMarkComplete = () => {
-    completeLesson(lesson.id);
+    if (lessonId) completeLesson(lessonId);
     setCompleteOpen(true);
   };
 
   return (
     <ScreenContainer className="bg-background">
       {/* Borderless top bar matching Figma F024 */}
-      <View className="h-12 flex-row items-center justify-between px-5">
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={10}
-            className="h-9 w-9 items-start justify-center">
-            <Image
-              source={require('@/assets/figma/icon-back.svg')}
-              style={{ width: 22, height: 22 }}
-              contentFit="contain"
-            />
-          </Pressable>
-          <Text className="text-[16px] font-bold text-ink-primary">Thiết kế UI/UX căn bản</Text>
-        </View>
-
+      <View className="h-12 flex-row items-center gap-2 px-5">
         <Pressable
-          onPress={() =>
-            setPlayerState((prev) =>
-              prev === 'playing' ? 'loading' : prev === 'loading' ? 'error' : 'playing'
-            )
-          }
-          hitSlop={8}
-          className="h-9 w-9 items-center justify-center">
-          <MoreVertical size={20} color={NetHocColors.textMuted} />
+          onPress={() => router.back()}
+          hitSlop={10}
+          className="h-9 w-9 items-start justify-center">
+          <Image
+            source={require('@/assets/figma/icon-back.svg')}
+            style={{ width: 22, height: 22 }}
+            contentFit="contain"
+          />
         </Pressable>
+        <Text numberOfLines={1} className="flex-1 text-[16px] font-bold text-ink-primary">
+          {cls?.name ?? 'Bài giảng'}
+        </Text>
       </View>
 
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
         showsVerticalScrollIndicator={false}>
-        {/* Video Viewport with real Figma cover preview & scrubber */}
-        <View className="px-5">
-          <View className="relative h-[210px] w-full overflow-hidden rounded-[8px] bg-[#0f172a]">
-            {playerState === 'loading' ? (
-              <View className="flex-1 items-center justify-center gap-2">
-                <ActivityIndicator size="large" color={NetHocColors.white} />
-                <Text className="text-[13px] text-white/85">Đang tải video…</Text>
-              </View>
-            ) : playerState === 'error' ? (
-              <View className="flex-1 items-center justify-center gap-3 px-6">
-                <AlertCircle size={30} color={NetHocColors.toastError} />
-                <Text className="text-center text-[13px] font-semibold text-white">
-                  Lỗi phát video. Vui lòng thử lại.
-                </Text>
-                <Button
-                  label="Thử lại"
-                  size="sm"
-                  fullWidth={false}
-                  leftIcon={<RotateCcw size={14} color={NetHocColors.white} />}
-                  onPress={() => setPlayerState('playing')}
-                />
-              </View>
-            ) : (
-              <>
-                <Image
-                  source={require('@/assets/figma/class-cover-1.png')}
-                  style={{ width: '100%', height: '100%' }}
-                  contentFit="cover"
-                />
-                <View className="absolute inset-0 bg-black/25" />
-
-                <View className="absolute bottom-3 left-4 right-4 gap-2">
-                  <Text className="text-[13px] font-medium text-white">01:40 / 12:00</Text>
-                  <View className="relative h-4 justify-center">
-                    <View className="h-[3px] w-full rounded-full bg-white/50">
-                      <View className="h-full w-1/5 rounded-full bg-primary" />
-                    </View>
-                    <View className="absolute left-[18%] h-4 w-4 rounded-full border-[3px] border-white bg-primary" />
-                  </View>
-                </View>
-              </>
-            )}
+        {video ? (
+          <LessonVideoPlayer uri={video.uri} />
+        ) : (
+          <View className="px-5">
+            <View className="h-[210px] w-full items-center justify-center gap-3 overflow-hidden rounded-[8px] bg-[#0f172a] px-6">
+              {error ? (
+                <>
+                  <AlertCircle size={30} color={NetHocColors.toastError} />
+                  <Text className="text-center text-[13px] font-semibold text-white">{error}</Text>
+                  <Button
+                    label="Thử lại"
+                    size="sm"
+                    fullWidth={false}
+                    leftIcon={<RotateCcw size={14} color={NetHocColors.white} />}
+                    onPress={() => {
+                      setError(null);
+                      setAttempt((n) => n + 1);
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  <ActivityIndicator size="large" color={NetHocColors.white} />
+                  <Text className="text-[13px] text-white/85">Đang tải video…</Text>
+                </>
+              )}
+            </View>
           </View>
-        </View>
-
-        {/* Playback Control Bar matching Figma F024 */}
-        <View className="flex-row items-center justify-between px-5">
-          <Badge
-            label={
-              playerState === 'playing'
-                ? 'Đang phát'
-                : playerState === 'paused'
-                  ? 'Tạm dừng'
-                  : playerState === 'loading'
-                    ? 'Đang tải'
-                    : 'Lỗi'
-            }
-            tone={playerState === 'error' ? 'danger' : 'primary'}
-          />
-
-          <Pressable
-            onPress={() =>
-              setPlayerState((prev) => (prev === 'playing' ? 'paused' : 'playing'))
-            }
-            className="flex-row items-center gap-1.5">
-            {playerState === 'playing' ? (
-              <Pause size={15} color={NetHocColors.primary} />
-            ) : (
-              <Play size={15} color={NetHocColors.primary} />
-            )}
-            <Text className="text-[13px] font-semibold text-primary">
-              {playerState === 'playing' ? 'Tạm dừng' : 'Tiếp tục'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: ROUTES.STUDENT_LESSONS.VIDEO_LANDSCAPE,
-                params: { id: lesson.id },
-              })
-            }>
-            <Text className="text-[13px] font-semibold text-primary">1× · HD · ↗</Text>
-          </Pressable>
-        </View>
+        )}
 
         {/* Title & Prev/Next outline buttons matching Figma F024 */}
         <View className="gap-2 px-5">
-          <Text className="text-[12px] font-semibold tracking-[0.4px] text-primary">
-            CHƯƠNG 2 · TƯ DUY THIẾT KẾ
+          {chapter ? (
+            <Text className="text-[12px] font-semibold uppercase tracking-[0.4px] text-primary">
+              {chapter}
+            </Text>
+          ) : null}
+          <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">{title}</Text>
+          <Text className="text-[14px] text-ink-secondary">
+            {[cls?.lecturerName, 'Video'].filter(Boolean).join(' · ')}
           </Text>
-          <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
-            07. Tư duy thiết kế
-          </Text>
-          <Text className="text-[14px] text-ink-secondary">GV Lý Quỳnh Trân · Video 12 phút</Text>
         </View>
 
         <View className="flex-row gap-3 px-5">
@@ -179,7 +179,8 @@ export default function VideoLessonScreen() {
               label="← Bài trước"
               variant="outline"
               size="md"
-              onPress={() => router.replace(ROUTES.STUDENT_LESSONS.LIST)}
+              disabled={!detail?.previous}
+              onPress={() => openLesson(detail?.previous ?? null)}
             />
           </View>
           <View className="flex-1">
@@ -187,9 +188,8 @@ export default function VideoLessonScreen() {
               label="Bài sau →"
               variant="outline"
               size="md"
-              onPress={() =>
-                router.push({ pathname: ROUTES.STUDENT_LESSONS.READING, params: { id: 'les-3' } })
-              }
+              disabled={!detail?.next}
+              onPress={() => openLesson(detail?.next ?? null)}
             />
           </View>
         </View>
@@ -210,13 +210,10 @@ export default function VideoLessonScreen() {
                 key={tab.key}
                 onPress={() => {
                   setActiveTab(tab.key);
-                  if (tab.key === 'notes') {
-                    router.push({
-                      pathname: ROUTES.STUDENT_LESSONS.NOTES,
-                      params: { id: lesson.id },
-                    });
+                  if (tab.key === 'notes' && lessonId) {
+                    router.push({ pathname: ROUTES.STUDENT_LESSONS.NOTES, params: { id: lessonId } });
                   } else if (tab.key === 'docs') {
-                    router.push({ pathname: ROUTES.STUDENT_LESSONS.PDF, params: { id: 'les-4' } });
+                    router.push({ pathname: ROUTES.STUDENT_LESSONS.PDF, params: { id: lessonId ?? '' } });
                   } else if (tab.key === 'qa') {
                     router.push(ROUTES.SHARED.QA_LIST);
                   }
@@ -240,32 +237,25 @@ export default function VideoLessonScreen() {
         {/* Description Card matching Figma F024 */}
         <View className="gap-4 px-5">
           <View className="gap-3 rounded-[20px] bg-surface p-5">
-            <Text className="text-[17px] font-bold text-ink-primary">
-              Thiết kế từ góc nhìn người dùng
-            </Text>
+            <Text className="text-[17px] font-bold text-ink-primary">Nội dung bài học</Text>
             <Text className="text-[14px] leading-[22px] text-ink-secondary">
-              Khám phá 5 bước của tư duy thiết kế qua ví dụ ứng dụng đặt đồ ăn. Sau bài học, bạn có
-              thể tìm đúng vấn đề trước khi đề xuất giải pháp.
-            </Text>
-            <Text className="text-[13px] leading-[22px] text-ink-secondary">
-              00:00 · Giới thiệu{'   '}01:40 · Thấu cảm{'\n'}
-              05:20 · Xác định vấn đề{'   '}08:30 · Ý tưởng
+              {detail?.content || 'Đang tải mô tả…'}
             </Text>
             <Text className="text-[12px] font-medium text-primary">
               Ghi chú hiện có: {lessonNotes.length} mốc thời gian
             </Text>
           </View>
 
-          <Button label="Hoàn thành bài học" onPress={handleMarkComplete} />
+          <Button label="Hoàn thành bài học" onPress={handleMarkComplete} disabled={!lessonId} />
         </View>
       </ScrollView>
 
       <LessonCompleteModal
         visible={completeOpen}
-        lessonTitle="07. Tư duy thiết kế"
+        lessonTitle={title}
         onNextLesson={() => {
           setCompleteOpen(false);
-          router.replace({ pathname: ROUTES.STUDENT_LESSONS.READING, params: { id: 'les-3' } });
+          openLesson(detail?.next ?? null);
         }}
         onBackToList={() => {
           setCompleteOpen(false);

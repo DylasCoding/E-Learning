@@ -1,13 +1,16 @@
 // Adds sample PDF documents to every active class in the local nethoc_dev database.
 // Each class gets a "Tài liệu tham khảo" chapter with PDF lessons, and every existing
-// announcement gets a PDF attachment. The PDFs are real files stored like uploaded ones,
-// so students can open and save them from the app.
+// announcement gets a PDF attachment, and a "Video bài giảng" chapter holds short sample
+// videos (Blender open movies, downloaded once into .local/sample-videos). All files are
+// stored like uploaded ones, so students can open, play and save them from the app.
 // Usage (from backend): npm run docs     # safe to run again, it replaces its own documents
 require('dotenv').config({ quiet: true });
 const { PrismaClient } = require('@prisma/client');
 const PDFDocument = require('pdfkit');
+// Built by `npm run build` (npm run dev builds it too).
+const { inspectLessonFile } = require('../dist/lesson-media');
 const { randomBytes } = require('node:crypto');
-const { mkdir, writeFile, rm } = require('node:fs/promises');
+const { mkdir, readFile, writeFile, rm } = require('node:fs/promises');
 const path = require('node:path');
 
 const url = new URL(process.env.DATABASE_URL);
@@ -22,6 +25,23 @@ const storage = path.resolve(process.cwd(), '.local', 'private');
 const CHAPTER = 'Tài liệu tham khảo';
 const REQUEST_PREFIX = 'sample-doc-';
 const ANNOUNCEMENT_PREFIX = 'sample-ann-';
+const VIDEO_CHAPTER = 'Video bài giảng';
+const videoCache = path.resolve(process.cwd(), '.local', 'sample-videos');
+// Short clips of Blender Foundation open movies (CC BY 3.0), hosted by test-videos.co.uk.
+const VIDEOS = [
+  {
+    title: 'Video minh hoạ: Kể chuyện bằng hình ảnh',
+    file: 'Big_Buck_Bunny_720_10s_5MB.mp4',
+    url: 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_5MB.mp4',
+    credit: '"Big Buck Bunny" © Blender Foundation, peach.blender.org, CC BY 3.0',
+  },
+  {
+    title: 'Video minh hoạ: Cảm xúc và nhịp kể',
+    file: 'Sintel_720_10s_5MB.mp4',
+    url: 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_5MB.mp4',
+    credit: '"Sintel" © Blender Foundation, durian.blender.org, CC BY 3.0',
+  },
+];
 const font = (weight) =>
   require.resolve(`@expo-google-fonts/inter/${weight}/Inter_${weight}.ttf`);
 
@@ -109,8 +129,8 @@ function renderPdf(doc, c) {
   });
 }
 
-async function removePrevious(classId) {
-  const chapter = await db.chapter.findUnique({ where: { classId_title: { classId, title: CHAPTER } }, include: { lessons: true } });
+async function removePrevious(classId, title) {
+  const chapter = await db.chapter.findUnique({ where: { classId_title: { classId, title } }, include: { lessons: true } });
   if (!chapter) return;
   const lessonIds = chapter.lessons.map((l) => l.id);
   const files = await db.attachment.findMany({ where: { kind: 'lesson', resourceId: { in: lessonIds } } });
@@ -171,12 +191,57 @@ async function attachToAnnouncements(c) {
   return posts.length;
 }
 
+/** Returns the clip's bytes, downloading it into the cache the first time. */
+async function videoBytes(v) {
+  const cached = path.join(videoCache, v.file);
+  try {
+    return await readFile(cached);
+  } catch {
+    const res = await fetch(v.url);
+    if (!res.ok) throw Error(`Download failed (${res.status}): ${v.url}`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    await mkdir(videoCache, { recursive: true });
+    await writeFile(cached, bytes);
+    return bytes;
+  }
+}
+
+async function addVideos(c, order) {
+  const positions = await db.chapter.aggregate({ where: { classId: c.id }, _max: { position: true } });
+  const chapter = await db.chapter.create({
+    data: { classId: c.id, title: VIDEO_CHAPTER, position: (positions._max.position ?? -1) + 1 },
+  });
+  for (const v of VIDEOS) {
+    const bytes = await videoBytes(v);
+    // Same MP4 check and duration reading the API uses for lecturer uploads.
+    const file = path.join(videoCache, v.file);
+    const { durationSeconds } = await inspectLessonFile({ path: file, size: bytes.length, mimetype: 'video/mp4' });
+    const lesson = await db.lesson.create({
+      data: {
+        chapterId: chapter.id, title: v.title, kind: 'video', order: ++order, notified: true,
+        content: `Video ngắn minh hoạ cho học phần ${c.name}. Nguồn: ${v.credit}.`,
+        publishAt: new Date(Date.now() - 86400000),
+      },
+    });
+    const objectKey = randomBytes(32).toString('hex');
+    await writeFile(path.join(storage, objectKey), bytes);
+    await db.attachment.create({
+      data: {
+        ownerId: c.lecturerId, kind: 'lesson', resourceId: lesson.id, requestId: REQUEST_PREFIX + lesson.id,
+        objectKey, mime: 'video/mp4', size: bytes.length, durationSeconds, status: 'ready', filename: v.file,
+      },
+    });
+  }
+  return order;
+}
+
 async function main() {
   await mkdir(storage, { recursive: true });
   const classes = await db.class.findMany({ where: { archived: false }, orderBy: { createdAt: 'asc' } });
-  let count = 0, announcements = 0;
+  let count = 0, announcements = 0, videos = 0;
   for (const c of classes) {
-    await removePrevious(c.id);
+    await removePrevious(c.id, CHAPTER);
+    await removePrevious(c.id, VIDEO_CHAPTER);
     const last = await db.lesson.aggregate({ where: { chapter: { classId: c.id } }, _max: { order: true } });
     const positions = await db.chapter.aggregate({ where: { classId: c.id }, _max: { position: true } });
     const chapter = await db.chapter.create({
@@ -198,9 +263,11 @@ async function main() {
       });
       count++;
     }
+    order = await addVideos(c, order);
+    videos += VIDEOS.length;
     announcements += await attachToAnnouncements(c);
   }
-  console.log(`Added ${count} sample PDFs to ${classes.length} classes (chapter "${CHAPTER}") and a PDF to ${announcements} announcements.`);
+  console.log(`Added ${count} sample PDFs to ${classes.length} classes (chapter "${CHAPTER}"), ${videos} sample videos (chapter "${VIDEO_CHAPTER}") and a PDF to ${announcements} announcements.`);
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.$disconnect());
