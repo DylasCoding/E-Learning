@@ -16,16 +16,14 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
-import { Avatar, Badge, ConfirmModal } from '@/components/ui';
+import { Avatar, ConfirmModal } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useMockDbStore } from '@/mocks';
 import { useAuthStore, useToastStore } from '@/store';
 
 interface ProfileRowProps {
   icon: ReactNode;
   label: string;
-  badgeText?: string;
   danger?: boolean;
   onPress: () => void;
 }
@@ -34,7 +32,7 @@ interface ProfileRowProps {
  * Individual white rounded-[16px] row card with #dbeafe icon square & blue chevron
  * matching Figma F094 (node 759:28099).
  */
-function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowProps) {
+function ProfileRowCard({ icon, label, danger, onPress }: ProfileRowProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -55,7 +53,6 @@ function ProfileRowCard({ icon, label, badgeText, danger, onPress }: ProfileRowP
         }>
         {label}
       </Text>
-      {badgeText ? <Badge label={badgeText} tone="primary" /> : null}
       <ChevronRight size={18} color={danger ? NetHocColors.error : NetHocColors.primary} />
     </Pressable>
   );
@@ -70,11 +67,9 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
   const user = useAuthStore((s) => s.user);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
   const logout = useAuthStore((s) => s.logout);
-  const notifications = useMockDbStore((s) => s.notifications);
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = role === 'lecturer';
-  const unreadNoti = notifications.filter((n) => n.targetRole === role && !n.read).length;
   const displayName =
     user?.fullName ?? (isLecturer ? 'ThS. Trần Quốc Bảo' : 'Nguyễn Minh Anh');
 
@@ -175,7 +170,6 @@ export function AccountOverview({ role }: { role: 'student' | 'lecturer' }) {
           <ProfileRowCard
             icon={<Bell size={18} color={NetHocColors.primary} />}
             label="Cài đặt thông báo"
-            badgeText={unreadNoti > 0 ? `${unreadNoti}` : undefined}
             onPress={() => router.push(ROUTES.SHARED.NOTIFICATION_SETTINGS)}
           />
 
