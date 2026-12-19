@@ -1,6 +1,7 @@
 // Adds sample PDF documents to every active class in the local nethoc_dev database.
-// Each class gets a "Tài liệu tham khảo" chapter with PDF lessons; the PDFs are real files
-// stored like uploaded ones, so students can open them from "Tài liệu lớp" and the PDF viewer.
+// Each class gets a "Tài liệu tham khảo" chapter with PDF lessons, and every existing
+// announcement gets a PDF attachment. The PDFs are real files stored like uploaded ones,
+// so students can open and save them from the app.
 // Usage (from backend): npm run docs     # safe to run again, it replaces its own documents
 require('dotenv').config({ quiet: true });
 const { PrismaClient } = require('@prisma/client');
@@ -20,6 +21,7 @@ const db = new PrismaClient();
 const storage = path.resolve(process.cwd(), '.local', 'private');
 const CHAPTER = 'Tài liệu tham khảo';
 const REQUEST_PREFIX = 'sample-doc-';
+const ANNOUNCEMENT_PREFIX = 'sample-ann-';
 const font = (weight) =>
   require.resolve(`@expo-google-fonts/inter/${weight}/Inter_${weight}.ttf`);
 
@@ -126,10 +128,53 @@ async function removePrevious(classId) {
   ]);
 }
 
+/** Writes the bytes to private storage and records a ready attachment. */
+async function store(bytes, data) {
+  const objectKey = randomBytes(32).toString('hex');
+  await writeFile(path.join(storage, objectKey), bytes);
+  await db.attachment.create({
+    data: { ...data, objectKey, mime: 'application/pdf', size: bytes.length, status: 'ready' },
+  });
+}
+
+const slug = (title) =>
+  title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'Tai_lieu';
+
+async function attachToAnnouncements(c) {
+  const previous = await db.attachment.findMany({
+    where: { kind: 'announcement', requestId: { startsWith: ANNOUNCEMENT_PREFIX }, ownerId: c.lecturerId },
+  });
+  const posts = await db.announcement.findMany({ where: { classId: c.id }, orderBy: { publishAt: 'desc' } });
+  const ids = new Set(posts.map((p) => p.id));
+  for (const f of previous.filter((f) => ids.has(f.resourceId))) {
+    await rm(path.join(storage, f.objectKey), { force: true });
+    await db.attachment.delete({ where: { id: f.id } });
+  }
+  for (const post of posts) {
+    const doc = {
+      title: post.title,
+      pages: () => [
+        [post.title, post.content.split(/\n+/).filter(Boolean)],
+        ['Việc cần làm', [
+          'Đọc kỹ nội dung thông báo và tài liệu đính kèm.',
+          'Chuẩn bị câu hỏi để trao đổi trong buổi học tới.',
+          'Theo dõi ứng dụng Nét Học để nhận cập nhật mới.',
+        ]],
+      ],
+    };
+    await store(await renderPdf(doc, c), {
+      ownerId: c.lecturerId, kind: 'announcement', resourceId: post.id,
+      requestId: ANNOUNCEMENT_PREFIX + post.id, filename: `${slug(post.title)}.pdf`,
+    });
+  }
+  return posts.length;
+}
+
 async function main() {
   await mkdir(storage, { recursive: true });
   const classes = await db.class.findMany({ where: { archived: false }, orderBy: { createdAt: 'asc' } });
-  let count = 0;
+  let count = 0, announcements = 0;
   for (const c of classes) {
     await removePrevious(c.id);
     const last = await db.lesson.aggregate({ where: { chapter: { classId: c.id } }, _max: { order: true } });
@@ -147,18 +192,15 @@ async function main() {
           publishAt: new Date(Date.now() - 86400000),
         },
       });
-      const objectKey = randomBytes(32).toString('hex');
-      await writeFile(path.join(storage, objectKey), bytes);
-      await db.attachment.create({
-        data: {
-          ownerId: c.lecturerId, kind: 'lesson', resourceId: lesson.id, requestId: REQUEST_PREFIX + lesson.id,
-          objectKey, mime: 'application/pdf', size: bytes.length, status: 'ready', filename: doc.file,
-        },
+      await store(bytes, {
+        ownerId: c.lecturerId, kind: 'lesson', resourceId: lesson.id,
+        requestId: REQUEST_PREFIX + lesson.id, filename: doc.file,
       });
       count++;
     }
+    announcements += await attachToAnnouncements(c);
   }
-  console.log(`Added ${count} sample PDFs to ${classes.length} classes (chapter "${CHAPTER}").`);
+  console.log(`Added ${count} sample PDFs to ${classes.length} classes (chapter "${CHAPTER}") and a PDF to ${announcements} announcements.`);
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.$disconnect());

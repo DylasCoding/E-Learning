@@ -12,7 +12,7 @@ import { Platform } from 'react-native';
 import { APP_CONFIG } from '@/constants/config';
 import { api, getAccessToken, HttpClientError } from '@/services/api';
 
-export type FileKind = 'lesson' | 'submission' | 'essayDraft';
+export type FileKind = 'lesson' | 'submission' | 'essayDraft' | 'announcement';
 
 export interface StoredFile {
   id: string;
@@ -56,7 +56,14 @@ const EXTENSIONS: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/jpeg': 'jpg',
   'image/png': 'png',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
 };
+
+/** File types the in-app viewer can show; others are saved straight to the device. */
+export const VIEWABLE_MIMES = ['application/pdf', 'image/jpeg', 'image/png'];
+
+/** File extension for a MIME type, used when naming saved files. */
+export const extensionOf = (mime: string) => EXTENSIONS[mime] ?? 'bin';
 
 export interface DownloadedFile {
   /** file:// URI on phones, blob: URL on web. */

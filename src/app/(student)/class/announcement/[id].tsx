@@ -5,6 +5,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 
 import { ScreenContainer } from '@/components/layout';
 import { AppHeader, Avatar, Card } from '@/components/ui';
+import { AttachmentList } from '@/components/documents/AttachmentList';
+import { APP_CONFIG } from '@/constants/config';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
 import { useAuthStore, useToastStore } from '@/store';
@@ -59,17 +61,21 @@ export default function AnnouncementDetailScreen() {
               {announcement.content}
             </Text>
 
-            <Pressable
-              onPress={() => showPreset('pdf')}
-              className="flex-row items-center gap-2.5 rounded-[12px] border border-border bg-background p-3">
-              <FileText size={18} color={NetHocColors.primary} />
-              <View className="flex-1">
-                <Text className="text-[13px] font-semibold text-ink-primary">
-                  Tu_duy_thiet_ke.pdf
-                </Text>
-                <Text className="text-[11px] text-ink-secondary">Nhấn để lưu về thiết bị</Text>
-              </View>
-            </Pressable>
+            {APP_CONFIG.useMockApi ? (
+              <Pressable
+                onPress={() => showPreset('pdf')}
+                className="flex-row items-center gap-2.5 rounded-[12px] border border-border bg-background p-3">
+                <FileText size={18} color={NetHocColors.primary} />
+                <View className="flex-1">
+                  <Text className="text-[13px] font-semibold text-ink-primary">
+                    Tu_duy_thiet_ke.pdf
+                  </Text>
+                  <Text className="text-[11px] text-ink-secondary">Nhấn để lưu về thiết bị</Text>
+                </View>
+              </Pressable>
+            ) : (
+              <AttachmentList kind="announcement" resourceId={announcement.id} />
+            )}
           </Card>
 
           <View className="gap-3">

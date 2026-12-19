@@ -24,6 +24,8 @@ import {
   ConfirmModal,
   EmptyState,
 } from '@/components/ui';
+import { AttachmentList } from '@/components/documents/AttachmentList';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useClassMembers } from '@/features/live/student';
@@ -187,19 +189,23 @@ export default function StudentClassDetailScreen() {
                     </Text>
                   </View>
 
-                  <Pressable
-                    onPress={() => showPreset('pdf')}
-                    className="flex-row items-center gap-3 rounded-[12px] bg-background p-3">
-                    <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-primary-soft">
-                      <Paperclip size={18} color={NetHocColors.textSecondary} />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[13px] font-bold text-ink-primary">
-                        Tu_duy_thiet_ke.pdf
-                      </Text>
-                      <Text className="text-[11px] text-ink-secondary">PDF · 12 trang · 2,4 MB</Text>
-                    </View>
-                  </Pressable>
+                  {APP_CONFIG.useMockApi ? (
+                    <Pressable
+                      onPress={() => showPreset('pdf')}
+                      className="flex-row items-center gap-3 rounded-[12px] bg-background p-3">
+                      <View className="h-10 w-10 items-center justify-center rounded-[10px] bg-primary-soft">
+                        <Paperclip size={18} color={NetHocColors.textSecondary} />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-[13px] font-bold text-ink-primary">
+                          Tu_duy_thiet_ke.pdf
+                        </Text>
+                        <Text className="text-[11px] text-ink-secondary">PDF · 12 trang · 2,4 MB</Text>
+                      </View>
+                    </Pressable>
+                  ) : (
+                    <AttachmentList kind="announcement" resourceId={ann.id} compact />
+                  )}
 
                   <View className="border-t border-border pt-2.5">
                     <Text className="text-[12px] font-semibold text-primary">

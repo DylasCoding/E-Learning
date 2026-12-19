@@ -6,6 +6,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
+import { ClassDocument } from '@/components/documents/AttachmentList';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useAssignmentFlowStore } from '@/features/assignments';
@@ -129,18 +131,24 @@ export default function EssayDetailScreen() {
               quyết định thiết kế giúp giải quyết nhu cầu của người dùng (150–200 từ).
             </Text>
 
-            <Pressable
-              onPress={() => showPreset('pdf')}
-              className="mt-1 flex-row items-center gap-3 rounded-[14px] bg-slate-100 p-3.5 active:opacity-85">
-              <Paperclip size={18} color={NetHocColors.textSecondary} />
-              <View className="flex-1">
-                <Text className="text-[13px] font-bold text-ink-primary">Huong_dan_persona.pdf</Text>
-                <Text className="text-[11px] text-ink-secondary">
-                  Tài liệu của GV · PDF · 1,2 MB
-                </Text>
+            {APP_CONFIG.useMockApi ? (
+              <Pressable
+                onPress={() => showPreset('pdf')}
+                className="mt-1 flex-row items-center gap-3 rounded-[14px] bg-slate-100 p-3.5 active:opacity-85">
+                <Paperclip size={18} color={NetHocColors.textSecondary} />
+                <View className="flex-1">
+                  <Text className="text-[13px] font-bold text-ink-primary">Huong_dan_persona.pdf</Text>
+                  <Text className="text-[11px] text-ink-secondary">
+                    Tài liệu của GV · PDF · 1,2 MB
+                  </Text>
+                </View>
+                <Check size={18} color={NetHocColors.textMuted} />
+              </Pressable>
+            ) : (
+              <View className="mt-1">
+                <ClassDocument classId={assignment.classId} prefer="Hướng dẫn nộp bài" />
               </View>
-              <Check size={18} color={NetHocColors.textMuted} />
-            </Pressable>
+            )}
           </View>
 
           {/* Bài làm của tôi */}
