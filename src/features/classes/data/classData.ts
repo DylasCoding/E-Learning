@@ -9,6 +9,8 @@ export interface ClassMaterialItem {
   sizeLabel: string;
   pages?: number;
   updatedAt: string;
+  /** MIME type of the stored file (API data only), used to open it in the viewer. */
+  mime?: string;
 }
 
 export interface ClassMemberItem {

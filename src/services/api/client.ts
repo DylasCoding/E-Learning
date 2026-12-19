@@ -44,6 +44,11 @@ export function registerSessionBridge(bridge: SessionBridge) {
   session = bridge;
 }
 
+/** Current access token, for requests made outside this client (file downloads). */
+export function getAccessToken() {
+  return session?.getAccessToken() ?? null;
+}
+
 const ERROR_MESSAGES: Record<number, string> = {
   400: 'Dữ liệu không hợp lệ.',
   401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -58,6 +63,7 @@ async function send<T>(path: string, options: RequestOptions, token: string | nu
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 
   try {
     let response: Response;
@@ -68,11 +74,12 @@ async function send<T>(path: string, options: RequestOptions, token: string | nu
         // Web keeps the refresh token in an HttpOnly cookie scoped to /v1/auth.
         credentials: Platform.OS === 'web' ? 'include' : rest.credentials,
         headers: {
-          'Content-Type': 'application/json',
+          // fetch sets the multipart boundary itself when the body is FormData.
+          ...(isForm ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...headers,
         },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch {
       throw new HttpClientError({
@@ -155,6 +162,9 @@ export const apiClient = {
 export const api = {
   get: async <T>(path: string) => (await apiClient.get<{ data: T }>(path)).data,
   post: async <T>(path: string, body?: unknown) => (await apiClient.post<{ data: T }>(path, body)).data,
+  /** Sends a multipart form (file upload). Uploads get a longer timeout than JSON calls. */
+  upload: async <T>(path: string, form: FormData) =>
+    (await request<{ data: T }>(path, { method: 'POST', body: form, timeoutMs: 120_000 })).data,
   patch: async <T>(path: string, body?: unknown) => (await apiClient.patch<{ data: T }>(path, body)).data,
   delete: async <T>(path: string) => (await apiClient.delete<{ data: T }>(path)).data,
 };

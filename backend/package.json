@@ -11,7 +11,8 @@
     "setup:test": "node scripts/prepare-test.cjs",
     "openapi": "npm run build && node scripts/openapi.cjs",
     "migrate": "prisma migrate deploy",
-    "mock": "node scripts/mock-data.cjs"
+    "mock": "node scripts/mock-data.cjs",
+    "docs": "node scripts/sample-docs.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1190.0",

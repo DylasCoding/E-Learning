@@ -5,4 +5,4 @@ export {
   type QuizQuestionType,
   type QuizSubmissionState,
 } from './data/quizData';
-export { useAssignmentFlowStore } from './store/useAssignmentFlowStore';
+export { useAssignmentFlowStore, type CapturedPage } from './store/useAssignmentFlowStore';

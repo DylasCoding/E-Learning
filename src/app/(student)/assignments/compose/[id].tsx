@@ -11,6 +11,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,10 +23,13 @@ import {
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge, Button, Card, ConfirmModal, TextField } from '@/components/ui';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useAssignmentFlowStore } from '@/features/assignments';
+import { submitEssayWithPhotos } from '@/features/assignments/services/submitEssay';
 import { useMockDbStore } from '@/mocks';
+import { refreshAssignments } from '@/mocks/remote';
 import { useToastStore } from '@/store';
 
 /**
@@ -39,6 +43,7 @@ export default function ComposeEssayScreen() {
   const saveEssayDraft = useAssignmentFlowStore((s) => s.saveEssayDraft);
   const capturedPages = useAssignmentFlowStore((s) => s.capturedPages);
   const clearCapturedPages = useAssignmentFlowStore((s) => s.clearCapturedPages);
+  const removeCapturedPage = useAssignmentFlowStore((s) => s.removeCapturedPage);
   const submitAssignment = useMockDbStore((s) => s.submitAssignment);
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
@@ -50,15 +55,17 @@ export default function ComposeEssayScreen() {
       'Persona: Nguyễn Minh Anh (21 tuổi, sinh viên CNTT). Khó khăn chính là hay quên hạn nộp khi học nhiều lớp song song. Quyết định thiết kế 1: Đưa khối Bài tập sắp đến hạn lên ngay Trang chủ...'
   );
   const [attachments, setAttachments] = useState<string[]>(
-    existing?.attachments ?? ['Persona_MinhAnh.pdf (1,8 MB)']
+    // Demo files only exist in offline mode; with the API every attachment is a real upload.
+    existing?.attachments ?? (APP_CONFIG.useMockApi ? ['Persona_MinhAnh.pdf (1,8 MB)'] : [])
   );
   const [linkInput, setLinkInput] = useState(existing?.link ?? '');
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isLateDemo, setIsLateDemo] = useState(false);
+  const [submitting, setSubmitting] = useState<string | null>(null);
 
-  const allAttachments = [...attachments, ...capturedPages];
+  const allAttachments = [...attachments, ...capturedPages.map((p) => p.name)];
 
   const handleAddLink = () => {
     if (!linkInput.trim()) {
@@ -75,13 +82,36 @@ export default function ComposeEssayScreen() {
     showToast('Đã lưu bản nháp lúc 09:40', 'success');
   };
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     setConfirmOpen(false);
-    submitAssignment(assignmentId, text);
+    let late = isLateDemo;
+    if (!APP_CONFIG.useMockApi && capturedPages.length > 0) {
+      // Photos are uploaded to the API with the essay, then the store reloads assignments.
+      const link = attachments
+        .filter((a) => a.startsWith('Link: https://'))
+        .map((a) => a.slice('Link: '.length))[0];
+      try {
+        setSubmitting('Đang chuẩn bị bài nộp…');
+        const result = await submitEssayWithPhotos(
+          assignmentId,
+          { content: text, link, pages: capturedPages },
+          (done, total) => setSubmitting(`Đang tải ảnh lên… ${done}/${total}`)
+        );
+        late = result.late;
+        await refreshAssignments().catch(() => undefined);
+      } catch (e) {
+        setSubmitting(null);
+        showToast(e instanceof Error ? e.message : 'Không nộp được bài, vui lòng thử lại', 'error');
+        return;
+      }
+      setSubmitting(null);
+    } else {
+      submitAssignment(assignmentId, text);
+    }
     clearCapturedPages();
     router.replace({
       pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_SUCCESS,
-      params: { late: isLateDemo ? '1' : '0' },
+      params: { late: late ? '1' : '0' },
     });
   };
 
@@ -191,6 +221,13 @@ export default function ComposeEssayScreen() {
             </View>
           </View>
 
+          {submitting ? (
+            <Card className="flex-row items-center gap-3 border-primary/30 bg-primary-soft/30">
+              <ActivityIndicator color={NetHocColors.primary} />
+              <Text className="text-[13px] font-semibold text-primary">{submitting}</Text>
+            </Card>
+          ) : null}
+
           {uploading ? (
             <Card className="gap-2 border-primary/30 bg-primary-soft/30">
               <Text className="text-[13px] font-semibold text-primary">
@@ -233,19 +270,27 @@ export default function ComposeEssayScreen() {
                 <View
                   key={`${file}-${idx}`}
                   className="flex-row items-center gap-3 rounded-[14px] bg-surface p-3.5">
-                  <Paperclip size={16} color={NetHocColors.primary} />
+                  {idx >= attachments.length ? (
+                    <Image
+                      source={{ uri: capturedPages[idx - attachments.length]?.uri }}
+                      style={{ width: 40, height: 40, borderRadius: 8 }}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <Paperclip size={16} color={NetHocColors.primary} />
+                  )}
                   <Text className="flex-1 text-[13px] font-medium text-ink-primary" numberOfLines={1}>
                     {file}
                   </Text>
-                  {idx < attachments.length ? (
-                    <Pressable
-                      onPress={() =>
-                        setAttachments((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      hitSlop={8}>
-                      <Trash2 size={16} color={NetHocColors.error} />
-                    </Pressable>
-                  ) : null}
+                  <Pressable
+                    onPress={() =>
+                      idx < attachments.length
+                        ? setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                        : removeCapturedPage(idx - attachments.length)
+                    }
+                    hitSlop={8}>
+                    <Trash2 size={16} color={NetHocColors.error} />
+                  </Pressable>
                 </View>
               ))}
             </View>
@@ -255,6 +300,8 @@ export default function ComposeEssayScreen() {
         <View className="border-t border-border bg-surface px-5 pb-4 pt-3">
           <Button
             label="Nộp bài làm"
+            loading={submitting !== null}
+            disabled={submitting !== null}
             onPress={() => {
               if (!text.trim() && allAttachments.length === 0) {
                 showPreset('required', 'Vui lòng nhập nội dung hoặc đính kèm ít nhất 1 tệp');

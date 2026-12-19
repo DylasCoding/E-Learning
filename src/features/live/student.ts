@@ -176,6 +176,7 @@ export function useClassMaterials(classId: string | undefined) {
         type: m.mime === 'application/pdf' ? ('pdf' as const) : ('doc' as const),
         sizeLabel: m.size ? `${(m.size / 1048576).toFixed(1)} MB` : '—',
         updatedAt: ddmmyyyy(m.createdAt),
+        mime: m.mime,
       }));
     },
     MOCK_CLASS_MATERIALS,
