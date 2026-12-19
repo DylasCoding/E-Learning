@@ -22,9 +22,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks/db';
+import { refreshConversation } from '@/mocks/remote';
 import { useAuthStore, useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
@@ -40,6 +42,7 @@ export default function DirectChatScreen() {
   const sendMessage = useMockDbStore((s) => s.sendMessage);
   const retryMessage = useMockDbStore((s) => s.retryMessage);
   const deleteMessage = useMockDbStore((s) => s.deleteMessage);
+  const markConversationRead = useMockDbStore((s) => s.markConversationRead);
   const showToast = useToastStore((s) => s.show);
 
   const isLecturer = user?.role === 'lecturer';
@@ -60,6 +63,22 @@ export default function DirectChatScreen() {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+
+  // While the chat is open: mark it read, and reload it every few seconds so new messages
+  // and the other person's "Đã xem" show up without leaving the screen.
+  const convId = conv?.id;
+  const latestId = conv?.messages.at(-1)?.id;
+  useEffect(() => {
+    if (!convId) return;
+    markConversationRead(convId, isLecturer ? 'lecturer' : 'student');
+  }, [convId, latestId, isLecturer, markConversationRead]);
+  useEffect(() => {
+    if (!convId || APP_CONFIG.useMockApi) return;
+    const timer = setInterval(() => {
+      refreshConversation(convId).catch(() => undefined);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [convId]);
 
   useEffect(() => {
     const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);

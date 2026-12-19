@@ -145,6 +145,8 @@ interface ApiMessage {
 }
 interface ApiThread {
   messages: ApiMessage[];
+  /** Highest message seq another member has read (older APIs omit it). */
+  readCursor?: number;
   group: boolean;
   classId: string;
   disabled: boolean;
@@ -459,7 +461,8 @@ function mapConversation(c: ApiConversation, thread: ApiThread | null, me: MockU
       senderName: m.sender.fullName,
       content: m.content,
       time: whenLabel(m.createdAt).replace(/^Hôm nay · /, ''),
-      seen: true,
+      // Seen only once another member's read position has reached this message.
+      seen: m.senderId === me.id && (thread?.readCursor ?? 0) >= m.seq,
     })),
   };
 }
@@ -732,6 +735,7 @@ export function clearRemoteDb() {
   ctx.sessions.clear();
   ctx.lessonTitles.clear();
   ctx.latestSeq.clear();
+  readSent.clear();
   setDb(emptySnapshot());
 }
 
@@ -755,6 +759,9 @@ const uuid = () =>
   });
 
 let installed = false;
+
+// Highest seq already sent to POST /conversations/:id/read, per conversation.
+const readSent = new Map<string, number>();
 
 export function installRemoteActions() {
   if (installed) return;
@@ -1042,7 +1049,9 @@ export function installRemoteActions() {
     markConversationRead: (conversationId, role) => {
       local.markConversationRead(conversationId, role);
       const seq = ctx.latestSeq.get(conversationId);
-      if (!seq) return;
+      // Only tell the API when there is something new to mark (the chat screen calls this on every refresh).
+      if (!seq || (readSent.get(conversationId) ?? 0) >= seq) return;
+      readSent.set(conversationId, seq);
       run(() => api.post(`/conversations/${conversationId}/read`, { seq }), 'Không cập nhật được trạng thái đã đọc.');
     },
 
@@ -1157,6 +1166,11 @@ export function installRemoteActions() {
       run(() => api.post('/notifications/all/read', {}), 'Không cập nhật được thông báo.');
     },
   });
+}
+
+/** Reloads one conversation (new messages, read receipts) while its chat screen is open. */
+export async function refreshConversation(conversationId: string) {
+  if (ctx.me) await loadConversations(ctx.me, conversationId);
 }
 
 /** Opens (or creates) the direct conversation with a class member and loads it into the store. */

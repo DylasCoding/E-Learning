@@ -1163,7 +1163,8 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
                     senderName,
                     content,
                     time: 'Vừa xong',
-                    seen: !options?.failed,
+                    // Nobody has read a message that was just sent.
+                    seen: false,
                     attachmentType: options?.attachmentType,
                     attachmentName: options?.attachmentName,
                     failed: options?.failed,
@@ -1182,7 +1183,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
           ? {
               ...conv,
               messages: conv.messages.map((m) =>
-                m.id === messageId ? { ...m, failed: false, seen: true, time: 'Vừa xong' } : m
+                m.id === messageId ? { ...m, failed: false, seen: false, time: 'Vừa xong' } : m
               ),
             }
           : conv

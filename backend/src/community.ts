@@ -190,8 +190,14 @@ export class Community {
       orderBy: { seq: "desc" },
       take: 50,
     });
+    // Furthest message any other member has read, for "Đã xem" on the caller's messages.
+    const others = await this.db.participant.findMany({
+      where: { conversationId, userId: { not: u.id } },
+      select: { cursor: true },
+    });
     return {
       messages: messages.reverse(),
+      readCursor: Math.max(0, ...others.map((p) => p.cursor)),
       attachments: await this.db.attachment.findMany({
         where: {
           kind: "message",
