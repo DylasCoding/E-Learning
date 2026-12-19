@@ -7,59 +7,99 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks/db';
+import { ddmmyyyy, eventDate, longDay, parseDate, parseTime, sameDay } from '@/features/calendar/dates';
 import { useAuthStore, useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
+
+const PERSONAL = { id: '', code: 'Cá nhân', label: 'Lịch cá nhân', color: '#64748b' };
 
 /**
  * F092-N — Tạo sự kiện lịch khớp Figma 759:22897
  */
 export default function CreateCalendarEventScreen() {
-  const { day, editId } = useLocalSearchParams<{ day?: string; editId?: string }>();
+  const { day, date, editId } = useLocalSearchParams<{ day?: string; date?: string; editId?: string }>();
   const user = useAuthStore((s) => s.user);
   const calendarEvents = useMockDbStore((s) => s.calendarEvents);
+  const classes = useMockDbStore((s) => s.classes);
   const addCalendarEvent = useMockDbStore((s) => s.addCalendarEvent);
   const updateCalendarEvent = useMockDbStore((s) => s.updateCalendarEvent);
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
+  const isLecturer = user?.role === 'lecturer';
 
   const existing = editId ? calendarEvents.find((e) => e.id === editId) : undefined;
-  const initDay = existing?.day ?? Number(day || '16');
+  // Start from the event being edited, the day picked on the calendar, or today.
+  const initial = existing
+    ? eventDate(existing)
+    : (date && parseDate(date)) ||
+      (day ? new Date(new Date().getFullYear(), new Date().getMonth(), Number(day)) : new Date());
 
-  const [classLabel] = useState(existing?.classLabel ?? 'UX01 – Thiết kế giao diện UX01');
-  const [title, setTitle] = useState(existing?.title ?? 'Kiểm tra giữa kỳ · UX01');
-  const [startDate, setStartDate] = useState(`${String(initDay).padStart(2, '0')}/10/2026`);
+  // Lecturers schedule for one of their classes; everyone can add a personal event.
+  const options = [
+    ...(isLecturer
+      ? classes
+          .filter((c) => c.status === 'active' && c.lecturerId === (user?.id ?? 'lec-1'))
+          .map((c) => ({ id: c.id, code: c.code, label: `${c.code} – ${c.name}`, color: '#2563eb' }))
+      : []),
+    PERSONAL,
+  ];
+  const [classId, setClassId] = useState(existing?.classId ?? options[0].id);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const selectedClass = options.find((o) => o.id === classId) ?? PERSONAL;
+
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [startDate, setStartDate] = useState(ddmmyyyy(initial));
   const [startTime, setStartTime] = useState(existing?.startTime ?? '18:00');
-  const [endDate, setEndDate] = useState(`${String(initDay).padStart(2, '0')}/10/2026`);
+  const [endDate, setEndDate] = useState(ddmmyyyy(initial));
   const [endTime, setEndTime] = useState(existing?.endTime ?? '19:30');
-  const [location, setLocation] = useState(existing?.location ?? 'Phòng B204');
-  const [description, setDescription] = useState(
-    existing?.description ?? 'Nội dung Chương 1–2: Nguyên lý UX, hệ thống lưới 8pt & Design System.'
-  );
+  const [location, setLocation] = useState(existing?.location ?? '');
+  const [description, setDescription] = useState(existing?.description ?? '');
 
   const handleSave = () => {
     if (!title.trim()) {
       showPreset('required', 'Vui lòng nhập tên sự kiện');
       return;
     }
+    const start = parseDate(startDate);
+    const end = parseDate(endDate);
+    const from = parseTime(startTime);
+    const to = parseTime(endTime);
+    if (!start || !end) {
+      showToast('Ngày không hợp lệ, nhập theo dạng DD/MM/YYYY', 'error');
+      return;
+    }
+    if (!from || !to) {
+      showToast('Giờ không hợp lệ, nhập theo dạng HH:mm', 'error');
+      return;
+    }
+    if (!sameDay(start, end)) {
+      showToast('Sự kiện cần bắt đầu và kết thúc trong cùng một ngày', 'error');
+      return;
+    }
+    const minutes = to.hours * 60 + to.minutes - (from.hours * 60 + from.minutes);
+    if (minutes <= 0) {
+      showToast('Giờ kết thúc phải sau giờ bắt đầu', 'error');
+      return;
+    }
 
-    const parsedDay = Math.min(31, Math.max(1, Number(startDate.split('/')[0]) || 16));
+    const pad = (n: number) => String(n).padStart(2, '0');
     const payload = {
-      classId: existing?.classId ?? 'cls-ux01',
-      lecturerId: existing?.lecturerId ?? (user?.role === 'lecturer' ? user.id : 'lec-1'),
-      day: parsedDay,
-      month: 10,
-      year: 2026,
-      dayLabel: `Ngày ${String(parsedDay).padStart(2, '0')}/10/2026`,
-      classCode: existing?.classCode ?? 'UX01',
-      classLabel,
+      classId: selectedClass.id,
+      lecturerId: existing?.lecturerId ?? user?.id ?? 'lec-1',
+      day: start.getDate(),
+      month: start.getMonth() + 1,
+      year: start.getFullYear(),
+      dayLabel: longDay(start),
+      classCode: selectedClass.code,
+      classLabel: selectedClass.label,
       title: title.trim(),
-      startTime: startTime.trim() || '18:00',
-      endTime: endTime.trim() || '19:30',
-      durationLabel: '90 phút',
-      location: location.trim() || 'Phòng B204',
+      startTime: `${pad(from.hours)}:${pad(from.minutes)}`,
+      endTime: `${pad(to.hours)}:${pad(to.minutes)}`,
+      durationLabel: `${minutes} phút`,
+      location: location.trim(),
       description: description.trim(),
-      dotColor: '#2563eb',
+      dotColor: selectedClass.color,
     };
 
     if (existing) {
@@ -67,7 +107,10 @@ export default function CreateCalendarEventScreen() {
       showToast('Đã cập nhật sự kiện lịch', 'success');
     } else {
       addCalendarEvent(payload);
-      showToast('Đã thêm sự kiện mới vào lịch lớp', 'success');
+      showToast(
+        selectedClass.id ? 'Đã thêm sự kiện mới vào lịch lớp' : 'Đã thêm vào lịch cá nhân',
+        'success'
+      );
     }
     router.back();
   };
@@ -91,16 +134,36 @@ export default function CreateCalendarEventScreen() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 110, gap: 14 }}
         showsVerticalScrollIndicator={false}>
         <Text className="text-[26px] font-bold tracking-[-0.5px] text-[#0f172a]">
-          Thêm lịch cho lớp
+          {isLecturer ? 'Thêm lịch cho lớp' : 'Thêm lịch cá nhân'}
         </Text>
 
         {/* Lớp học * */}
         <View className="gap-1.5">
           <Text className="text-[13px] font-bold text-[#0f172a]">Lớp học *</Text>
-          <View className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-[#e2e8f0] bg-white px-3.5">
-            <Text className="text-[14px] text-[#475569]">{classLabel}</Text>
-            <ChevronDown size={18} color={NetHocColors.primary} />
-          </View>
+          <Pressable
+            onPress={() => setPickerOpen((v) => !v)}
+            disabled={options.length < 2}
+            className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-[#e2e8f0] bg-white px-3.5">
+            <Text className="flex-1 text-[14px] text-[#475569]" numberOfLines={1}>
+              {selectedClass.label}
+            </Text>
+            {options.length > 1 ? <ChevronDown size={18} color={NetHocColors.primary} /> : null}
+          </Pressable>
+          {pickerOpen ? (
+            <View className="overflow-hidden rounded-[12px] border border-[#e2e8f0] bg-white">
+              {options.map((o) => (
+                <Pressable
+                  key={o.id || 'personal'}
+                  onPress={() => {
+                    setClassId(o.id);
+                    setPickerOpen(false);
+                  }}
+                  className={`px-3.5 py-3 active:bg-slate-50 ${o.id === classId ? 'bg-[#dbeafe]' : ''}`}>
+                  <Text className="text-[14px] text-[#0f172a]">{o.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         {/* Tên sự kiện * */}
@@ -124,7 +187,12 @@ export default function CreateCalendarEventScreen() {
               <Calendar size={16} color="#94a3b8" />
               <TextInput
                 value={startDate}
-                onChangeText={setStartDate}
+                onChangeText={(v) => {
+                  // Keep the end date in step while it matches the start date.
+                  if (endDate === startDate) setEndDate(v);
+                  setStartDate(v);
+                }}
+                placeholder="DD/MM/YYYY"
                 className="flex-1 text-[14px] text-[#0f172a]"
               />
             </View>
@@ -133,6 +201,7 @@ export default function CreateCalendarEventScreen() {
               <TextInput
                 value={startTime}
                 onChangeText={setStartTime}
+                placeholder="HH:mm"
                 className="flex-1 text-[14px] text-[#0f172a]"
               />
             </View>
@@ -148,6 +217,7 @@ export default function CreateCalendarEventScreen() {
               <TextInput
                 value={endDate}
                 onChangeText={setEndDate}
+                placeholder="DD/MM/YYYY"
                 className="flex-1 text-[14px] text-[#0f172a]"
               />
             </View>
@@ -156,6 +226,7 @@ export default function CreateCalendarEventScreen() {
               <TextInput
                 value={endTime}
                 onChangeText={setEndTime}
+                placeholder="HH:mm"
                 className="flex-1 text-[14px] text-[#0f172a]"
               />
             </View>
@@ -183,6 +254,7 @@ export default function CreateCalendarEventScreen() {
               value={description}
               onChangeText={setDescription}
               multiline
+              placeholder="Nội dung, ghi chú cho sinh viên…"
               textAlignVertical="top"
               className="min-h-[76px] text-[14px] leading-[20px] text-[#0f172a]"
             />
