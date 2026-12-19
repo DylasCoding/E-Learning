@@ -6,6 +6,7 @@
  *           in the app cache on phones; on web it becomes a blob URL.
  */
 import { File, Directory, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { APP_CONFIG } from '@/constants/config';
@@ -90,7 +91,8 @@ export async function downloadFile(id: string, mime: string): Promise<Downloaded
     const res = await fetch(url, { headers, credentials: 'include' });
     if (!res.ok) throw new Error(String(res.status));
     return { uri: URL.createObjectURL(await res.blob()), mime };
-  } catch {
+  } catch (e) {
+    console.warn('[files] download failed', e);
     throw new HttpClientError({
       status: 0,
       code: 'DOWNLOAD_FAILED',
@@ -102,4 +104,38 @@ export async function downloadFile(id: string, mime: string): Promise<Downloaded
 /** Reads a downloaded file as base64 (used to hand a PDF to the in-app viewer). */
 export function readBase64(uri: string) {
   return new File(uri).base64();
+}
+
+/**
+ * Saves a downloaded document where the user can find it later.
+ * Android: the user picks a folder (e.g. Download) and the file is written there.
+ * iOS: the share sheet opens, where "Lưu vào Tệp" stores it in the Files app.
+ * Returns false when the user cancelled.
+ */
+export async function saveToDevice(file: DownloadedFile, filename: string): Promise<boolean> {
+  const safeName = filename.replace(/[\\/:*?"<>|]/g, '_');
+  if (Platform.OS === 'web') {
+    const link = document.createElement('a');
+    link.href = file.uri;
+    link.download = safeName;
+    link.click();
+    return true;
+  }
+  if (Platform.OS === 'android') {
+    let folder: Directory;
+    try {
+      folder = await Directory.pickDirectoryAsync();
+    } catch {
+      return false; // picker closed
+    }
+    const target = folder.createFile(safeName, file.mime);
+    await target.write(await new File(file.uri).bytes());
+    return true;
+  }
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Thiết bị không hỗ trợ lưu tệp.');
+  await Sharing.shareAsync(file.uri, {
+    mimeType: file.mime,
+    UTI: file.mime === 'application/pdf' ? 'com.adobe.pdf' : 'public.jpeg',
+  });
+  return true;
 }

@@ -1,7 +1,5 @@
 import { api } from '@/services/api';
-import { uploadFile, type StoredFile } from '@/services/files';
-
-import type { CapturedPage } from '../store/useAssignmentFlowStore';
+import { uploadFile, type LocalUpload, type StoredFile } from '@/services/files';
 
 interface Draft {
   id: string;
@@ -10,12 +8,12 @@ interface Draft {
 }
 
 /**
- * Submits an essay with photos of paper pages through the draft flow of the API:
- * save the draft, upload each photo to it, then submit the draft with its file list.
+ * Submits an essay with files (camera photos, picked PDFs) through the draft flow of the API:
+ * save the draft, upload each file to it, then submit the draft with its file list.
  */
-export async function submitEssayWithPhotos(
+export async function submitEssayWithFiles(
   assignmentId: string,
-  input: { content: string; link?: string; pages: CapturedPage[] },
+  input: { content: string; link?: string; files: LocalUpload[] },
   onProgress?: (done: number, total: number) => void
 ) {
   const detail = await api.get<{ draft?: Draft | null }>(`/assignments/${assignmentId}`);
@@ -26,12 +24,10 @@ export async function submitEssayWithPhotos(
   });
 
   const uploaded: StoredFile[] = [];
-  onProgress?.(0, input.pages.length);
-  for (const [i, page] of input.pages.entries()) {
-    uploaded.push(
-      await uploadFile('essayDraft', draft.id, { uri: page.uri, name: page.name, type: 'image/jpeg' })
-    );
-    onProgress?.(i + 1, input.pages.length);
+  onProgress?.(0, input.files.length);
+  for (const [i, file] of input.files.entries()) {
+    uploaded.push(await uploadFile('essayDraft', draft.id, file));
+    onProgress?.(i + 1, input.files.length);
   }
 
   // The API checks that the list names every file on the draft, including earlier uploads.

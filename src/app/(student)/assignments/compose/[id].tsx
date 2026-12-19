@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
@@ -27,10 +28,16 @@ import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useAssignmentFlowStore } from '@/features/assignments';
-import { submitEssayWithPhotos } from '@/features/assignments/services/submitEssay';
+import { submitEssayWithFiles } from '@/features/assignments/services/submitEssay';
 import { useMockDbStore } from '@/mocks';
 import { refreshAssignments } from '@/mocks/remote';
+import type { LocalUpload } from '@/services/files';
 import { useToastStore } from '@/store';
+
+const MAX_FILES = 10;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const sizeLabel = (bytes?: number) =>
+  bytes ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB` : '';
 
 /**
  * F033 (Soạn bài làm · Đang tải lên · Lỗi tệp quá lớn) + F033-D (Bản nháp) + F035 (Modal xác nhận nộp)
@@ -59,13 +66,64 @@ export default function ComposeEssayScreen() {
     existing?.attachments ?? (APP_CONFIG.useMockApi ? ['Persona_MinhAnh.pdf (1,8 MB)'] : [])
   );
   const [linkInput, setLinkInput] = useState(existing?.link ?? '');
-  const [uploading, setUploading] = useState(false);
+  const [pdfs, setPdfs] = useState<(LocalUpload & { size?: number })[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isLateDemo, setIsLateDemo] = useState(false);
   const [submitting, setSubmitting] = useState<string | null>(null);
 
-  const allAttachments = [...attachments, ...capturedPages.map((p) => p.name)];
+  const allAttachments = [
+    ...attachments,
+    ...pdfs.map((f) => `${f.name} (${sizeLabel(f.size)})`),
+    ...capturedPages.map((p) => p.name),
+  ];
+  // One row per attachment, with how to show and remove it.
+  const attachmentRows = [
+    ...attachments.map((label, i) => ({
+      key: `a-${i}-${label}`,
+      label,
+      thumb: undefined as string | undefined,
+      remove: () => setAttachments((prev) => prev.filter((_, idx) => idx !== i)),
+    })),
+    ...pdfs.map((f, i) => ({
+      key: `p-${f.uri}`,
+      label: `${f.name}${f.size ? ` (${sizeLabel(f.size)})` : ''}`,
+      thumb: undefined as string | undefined,
+      remove: () => setPdfs((prev) => prev.filter((_, idx) => idx !== i)),
+    })),
+    ...capturedPages.map((p, i) => ({
+      key: `c-${p.uri}`,
+      label: p.name,
+      thumb: p.uri as string | undefined,
+      remove: () => removeCapturedPage(i),
+    })),
+  ];
+
+  const handlePickPdf = async () => {
+    setFileError(null);
+    if (pdfs.length + capturedPages.length >= MAX_FILES) {
+      setFileError(`Mỗi bài nộp tối đa ${MAX_FILES} tệp.`);
+      return;
+    }
+    const result = await DocumentPicker.getDocumentAsync({
+      type: 'application/pdf',
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    if (asset.size && asset.size > MAX_FILE_BYTES) {
+      setFileError(`Tệp ${asset.name} (${sizeLabel(asset.size)}) vượt quá giới hạn 20 MB cho phép.`);
+      return;
+    }
+    if (asset.mimeType && asset.mimeType !== 'application/pdf') {
+      setFileError('Chỉ hỗ trợ tệp PDF.');
+      return;
+    }
+    const name = asset.name.toLowerCase().endsWith('.pdf') ? asset.name : `${asset.name}.pdf`;
+    setPdfs((prev) => [...prev, { uri: asset.uri, name, type: 'application/pdf', size: asset.size }]);
+    showToast(`Đã thêm ${name}`, 'success');
+  };
 
   const handleAddLink = () => {
     if (!linkInput.trim()) {
@@ -78,24 +136,29 @@ export default function ComposeEssayScreen() {
   };
 
   const handleSaveDraft = () => {
-    saveEssayDraft(assignmentId, { text, attachments: allAttachments, link: linkInput });
+    // Local files are not part of the saved draft: they are uploaded when the essay is submitted.
+    saveEssayDraft(assignmentId, { text, attachments, link: linkInput });
     showToast('Đã lưu bản nháp lúc 09:40', 'success');
   };
 
   const handleConfirmSubmit = async () => {
     setConfirmOpen(false);
     let late = isLateDemo;
-    if (!APP_CONFIG.useMockApi && capturedPages.length > 0) {
-      // Photos are uploaded to the API with the essay, then the store reloads assignments.
+    const uploads: LocalUpload[] = [
+      ...pdfs.map(({ uri, name, type }) => ({ uri, name, type })),
+      ...capturedPages.map((p) => ({ uri: p.uri, name: p.name, type: 'image/jpeg' as const })),
+    ];
+    if (!APP_CONFIG.useMockApi && uploads.length > 0) {
+      // Files are uploaded to the API with the essay, then the store reloads assignments.
       const link = attachments
         .filter((a) => a.startsWith('Link: https://'))
         .map((a) => a.slice('Link: '.length))[0];
       try {
         setSubmitting('Đang chuẩn bị bài nộp…');
-        const result = await submitEssayWithPhotos(
+        const result = await submitEssayWithFiles(
           assignmentId,
-          { content: text, link, pages: capturedPages },
-          (done, total) => setSubmitting(`Đang tải ảnh lên… ${done}/${total}`)
+          { content: text, link, files: uploads },
+          (done, total) => setSubmitting(`Đang tải tệp lên… ${done}/${total}`)
         );
         late = result.late;
         await refreshAssignments().catch(() => undefined);
@@ -109,6 +172,7 @@ export default function ComposeEssayScreen() {
       submitAssignment(assignmentId, text);
     }
     clearCapturedPages();
+    setPdfs([]);
     router.replace({
       pathname: ROUTES.STUDENT_ASSIGNMENTS.ESSAY_SUCCESS,
       params: { late: late ? '1' : '0' },
@@ -183,15 +247,7 @@ export default function ComposeEssayScreen() {
                   variant="secondary"
                   size="md"
                   leftIcon={<FileUp size={17} color={NetHocColors.primary} />}
-                  onPress={() => {
-                    setFileError(null);
-                    setUploading(true);
-                    setTimeout(() => {
-                      setUploading(false);
-                      setAttachments((prev) => [...prev, `Bai_lam_${prev.length + 1}.pdf (2,1 MB)`]);
-                      showToast('Đã tải tệp lên thành công', 'success');
-                    }, 700);
-                  }}
+                  onPress={handlePickPdf}
                 />
               </View>
             </View>
@@ -228,17 +284,6 @@ export default function ComposeEssayScreen() {
             </Card>
           ) : null}
 
-          {uploading ? (
-            <Card className="gap-2 border-primary/30 bg-primary-soft/30">
-              <Text className="text-[13px] font-semibold text-primary">
-                Đang tải tệp lên… 64%
-              </Text>
-              <View className="h-1.5 w-full overflow-hidden rounded-full bg-white">
-                <View className="h-full w-2/3 rounded-full bg-primary" />
-              </View>
-            </Card>
-          ) : null}
-
           {fileError ? (
             <View className="flex-row items-start gap-2.5 rounded-[12px] border border-danger/30 bg-danger-soft p-3.5">
               <AlertCircle size={18} color={NetHocColors.error} />
@@ -266,13 +311,13 @@ export default function ComposeEssayScreen() {
               <Text className="text-[13px] font-semibold text-ink-secondary">
                 Đã đính kèm ({allAttachments.length})
               </Text>
-              {allAttachments.map((file, idx) => (
+              {attachmentRows.map((row) => (
                 <View
-                  key={`${file}-${idx}`}
+                  key={row.key}
                   className="flex-row items-center gap-3 rounded-[14px] bg-surface p-3.5">
-                  {idx >= attachments.length ? (
+                  {row.thumb ? (
                     <Image
-                      source={{ uri: capturedPages[idx - attachments.length]?.uri }}
+                      source={{ uri: row.thumb }}
                       style={{ width: 40, height: 40, borderRadius: 8 }}
                       contentFit="cover"
                     />
@@ -280,15 +325,9 @@ export default function ComposeEssayScreen() {
                     <Paperclip size={16} color={NetHocColors.primary} />
                   )}
                   <Text className="flex-1 text-[13px] font-medium text-ink-primary" numberOfLines={1}>
-                    {file}
+                    {row.label}
                   </Text>
-                  <Pressable
-                    onPress={() =>
-                      idx < attachments.length
-                        ? setAttachments((prev) => prev.filter((_, i) => i !== idx))
-                        : removeCapturedPage(idx - attachments.length)
-                    }
-                    hitSlop={8}>
+                  <Pressable onPress={row.remove} hitSlop={8} disabled={submitting !== null}>
                     <Trash2 size={16} color={NetHocColors.error} />
                   </Pressable>
                 </View>

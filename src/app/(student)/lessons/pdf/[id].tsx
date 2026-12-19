@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { ChevronLeft, ChevronRight, Download, FileText } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
@@ -11,7 +10,7 @@ import { APP_CONFIG } from '@/constants/config';
 import { NetHocColors } from '@/constants/theme';
 import { rowsOf } from '@/features/live/format';
 import { api, HttpClientError } from '@/services/api';
-import { downloadFile, listFiles, type DownloadedFile } from '@/services/files';
+import { downloadFile, listFiles, saveToDevice, type DownloadedFile } from '@/services/files';
 import { useToastStore } from '@/store';
 
 interface Target {
@@ -87,21 +86,20 @@ export default function PdfLessonScreen() {
     viewer.current?.goToPage(next);
   }, []);
 
+  const [saving, setSaving] = useState(false);
   const handleSave = async () => {
     if (!file || !target) return;
-    if (Platform.OS === 'web') {
-      const link = document.createElement('a');
-      link.href = file.uri;
-      link.download = `${target.title}.${file.mime === 'application/pdf' ? 'pdf' : 'jpg'}`;
-      link.click();
-      return;
+    const ext = file.mime === 'application/pdf' ? 'pdf' : file.mime === 'image/png' ? 'png' : 'jpg';
+    const name = /\.(pdf|png|jpe?g)$/i.test(target.title) ? target.title : `${target.title}.${ext}`;
+    setSaving(true);
+    try {
+      const saved = await saveToDevice(file, name);
+      if (saved && Platform.OS === 'android') showToast(`Đã lưu ${name}`, 'success');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Không lưu được tệp', 'error');
+    } finally {
+      setSaving(false);
     }
-    if (!(await Sharing.isAvailableAsync())) {
-      showToast('Thiết bị không hỗ trợ lưu tệp', 'error');
-      return;
-    }
-    // Opens the system sheet: "Lưu vào Tệp", Google Drive, Zalo…
-    await Sharing.shareAsync(file.uri, { mimeType: file.mime, dialogTitle: target.title, UTI: file.mime === 'application/pdf' ? 'com.adobe.pdf' : 'public.jpeg' });
   };
 
   const isPdf = file?.mime === 'application/pdf';
@@ -185,7 +183,8 @@ export default function PdfLessonScreen() {
         <View className="pt-4">
           <Button
             label="Lưu tài liệu về thiết bị"
-            disabled={!file}
+            disabled={!file || saving}
+            loading={saving}
             leftIcon={<Download size={18} color={NetHocColors.white} />}
             onPress={handleSave}
           />
