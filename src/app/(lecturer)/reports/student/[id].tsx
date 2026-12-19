@@ -8,12 +8,18 @@ import Svg, { Line, Polyline } from 'react-native-svg';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { getInitials, INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
+import { APP_CONFIG } from '@/constants/config';
+import { getInitials } from '@/features/lecturer/mockData';
+import { ddmm } from '@/features/live/format';
+import { scorePoints, useClassReport, useClassStudents } from '@/features/live/lecturer';
+import { useMockDbStore } from '@/mocks/db';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const PERIOD_OPTIONS = ['01/09–14/10/2026', '05/10–14/10/2026', 'Tháng 9/2026'] as const;
+const PERIOD_OPTIONS = APP_CONFIG.useMockApi
+  ? (['01/09–14/10/2026', '05/10–14/10/2026', 'Tháng 9/2026'] as const)
+  : (['Toàn học kỳ'] as const);
 
 const FOLLOW_UP_ITEMS = [
   { id: 'f1', title: 'Khảo sát hàm số', meta: 'Hạn 08/10/2026 · 18:00', status: 'Chưa nộp', tone: 'error' as const },
@@ -28,10 +34,39 @@ export default function StudentDetailReportScreen() {
   const { id, classId } = useLocalSearchParams<{ id?: string; classId?: string }>();
   const [periodIdx, setPeriodIdx] = useState(0);
 
+  const classes = useMockDbStore((s) => s.classes);
+  const cls = classes.find((c) => c.id === classId) ?? classes.find((c) => c.status === 'active');
+  const { data: students } = useClassStudents(cls?.id);
+  const { data: report } = useClassReport(cls?.id);
+  const live = !APP_CONFIG.useMockApi;
+
+  // Released scores in order, the class average per item, and work still to follow up.
+  const reportRow = report?.rows.find((r) => r.student.id === id);
+  const graded = (reportRow?.grades ?? []).filter((g) => g.score !== null && g.gradedAt);
+  const classAverage = graded.map((g) => {
+    const all = (report?.rows ?? [])
+      .map((r) => r.grades.find((x) => x.id === g.id)?.score)
+      .filter((v): v is number => typeof v === 'number');
+    return all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0;
+  });
+  const studentLine = live ? scorePoints(graded.map((g) => g.score ?? 0)) : '8,62 98,44 190,38 282,32';
+  const classLine = live ? scorePoints(classAverage) : '8,72 98,64 190,60 282,52';
+  const axisLabels = live
+    ? graded.length
+      ? [graded[0], graded[Math.floor(graded.length / 3)], graded[Math.floor((2 * graded.length) / 3)], graded.at(-1)!].map((g) => ddmm(g.gradedAt!))
+      : ['', '', '', '']
+    : ['01/09', '15/09', '01/10', '14/10'];
+  const followUps = live
+    ? (reportRow?.grades ?? [])
+        .filter((g) => !g.submitted)
+        .map((g) => ({ id: g.id, title: g.title, meta: g.kind === 'quiz' ? 'Trắc nghiệm' : 'Tự luận', status: 'Chưa nộp', tone: 'error' as const }))
+    : FOLLOW_UP_ITEMS;
+
   const student = useMemo(
-    () => INITIAL_CLASS_STUDENTS.find((s) => s.id === id) ?? INITIAL_CLASS_STUDENTS[0],
-    [id]
+    () => students.find((s) => s.id === id) ?? students[0],
+    [students, id]
   );
+  if (!student) return null;
 
   const openStudentProfile = () => {
     router.push({
@@ -141,7 +176,7 @@ export default function StudentDetailReportScreen() {
                 <Line x1="0" y1="88" x2="290" y2="88" stroke="#e2e8f0" strokeWidth="1" />
                 {/* Class average line */}
                 <Polyline
-                  points="8,72 98,64 190,60 282,52"
+                  points={classLine}
                   fill="none"
                   stroke="#38bdf8"
                   strokeWidth="3"
@@ -150,7 +185,7 @@ export default function StudentDetailReportScreen() {
                 />
                 {/* Student line */}
                 <Polyline
-                  points="8,62 98,44 190,38 282,32"
+                  points={studentLine}
                   fill="none"
                   stroke="#2563eb"
                   strokeWidth="3"
@@ -159,10 +194,11 @@ export default function StudentDetailReportScreen() {
                 />
               </Svg>
               <View className="flex-row justify-between pt-1">
-                <Text className="text-[11px] text-[#64748b]">01/09</Text>
-                <Text className="text-[11px] text-[#64748b]">15/09</Text>
-                <Text className="text-[11px] text-[#64748b]">01/10</Text>
-                <Text className="text-[11px] text-[#64748b]">14/10</Text>
+                {axisLabels.map((label, i) => (
+                  <Text key={i} className="text-[11px] text-[#64748b]">
+                    {label}
+                  </Text>
+                ))}
               </View>
             </View>
           </View>
@@ -186,7 +222,7 @@ export default function StudentDetailReportScreen() {
         {/* Bài cần theo dõi */}
         <View className="gap-2.5">
           <Text className="text-[18px] font-bold text-[#0f172a]">Bài cần theo dõi</Text>
-          {FOLLOW_UP_ITEMS.map((item) => (
+          {followUps.map((item) => (
             <View
               key={item.id}
               className="flex-row items-center justify-between rounded-[16px] bg-white p-4">

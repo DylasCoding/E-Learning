@@ -28,7 +28,7 @@ export default function RegisterScreen() {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Vui lòng nhập họ và tên.';
     if (!email.trim() || !email.includes('@')) next.email = 'Email không hợp lệ.';
-    if (password.length < 8) next.password = 'Mật khẩu cần tối thiểu 8 ký tự, kết hợp chữ và số.';
+    if (password.length < 12) next.password = 'Mật khẩu cần tối thiểu 12 ký tự, kết hợp chữ và số.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -42,7 +42,10 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       const response = await authService.register({ fullName, email, password });
-      await setSession(response.data.user, response.data.tokens.accessToken, false);
+      // The real API only creates the account; the student signs in after verifying the email.
+      if (response.data.user && response.data.tokens) {
+        await setSession(response.data.user, response.data.tokens.accessToken, false);
+      }
       updateOnboardingDraft({ fullName: fullName.trim() });
       router.push({ pathname: ROUTES.AUTH.VERIFY_EMAIL, params: { email: email.trim() } });
     } catch (err) {
@@ -126,7 +129,7 @@ export default function RegisterScreen() {
                   }}
                   placeholder=""
                   isPassword
-                  helperText="Tối thiểu 8 ký tự, kết hợp chữ và số."
+                  helperText="Tối thiểu 12 ký tự, kết hợp chữ và số."
                   errorText={errors.password || undefined}
                 />
               </View>

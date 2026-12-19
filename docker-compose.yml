@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:18
+    ports: ["127.0.0.1:5438:5432"]
+    environment:
+      POSTGRES_USER: nethoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+      POSTGRES_DB: nethoc_dev
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U nethoc -d nethoc_dev"]
+      interval: 5s
+      retries: 10
+volumes:
+  data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NETHOC_DEV_SUBNET:-10.243.91.16/28}

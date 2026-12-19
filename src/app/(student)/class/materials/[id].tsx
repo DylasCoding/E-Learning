@@ -5,7 +5,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ScreenContainer } from '@/components/layout';
 import { AppHeader, Card, EmptyState } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_MATERIALS } from '@/features/classes';
+import { APP_CONFIG } from '@/constants/config';
+import { useClassMaterials } from '@/features/live/student';
 import { useDevScenarioStore, useToastStore } from '@/store';
 
 /**
@@ -16,10 +17,13 @@ export default function ClassMaterialsScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showPreset = useToastStore((s) => s.showPreset);
 
+  const { data: MOCK_CLASS_MATERIALS } = useClassMaterials(id);
   const items =
     scenario === 'empty'
       ? []
-      : MOCK_CLASS_MATERIALS.filter((m) => !id || m.classId === id || id === 'cls-ux01');
+      : APP_CONFIG.useMockApi
+        ? MOCK_CLASS_MATERIALS.filter((m) => !id || m.classId === id || id === 'cls-ux01')
+        : MOCK_CLASS_MATERIALS;
 
   const folders = Array.from(new Set(items.map((i) => i.folder)));
 

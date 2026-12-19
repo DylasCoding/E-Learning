@@ -29,7 +29,8 @@ export interface LecturerStudentItem {
 export interface AttendanceHistorySession {
   id: string;
   orderLabel: string;
-  month: '10' | '9' | '8';
+  /** Calendar month number as text, e.g. '10'. */
+  month: string;
   dateLabel: string;
   slotLabel: string;
   topic: string;

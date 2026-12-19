@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { INITIAL_QUESTION_BANK } from '@/features/lecturer/phase7MockData';
+import { APP_CONFIG } from '@/constants/config';
+import { useQuestionBank, useQuizDraftStore } from '@/features/live/quiz';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
@@ -35,13 +36,14 @@ export default function QuestionBankScreen() {
 
   const currentCourse = COURSES.find((c) => c.id === courseId) ?? COURSES[0];
 
+  const { data: INITIAL_QUESTION_BANK } = useQuestionBank();
   const visibleQuestions = useMemo(() => {
     if (currentCourse.empty) return [];
     return INITIAL_QUESTION_BANK.filter((q) => {
       if (difficulty !== 'Mọi độ khó' && q.difficulty !== difficulty) return false;
       return true;
     });
-  }, [currentCourse.empty, difficulty]);
+  }, [currentCourse.empty, difficulty, INITIAL_QUESTION_BANK]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -194,6 +196,12 @@ export default function QuestionBankScreen() {
           <Pressable
             onPress={() => {
               showToast(`Đã thêm ${selectedIds.length} câu hỏi vào đề kiểm tra`, 'success');
+              if (!APP_CONFIG.useMockApi) {
+                const picked = INITIAL_QUESTION_BANK.filter((q) => selectedIds.includes(q.id));
+                useQuizDraftStore
+                  .getState()
+                  .addQuestions(picked.map((q) => ({ ...q, id: `bank-${q.id}-${Date.now()}` })));
+              }
               router.replace({
                 pathname: ROUTES.LECTURER_ASSIGNMENTS.QUIZ_QUESTIONS,
                 params: { title: quizTitle || 'Kiểm tra · Tư duy thiết kế', addedCount: String(selectedIds.length) },

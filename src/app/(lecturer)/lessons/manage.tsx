@@ -14,6 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
+import { APP_CONFIG } from '@/constants/config';
+import { addChapter, moveLesson, useEditable, useLessonOutline } from '@/features/live/lecturer';
+import { remote } from '@/features/live/useLive';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
@@ -88,16 +91,28 @@ export default function LecturerLessonsManageScreen() {
     [classes, classId]
   );
 
-  const [selectedCourseId, setSelectedCourseId] = useState(COURSE_OPTIONS[0].id);
+  const live = !APP_CONFIG.useMockApi;
+  // Live mode lists the lecturer's own classes as "courses".
+  const courseOptions = live
+    ? classes
+        .filter((c) => c.status === 'active')
+        .map((c) => ({ id: c.id, label: `${c.name} · ${c.code}`, empty: false }))
+    : COURSE_OPTIONS;
+  const [pickedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const selectedCourseId = pickedCourseId ?? (live ? (cls?.id ?? '') : COURSE_OPTIONS[0].id);
+  const outline = useLessonOutline(live ? selectedCourseId || undefined : undefined, {
+    chapters: INITIAL_CHAPTERS,
+    lessons: INITIAL_LESSONS,
+  });
   const [coursePickerOpen, setCoursePickerOpen] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
-  const [chapters, setChapters] = useState<ManagedChapter[]>(INITIAL_CHAPTERS);
-  const [lessons, setLessons] = useState<ManagedLesson[]>(INITIAL_LESSONS);
+  const [chapters, setChapters] = useEditable<ManagedChapter[]>(outline.data.chapters);
+  const [lessons, setLessons] = useEditable<ManagedLesson[]>(outline.data.lessons);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [actionLesson, setActionLesson] = useState<ManagedLesson | null>(null);
 
-  const selectedCourse =
-    COURSE_OPTIONS.find((c) => c.id === selectedCourseId) ?? COURSE_OPTIONS[0];
+  const selectedCourse = courseOptions.find((c) => c.id === selectedCourseId) ??
+    courseOptions[0] ?? { id: '', label: 'Chưa có lớp', empty: true };
   const isEmpty = selectedCourse.empty || lessons.length === 0;
 
   const handleTabPress = (tab: (typeof CLASS_TABS)[number]) => {
@@ -121,14 +136,26 @@ export default function LecturerLessonsManageScreen() {
 
   const handleAddChapter = () => {
     const nextNum = chapters.length + 1;
+    const chapterTitle = live ? `Chương mới ${nextNum}` : 'Tích phân và ứng dụng';
     setChapters((prev) => [
       ...prev,
-      { id: `ch-${Date.now()}`, title: `Chương ${nextNum} · Tích phân và ứng dụng` },
+      { id: `ch-${Date.now()}`, title: `Chương ${nextNum} · ${chapterTitle}` },
     ]);
     showToast(`Đã thêm Chương ${nextNum}.`, 'success');
+    remote(() => addChapter(selectedCourseId, chapterTitle), 'Không thêm được chương.', outline.reload);
   };
 
   const handleMoveLesson = (lesson: ManagedLesson, dir: -1 | 1) => {
+    if (live) {
+      const siblings = lessons.filter((l) => l.chapterId === lesson.chapterId);
+      const neighbour = siblings[siblings.findIndex((l) => l.id === lesson.id) + dir];
+      if (!neighbour) {
+        showToast('Chỉ đổi thứ tự được trong cùng một chương.', 'info');
+        setActionLesson(null);
+        return;
+      }
+      remote(() => moveLesson(selectedCourseId, lesson.id, neighbour.id), 'Không đổi được thứ tự.', outline.reload);
+    }
     setLessons((prev) => {
       const idx = prev.findIndex((l) => l.id === lesson.id);
       const target = idx + dir;
@@ -372,7 +399,7 @@ export default function LecturerLessonsManageScreen() {
         onClose={() => setCoursePickerOpen(false)}
       >
         <View className="gap-2">
-          {COURSE_OPTIONS.map((c) => (
+          {courseOptions.map((c) => (
             <Pressable
               key={c.id}
               onPress={() => {
@@ -487,6 +514,12 @@ export default function LecturerLessonsManageScreen() {
             </Pressable>
             <Pressable
               onPress={() => {
+                if (live) {
+                  // The API has no lesson deletion; drafts stay hidden from students.
+                  showToast('Máy chủ chưa hỗ trợ xoá bài giảng. Hãy để bài ở dạng bản nháp.', 'info');
+                  setActionLesson(null);
+                  return;
+                }
                 setLessons((prev) => prev.filter((l) => l.id !== actionLesson.id));
                 setActionLesson(null);
                 showToast('Đã xóa bài giảng.', 'info');

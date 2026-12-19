@@ -7,14 +7,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
+import { APP_CONFIG } from '@/constants/config';
+import { ddmmyyyy, vnDateTime } from '@/features/live/format';
+import { createAssignmentRemote, useClassStudents } from '@/features/live/lecturer';
+import { toApiQuestion, useQuizDraftStore } from '@/features/live/quiz';
+import { refreshAssignments } from '@/mocks/remote';
+import { HttpClientError } from '@/services/api';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const TARGET_CLASSES = [
+const LIVE = !APP_CONFIG.useMockApi;
+const FIXTURE_TARGET_CLASSES = [
   { id: 'cls-ux01', label: 'UI/UX · UX01 · 40 sinh viên', shortCode: 'UX01', students: 40 },
   { id: 'cls-rn02', label: 'UI/UX · UX02 · 40 sinh viên', shortCode: 'UX02', students: 40 },
   { id: 'cls-db03', label: 'UI/UX · UX03 · 40 sinh viên', shortCode: 'UX03', students: 40 },
@@ -46,11 +52,23 @@ export default function AssignToClassesScreen() {
   const assignmentMeta = meta || 'Thiết kế UI/UX căn bản · Tự luận · 10 điểm';
 
   const [targetTab, setTargetTab] = useState<'class' | 'student'>('class');
-  const [selectedClassIds, setSelectedClassIds] = useState<string[]>(['cls-ux01', 'cls-rn02']);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(['stu-1', 'stu-2']);
-  const [openDate, setOpenDate] = useState('10/10/2026');
+  const storeClasses = useMockDbStore((s) => s.classes);
+  const TARGET_CLASSES = LIVE
+    ? storeClasses
+        .filter((c) => c.status === 'active')
+        .map((c) => ({ id: c.id, label: `${c.name} · ${c.code} · ${c.studentCount} sinh viên`, shortCode: c.code, students: c.studentCount, name: c.name }))
+    : FIXTURE_TARGET_CLASSES.map((c) => ({ ...c, name: 'Thiết kế UI/UX căn bản' }));
+  const [pickedClassIds, setSelectedClassIds] = useState<string[] | null>(LIVE ? null : ['cls-ux01', 'cls-rn02']);
+  const selectedClassIds = pickedClassIds ?? TARGET_CLASSES.slice(0, 1).map((c) => c.id);
+  const { data: classStudents } = useClassStudents(selectedClassIds[0]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(LIVE ? [] : ['stu-1', 'stu-2']);
+  const [today] = useState(() => new Date().toISOString());
+  const [openDate, setOpenDate] = useState(LIVE ? ddmmyyyy(today) : '10/10/2026');
   const [openTime, setOpenTime] = useState('08:00');
-  const [dueDate, setDueDate] = useState('14/10/2026');
+  const [dueDate, setDueDate] = useState(
+    LIVE ? ddmmyyyy(new Date(new Date(today).getTime() + 7 * 86400_000).toISOString()) : '14/10/2026'
+  );
+  const [submitting, setSubmitting] = useState(false);
   const [dueTime, setDueTime] = useState('23:59');
   const [allowLate, setAllowLate] = useState(true);
   const [assignedSuccess, setAssignedSuccess] = useState(false);
@@ -64,7 +82,7 @@ export default function AssignToClassesScreen() {
 
   const selectedClasses = useMemo(
     () => TARGET_CLASSES.filter((c) => selectedClassIds.includes(c.id)),
-    [selectedClassIds]
+    [selectedClassIds, TARGET_CLASSES]
   );
 
   const totalStudents =
@@ -73,8 +91,8 @@ export default function AssignToClassesScreen() {
       : selectedStudentIds.length;
 
   const toggleClass = (id: string) => {
-    setSelectedClassIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    setSelectedClassIds(
+      selectedClassIds.includes(id) ? selectedClassIds.filter((item) => item !== id) : [...selectedClassIds, id]
     );
   };
 
@@ -84,7 +102,7 @@ export default function AssignToClassesScreen() {
     );
   };
 
-  const handleAssign = () => {
+  const handleAssign = async () => {
     if (dateInvalid) {
       showPreset('required', 'Hạn nộp phải sau ngày mở bài');
       return;
@@ -94,10 +112,54 @@ export default function AssignToClassesScreen() {
       return;
     }
 
+    if (LIVE) {
+      const opensAt = vnDateTime(openDate, openTime);
+      const dueAt = vnDateTime(dueDate, dueTime);
+      if (!opensAt || !dueAt || dueAt <= opensAt) {
+        showPreset('required', 'Ngày giờ không hợp lệ (dd/mm/yyyy và HH:mm, hạn sau ngày mở)');
+        return;
+      }
+      const draft = useQuizDraftStore.getState();
+      if (assignmentType === 'quiz' && !draft.questions.length) {
+        showPreset('required', 'Bài trắc nghiệm chưa có câu hỏi');
+        return;
+      }
+      // Student targeting applies to the first selected class.
+      const targets = targetTab === 'student' ? selectedClasses.slice(0, 1) : selectedClasses;
+      setSubmitting(true);
+      try {
+        for (const cls of targets) {
+          await createAssignmentRemote({
+            classId: cls.id,
+            title: assignmentTitle,
+            instructions: assignmentMeta,
+            kind: assignmentType,
+            opensAt,
+            dueAt,
+            late: allowLate,
+            duration: draft.duration,
+            attemptsAllowed: draft.attempts,
+            questions: assignmentType === 'quiz' ? draft.questions.map(toApiQuestion) : undefined,
+            targetIds: targetTab === 'student' ? selectedStudentIds : undefined,
+          });
+        }
+        if (assignmentType === 'quiz') draft.reset();
+        await refreshAssignments();
+      } catch (err) {
+        showToast(err instanceof HttpClientError ? err.message : 'Không giao được bài.', 'error');
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+      showToast('Đã giao bài tới các lớp đã chọn', 'success');
+      setAssignedSuccess(true);
+      return;
+    }
+
     for (const cls of selectedClasses) {
       createAssignment({
         classId: cls.id,
-        className: `Thiết kế UI/UX căn bản · ${cls.shortCode}`,
+        className: `${cls.name} · ${cls.shortCode}`,
         title: assignmentTitle,
         type: assignmentType,
         dueDateLabel: `Hạn ${dueDate.slice(0, 5)} · ${dueTime}`,
@@ -300,7 +362,7 @@ export default function AssignToClassesScreen() {
                   </Pressable>
                 );
               })
-            : INITIAL_CLASS_STUDENTS.filter((s) => s.status === 'active').map((stu) => {
+            : classStudents.filter((s) => s.status === 'active').map((stu) => {
                 const checked = selectedStudentIds.includes(stu.id);
                 return (
                   <Pressable
@@ -424,7 +486,7 @@ export default function AssignToClassesScreen() {
           {totalStudents} sinh viên sẽ nhận thông báo
         </Text>
         <Pressable
-          onPress={handleAssign}
+          onPress={() => (submitting ? undefined : void handleAssign())}
           className="h-[52px] items-center justify-center rounded-full bg-[#2563eb]">
           <Text className="text-[14px] font-semibold text-white">
             {targetTab === 'class'

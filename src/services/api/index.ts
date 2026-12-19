@@ -1,3 +1,3 @@
-export { apiClient, HttpClientError } from './client';
+export { api, apiClient, HttpClientError, registerSessionBridge } from './client';
 export type { RequestOptions } from './client';
 export { API_ENDPOINTS } from './endpoints';

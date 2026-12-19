@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 
-import type { QuizSubmissionState } from '../data/quizData';
+import type { QuizQuestion, QuizSubmissionState } from '../data/quizData';
 
 interface AssignmentDraftStore {
   essayDrafts: Record<string, { text: string; attachments: string[]; link: string; savedAt: string }>;
   capturedPages: string[];
   lastQuizResult: QuizSubmissionState | null;
+  /** Questions of the last live attempt (offline mode uses the built-in quiz). */
+  lastQuizQuestions: QuizQuestion[] | null;
   saveEssayDraft: (
     assignmentId: string,
     draft: { text: string; attachments: string[]; link: string }
@@ -13,13 +15,14 @@ interface AssignmentDraftStore {
   addCapturedPage: (label: string) => void;
   removeCapturedPage: (index: number) => void;
   clearCapturedPages: () => void;
-  setLastQuizResult: (res: QuizSubmissionState) => void;
+  setLastQuizResult: (res: QuizSubmissionState, questions?: QuizQuestion[] | null) => void;
 }
 
 export const useAssignmentFlowStore = create<AssignmentDraftStore>((set) => ({
   essayDrafts: {},
   capturedPages: [],
   lastQuizResult: null,
+  lastQuizQuestions: null,
 
   saveEssayDraft: (assignmentId, draft) =>
     set((state) => ({
@@ -39,5 +42,5 @@ export const useAssignmentFlowStore = create<AssignmentDraftStore>((set) => ({
 
   clearCapturedPages: () => set({ capturedPages: [] }),
 
-  setLastQuizResult: (res) => set({ lastQuizResult: res }),
+  setLastQuizResult: (res, questions = null) => set({ lastQuizResult: res, lastQuizQuestions: questions }),
 }));

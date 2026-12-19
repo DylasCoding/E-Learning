@@ -1,34 +1,30 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, Clock, Download } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import {
-  formatScoreVi,
-  INITIAL_GRADEBOOK_ROWS,
-  type GradebookRow,
-} from '@/features/lecturer/phase7MockData';
+import { formatScoreVi } from '@/features/lecturer/phase7MockData';
+import { useEditable, useGradebook, type LiveGradebookRow } from '@/features/live/lecturer';
+import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-type ColumnKey = 'bt1' | 'bt2' | 'kt';
+type ColumnKey = string;
 
-const COLUMN_META: { key: ColumnKey; label: string; weight: string }[] = [
-  { key: 'bt1', label: 'BT1', weight: '20%' },
-  { key: 'bt2', label: 'BT2', weight: '30%' },
-  { key: 'kt', label: 'KT', weight: '50%' },
-];
-
-function computeWeightedAvg(row: GradebookRow): number | null {
-  if (row.bt1 === null || row.bt2 === null || row.kt === null) return null;
-  return Number((row.bt1 * 0.2 + row.bt2 * 0.3 + row.kt * 0.5).toFixed(1));
+/** Offline fixtures weight BT1/BT2/KT 20/30/50; live rows use the report's released average. */
+function computeWeightedAvg(row: LiveGradebookRow): number | null {
+  if (row.average !== null && row.average !== undefined) return row.average;
+  const [bt1, bt2, kt] = [row.bt1, row.bt2, row.kt] as (number | null | undefined)[];
+  if (bt1 == null || bt2 == null || kt == null) return null;
+  return Number((bt1 * 0.2 + bt2 * 0.3 + kt * 0.5).toFixed(1));
 }
 
 /**
@@ -38,7 +34,13 @@ export default function ClassGradebookScreen() {
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
 
-  const [rows, setRows] = useState<GradebookRow[]>(INITIAL_GRADEBOOK_ROWS);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const classes = useMockDbStore((s) => s.classes);
+  const live = !APP_CONFIG.useMockApi;
+  const cls = classes.find((c) => c.id === id) ?? classes.find((c) => c.status === 'active');
+  const { data: book } = useGradebook(cls?.id);
+  const COLUMN_META = book.columns;
+  const [rows, setRows] = useEditable(book.rows);
   const [editingCell, setEditingCell] = useState<{
     rowId: string;
     studentName: string;
@@ -47,8 +49,12 @@ export default function ClassGradebookScreen() {
   } | null>(null);
   const [cellInput, setCellInput] = useState('');
 
-  const openCellEditor = (row: GradebookRow, col: ColumnKey, colLabel: string) => {
-    const val = row[col];
+  const openCellEditor = (row: LiveGradebookRow, col: ColumnKey, colLabel: string) => {
+    if (live) {
+      showToast('Điểm được sửa trong màn Chấm bài để giữ lịch sử chấm.', 'info');
+      return;
+    }
+    const val = row[col] as number | null;
     setCellInput(val !== null ? String(val).replace('.', ',') : '');
     setEditingCell({ rowId: row.id, studentName: row.studentName, col, colLabel });
   };
@@ -108,11 +114,13 @@ export default function ClassGradebookScreen() {
         <View className="gap-1.5">
           <Text className="text-[13px] font-bold text-[#0f172a]">Lớp học phần</Text>
           <View className="h-[48px] flex-row items-center justify-between rounded-[12px] border border-[#e2e8f0] bg-white px-3.5">
-            <Text className="text-[14px] text-[#0f172a]">Thiết kế UI/UX căn bản · UX01</Text>
+            <Text className="text-[14px] text-[#0f172a]">
+              {live ? `${cls?.name ?? ''} · ${cls?.code ?? ''}` : 'Thiết kế UI/UX căn bản · UX01'}
+            </Text>
             <ChevronDown size={18} color={NetHocColors.primary} />
           </View>
           <Text className="text-[12px] text-[#475569]">
-            40 sinh viên · 3 bài tính điểm · Thang 10
+            {live ? rows.length : 40} sinh viên · {COLUMN_META.length} bài tính điểm · Thang 10
           </Text>
         </View>
 
@@ -157,7 +165,7 @@ export default function ClassGradebookScreen() {
                 ))}
                 <View className="w-[76px] items-center justify-center bg-[#bfdbfe]/70">
                   <Text className="text-[12px] font-bold text-[#0f172a]">TB</Text>
-                  <Text className="text-[11px] font-semibold text-[#475569]">100%</Text>
+                  <Text className="text-[11px] font-semibold text-[#475569]">{live ? 'Đã công bố' : '100%'}</Text>
                 </View>
               </View>
 
@@ -167,8 +175,8 @@ export default function ClassGradebookScreen() {
                 return (
                   <View key={row.id} className="h-[68px] flex-row border-t border-[#f1f5f9]">
                     {COLUMN_META.map((col) => {
-                      const val = row[col.key];
-                      const isLateCell = col.key === 'bt2' && Boolean(row.bt2Late);
+                      const val = (row[col.key] as number | null | undefined) ?? null;
+                      const isLateCell = Boolean(row.late?.[col.key]);
                       const isMissing = val === null;
                       return (
                         <Pressable
@@ -227,7 +235,7 @@ export default function ClassGradebookScreen() {
           onPress={() => showPreset('excel')}
           className="h-[52px] flex-row items-center justify-center gap-2 rounded-full bg-[#2563eb]">
           <Download size={18} color="#ffffff" />
-          <Text className="text-[14px] font-semibold text-white">Xuất Excel · 40 sinh viên</Text>
+          <Text className="text-[14px] font-semibold text-white">Xuất Excel · {live ? rows.length : 40} sinh viên</Text>
         </Pressable>
         <Text className="text-center text-[12px] text-[#475569]">
           Gồm điểm, trọng số, trạng thái nộp và TB.

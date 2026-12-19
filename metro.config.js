@@ -3,4 +3,10 @@ const { withNativeWind } = require("nativewind/metro");
 
 const config = getDefaultConfig(__dirname);
 
+// Keep server dependencies, private data and build output out of Metro.
+config.resolver.blockList = [
+  ...config.resolver.blockList,
+  /(?:^|[\\/])backend(?:[\\/].*)?$/,
+];
+
 module.exports = withNativeWind(config, { input: "./src/global.css" });

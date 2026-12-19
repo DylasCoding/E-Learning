@@ -7,13 +7,15 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore, UX_QUIZ_QUESTIONS } from '@/features/assignments';
+import { useAssignmentFlowStore, UX_QUIZ_QUESTIONS as FIXTURE_QUESTIONS } from '@/features/assignments';
 
 /**
  * F044 — Xem lại bài & nhận xét (Đáp án và giải thích)
  */
 export default function QuizReviewScreen() {
   const lastResult = useAssignmentFlowStore((s) => s.lastQuizResult);
+  const liveQuestions = useAssignmentFlowStore((s) => s.lastQuizQuestions);
+  const UX_QUIZ_QUESTIONS = liveQuestions ?? FIXTURE_QUESTIONS;
 
   return (
     <ScreenContainer className="bg-background">
@@ -48,12 +50,16 @@ export default function QuizReviewScreen() {
               [...studentAns].sort().join(',') === [...q.correctOptionIds].sort().join(',');
           }
 
+          // Live answer keys stay hidden until the lecturer releases results.
+          const keyKnown = Boolean(q.correctOptionIds?.length || q.correctTextKeywords?.length);
           return (
             <View key={q.id} className="gap-3 rounded-[18px] bg-surface p-4">
               <View className="flex-row items-center justify-between">
                 <Badge label={`Câu ${q.order} · ${q.points} điểm`} tone="primary" />
                 <View className="flex-row items-center gap-1">
-                  {isCorrect ? (
+                  {!keyKnown ? (
+                    <Text className="text-[12px] font-semibold text-ink-secondary">Chờ công bố đáp án</Text>
+                  ) : isCorrect ? (
                     <>
                       <CheckCircle2 size={16} color={NetHocColors.success} />
                       <Text className="text-[12px] font-semibold text-success">Đúng</Text>
@@ -81,9 +87,11 @@ export default function QuizReviewScreen() {
                         : '(Bỏ trống)'}
                     </Text>
                   </Text>
-                  <Text className="text-[12px] text-success">
-                    Đáp án gợi ý: <Text className="font-bold">{q.sampleAnswer}</Text>
-                  </Text>
+                  {q.sampleAnswer ? (
+                    <Text className="text-[12px] text-success">
+                      Đáp án gợi ý: <Text className="font-bold">{q.sampleAnswer}</Text>
+                    </Text>
+                  ) : null}
                 </View>
               ) : (
                 <View className="gap-2">
@@ -98,12 +106,14 @@ export default function QuizReviewScreen() {
                           isRightOpt
                             ? 'rounded-[12px] border border-success/40 bg-success-soft/50 px-3 py-2.5'
                             : picked
-                              ? 'rounded-[12px] border border-danger/40 bg-danger-soft/50 px-3 py-2.5'
+                              ? keyKnown
+                                ? 'rounded-[12px] border border-danger/40 bg-danger-soft/50 px-3 py-2.5'
+                                : 'rounded-[12px] border border-primary/40 bg-primary-soft/50 px-3 py-2.5'
                               : 'rounded-[12px] bg-background px-3 py-2.5'
                         }>
                         <Text className="text-[13px] font-medium text-ink-primary">
                           {opt.label}
-                          {isRightOpt ? '  ✓' : picked ? '  ✗' : ''}
+                          {isRightOpt ? '  ✓' : picked ? (keyKnown ? '  ✗' : '  (đã chọn)') : ''}
                         </Text>
                       </View>
                     );
@@ -111,7 +121,7 @@ export default function QuizReviewScreen() {
                 </View>
               )}
 
-              <View className="rounded-[12px] bg-primary-soft/60 p-3">
+              <View className={q.explanation ? 'rounded-[12px] bg-primary-soft/60 p-3' : 'hidden'}>
                 <Text className="text-[12px] font-bold text-primary">Giải thích</Text>
                 <Text className="mt-1 text-[12px] leading-[18px] text-ink-secondary">
                   {q.explanation}

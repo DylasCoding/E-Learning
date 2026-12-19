@@ -1,0 +1,13 @@
+const { execFileSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const test = require('dotenv').config({ path: '.env.test', quiet: true }).parsed;
+if (!test) throw Error('Create backend/.env.test for your disposable nethoc_test database first');
+assert.equal(new URL(test.DATABASE_URL).pathname, '/nethoc_test');
+const env = { ...process.env, ...test, NODE_ENV: 'test' };
+const run = (...args) => execFileSync(process.execPath, args, { env, stdio: 'inherit' });
+const prisma = resolve('node_modules/prisma/build/index.js');
+run(prisma, 'generate');
+run(prisma, 'migrate', 'deploy');
+run(resolve('node_modules/typescript/bin/tsc'));
+run('dist/seed.js');

@@ -15,8 +15,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { APP_CONFIG } from '@/constants/config';
+import { useLecturerAssignments } from '@/features/live/lecturer';
 import {
-  INITIAL_LECTURER_ASSIGNMENTS,
   type LecturerAssignmentCard,
 } from '@/features/lecturer/phase7MockData';
 import { useMockDbStore } from '@/mocks/db';
@@ -25,7 +26,8 @@ import { useDevScenarioStore } from '@/store';
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const CLASS_FILTERS = ['Tất cả lớp', 'UX01', 'FG01', 'Chưa có bài (Rỗng)'] as const;
+const ALL_CLASSES = 'Tất cả lớp';
+const EMPTY_FILTER = 'Chưa có bài (Rỗng)';
 const STATUS_FILTERS = ['Tất cả trạng thái', 'Đang mở', 'Đã đóng'] as const;
 
 /**
@@ -35,7 +37,13 @@ export default function LecturerAssignmentsListScreen() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const storeAssignments = useMockDbStore((s) => s.assignments);
 
-  const [classFilter, setClassFilter] = useState<(typeof CLASS_FILTERS)[number]>('Tất cả lớp');
+  const live = !APP_CONFIG.useMockApi;
+  const classes = useMockDbStore((s) => s.classes);
+  const { data: lecturerAssignments } = useLecturerAssignments();
+  const CLASS_FILTERS = live
+    ? [ALL_CLASSES, ...classes.filter((c) => c.status === 'active').map((c) => c.code)]
+    : [ALL_CLASSES, 'UX01', 'FG01', EMPTY_FILTER];
+  const [classFilter, setClassFilter] = useState<string>(ALL_CLASSES);
   const [statusFilter, setStatusFilter] =
     useState<(typeof STATUS_FILTERS)[number]>('Tất cả trạng thái');
   const [pickerOpen, setPickerOpen] = useState<'class' | 'status' | null>(null);
@@ -61,13 +69,14 @@ export default function LecturerAssignmentsListScreen() {
         dueLabel: a.dueDateLabel,
         maxScore: a.maxScore,
       }));
-    return [...extra, ...INITIAL_LECTURER_ASSIGNMENTS];
-  }, [storeAssignments]);
+    // Live data already includes everything the lecturer created.
+    return live ? lecturerAssignments : [...extra, ...lecturerAssignments];
+  }, [storeAssignments, lecturerAssignments, live]);
 
   const filtered = useMemo(() => {
-    if (scenario === 'empty' || classFilter === 'Chưa có bài (Rỗng)') return [];
+    if (scenario === 'empty' || classFilter === EMPTY_FILTER) return [];
     return allItems.filter((item) => {
-      if (classFilter !== 'Tất cả lớp' && item.classCode !== classFilter) return false;
+      if (classFilter !== ALL_CLASSES && item.classCode !== classFilter) return false;
       if (statusFilter === 'Đang mở' && item.status !== 'open') return false;
       if (statusFilter === 'Đã đóng' && item.status !== 'closed') return false;
       return true;

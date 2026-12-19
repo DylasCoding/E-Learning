@@ -19,14 +19,15 @@ import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 import {
-  INITIAL_CLASS_STUDENTS,
   type AttendanceStatus,
 } from '@/features/lecturer/mockData';
+import { APP_CONFIG } from '@/constants/config';
+import { saveAttendance, useAttendanceSession, useClassStudents, useEditable } from '@/features/live/lecturer';
+import { remote } from '@/features/live/useLive';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const ACTIVE_STUDENTS = INITIAL_CLASS_STUDENTS.filter((s) => s.status === 'active');
 
 const STATUS_OPTIONS: {
   key: AttendanceStatus;
@@ -82,13 +83,19 @@ export default function LecturerAttendanceScreen() {
     [classes, id]
   );
 
-  const [records, setRecords] = useState<Record<string, AttendanceStatus>>(() => {
+  const { data: roster } = useClassStudents(cls?.id);
+  const ACTIVE_STUDENTS = useMemo(() => roster.filter((s) => s.status === 'active'), [roster]);
+  const { data: session } = useAttendanceSession(cls?.id);
+  const live = !APP_CONFIG.useMockApi;
+  // Unmarked students default to present; saved marks come from the session.
+  const savedRecords = useMemo(() => {
     const map: Record<string, AttendanceStatus> = {};
     ACTIVE_STUDENTS.forEach((stu) => {
-      map[stu.id] = 'present';
+      map[stu.id] = session?.records[stu.id] ?? 'present';
     });
     return map;
-  });
+  }, [ACTIVE_STUDENTS, session]);
+  const [records, setRecords] = useEditable(savedRecords);
 
   const [isDirty, setIsDirty] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -97,11 +104,11 @@ export default function LecturerAttendanceScreen() {
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
   const summary = useMemo(() => {
-    const basePresent = 31; // remaining 35 mock students to total 40
-    let present = basePresent;
-    let absent = 2;
-    let late = 1;
-    let excused = 1;
+    // Offline fixtures list 5 students out of a class of 40.
+    let present = live ? 0 : 31;
+    let absent = live ? 0 : 2;
+    let late = live ? 0 : 1;
+    let excused = live ? 0 : 1;
 
     Object.values(records).forEach((st) => {
       if (st === 'present') present += 1;
@@ -110,7 +117,7 @@ export default function LecturerAttendanceScreen() {
       else excused += 1;
     });
     return { present, absent, late, excused, total: present + absent + late + excused };
-  }, [records]);
+  }, [records, live]);
 
   const setStudentStatus = (studentId: string, status: AttendanceStatus) => {
     setRecords((prev) => ({ ...prev, [studentId]: status }));
@@ -124,13 +131,19 @@ export default function LecturerAttendanceScreen() {
     ACTIVE_STUDENTS.forEach((s) => {
       next[s.id] = 'present';
     });
-    setRecords(next);
+    setRecords(() => next);
     setIsDirty(false);
     setSavedBanner(true);
     showToast('Đã đánh dấu tất cả sinh viên có mặt và lưu.', 'success');
+    if (session && cls) remote(() => saveAttendance(cls.id, session.id, next), 'Không lưu được điểm danh.');
   };
 
   const handleSave = () => {
+    if (live && !session) {
+      showToast('Lớp chưa có buổi học nào để điểm danh.', 'warning');
+      return;
+    }
+    if (session && cls) remote(() => saveAttendance(cls.id, session.id, records), 'Không lưu được điểm danh.');
     setIsDirty(false);
     setSavedBanner(true);
     showToast(`Đã lưu điểm danh (${summary.present} có mặt, ${summary.absent} vắng).`, 'success');
@@ -172,15 +185,21 @@ export default function LecturerAttendanceScreen() {
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 110 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="text-[24px] font-bold text-[#0f172a]">Buổi học hôm nay</Text>
+        <Text className="text-[24px] font-bold text-[#0f172a]">
+          {live ? (session?.title ?? 'Chưa có buổi học') : 'Buổi học hôm nay'}
+        </Text>
 
         {/* 2 Filter Chips */}
         <View className="flex-row gap-2">
           <View className="h-[36px] px-[14px] rounded-full bg-[#2563eb] items-center justify-center">
-            <Text className="text-[14px] font-medium text-white">14/10/2026</Text>
+            <Text className="text-[14px] font-medium text-white">
+              {live ? (session?.dateLabel ?? '—') : '14/10/2026'}
+            </Text>
           </View>
           <View className="h-[36px] px-[14px] rounded-full bg-white border border-[#e2e8f0] items-center justify-center">
-            <Text className="text-[14px] font-medium text-[#475569]">Tiết 1 · 07:30</Text>
+            <Text className="text-[14px] font-medium text-[#475569]">
+              {live ? (session?.timeLabel ?? '—') : 'Tiết 1 · 07:30'}
+            </Text>
           </View>
         </View>
 

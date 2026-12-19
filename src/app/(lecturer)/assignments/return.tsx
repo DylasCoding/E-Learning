@@ -7,19 +7,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { APP_CONFIG } from '@/constants/config';
 import { formatScoreVi } from '@/features/lecturer/phase7MockData';
+import { returnGrades, useDraftGrades } from '@/features/live/lecturer';
+import { remote } from '@/features/live/useLive';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const GRADED_BATCH = [
-  { id: 'sub-ma', name: 'Nguyễn Minh Anh', score: 8.0 },
-  { id: 'sub-mp', name: 'Trần Mai Phương', score: 8.5 },
-  { id: 'sub-bn', name: 'Ngô Bảo Ngọc', score: 7.5 },
-  { id: 'sub-da', name: 'Lê Đức Anh', score: 7.0 },
-];
 
 const QUICK_COMMENTS = [
   'Phân tích nhu cầu rõ ràng',
@@ -37,7 +34,14 @@ export default function ReturnSubmissionsScreen() {
   const showPreset = useToastStore((s) => s.showPreset);
 
   const [modeTab, setModeTab] = useState<'single' | 'multi'>('multi');
-  const [selectedIds, setSelectedIds] = useState<string[]>(['sub-ma', 'sub-mp', 'sub-bn']);
+  const { data: GRADED_BATCH } = useDraftGrades();
+  const [pickedIds, setSelectedIds] = useState<string[] | null>(APP_CONFIG.useMockApi ? ['sub-ma', 'sub-mp', 'sub-bn'] : null);
+  // Live mode selects every saved grade until the lecturer changes the selection.
+  const selectedIds = pickedIds ?? GRADED_BATCH.map((g) => g.id);
+  const live = !APP_CONFIG.useMockApi;
+  // Kept after returning, when the list has already reloaded without these items.
+  const [returnedFirst, setReturnedFirst] = useState<(typeof GRADED_BATCH)[number] | null>(null);
+  const first = returnedFirst ?? GRADED_BATCH[0];
   const [feedback, setFeedback] = useState(
     'Persona thể hiện đúng bối cảnh và nhu cầu. Lần tới, hãy bổ sung dẫn chứng phỏng vấn cho từng pain point và ghi rõ nguồn dữ liệu.'
   );
@@ -46,9 +50,7 @@ export default function ReturnSubmissionsScreen() {
   const allSelected = selectedIds.length === GRADED_BATCH.length;
 
   const toggleItem = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setSelectedIds(selectedIds.includes(id) ? selectedIds.filter((item) => item !== id) : [...selectedIds, id]);
   };
 
   const toggleAll = () => {
@@ -66,6 +68,9 @@ export default function ReturnSubmissionsScreen() {
       return;
     }
     gradeAssignment('asg-1', 8.0, feedback.trim(), action === 'redo' ? 'returned' : 'graded');
+    const targets = modeTab === 'single' ? GRADED_BATCH.slice(0, 1) : GRADED_BATCH.filter((g) => selectedIds.includes(g.id));
+    setReturnedFirst(targets[0] ?? null);
+    remote(() => returnGrades(targets, feedback, action === 'redo'), 'Không trả được bài.');
     showToast(
       action === 'redo'
         ? `Đã gửi yêu cầu làm lại tới ${count} sinh viên`
@@ -115,9 +120,9 @@ export default function ReturnSubmissionsScreen() {
               {returnedSuccess === 'redo' ? 'Yêu cầu làm lại' : 'Đã trả'}
             </Text>
             <Text className="text-[17px] font-bold text-[#0f172a]">
-              Phác thảo chân dung người dùng
+              {first?.assignmentTitle ?? 'Chưa có bài đã chấm'}
             </Text>
-            <Text className="text-[13px] text-[#475569]">Thiết kế UI/UX căn bản · UX01</Text>
+            <Text className="text-[13px] text-[#475569]">{first?.classLabel ?? ''}</Text>
           </View>
 
           <View className="gap-2 rounded-[20px] bg-white p-4">
@@ -182,7 +187,7 @@ export default function ReturnSubmissionsScreen() {
             Phản hồi để tiến bộ.
           </Text>
           <Text className="text-[13px] text-[#475569]">
-            Phác thảo chân dung người dùng · UX01
+            {first ? `${first.assignmentTitle} · ${first.classLabel.split(' · ').at(-1)}` : 'Chưa có bài đã chấm'}
           </Text>
         </View>
 
@@ -216,10 +221,11 @@ export default function ReturnSubmissionsScreen() {
 
         {/* Banner */}
         <View className="gap-1 rounded-[18px] bg-[#dbeafe] p-4">
-          <Text className="text-[15px] font-bold text-[#0f172a]">21 bài đã chấm, chưa trả</Text>
+          <Text className="text-[15px] font-bold text-[#0f172a]">{live ? GRADED_BATCH.length : 21} bài đã chấm, chưa trả</Text>
           <Text className="text-[13px] leading-[19px] text-[#475569]">
-            Bao gồm bài Minh Anh vừa lưu. Chỉ bài đã lưu điểm mới có thể trả; 11 bài còn chờ chấm
-            không nằm trong danh sách.
+            {live
+              ? 'Chỉ bài đã lưu điểm mới có thể trả; bài còn chờ chấm không nằm trong danh sách.'
+              : 'Bao gồm bài Minh Anh vừa lưu. Chỉ bài đã lưu điểm mới có thể trả; 11 bài còn chờ chấm không nằm trong danh sách.'}
           </Text>
         </View>
 
@@ -227,7 +233,7 @@ export default function ReturnSubmissionsScreen() {
         {modeTab === 'multi' ? (
           <View className="gap-3.5 rounded-[20px] bg-white p-4">
             <Text className="text-[16px] font-bold text-[#0f172a]">
-              Đã chọn {selectedIds.length}/21 bài
+              Đã chọn {selectedIds.length}/{GRADED_BATCH.length} bài
             </Text>
 
             <Pressable onPress={toggleAll} className="flex-row items-center gap-3 py-1">
@@ -238,7 +244,7 @@ export default function ReturnSubmissionsScreen() {
                 {allSelected ? <Check size={14} color="#ffffff" /> : null}
               </View>
               <Text className="flex-1 text-[14px] font-medium text-[#0f172a]">
-                Chọn tất cả 21 bài đã chấm
+                Chọn tất cả {live ? GRADED_BATCH.length : 21} bài đã chấm
               </Text>
             </Pressable>
 

@@ -17,11 +17,12 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { useEditable, useLecturerLibrary } from '@/features/live/lecturer';
 import {
   INITIAL_LIBRARY_DOCUMENTS,
-  INITIAL_LIBRARY_FOLDERS,
   type LibraryDocumentItem,
   type LibraryFolderItem,
 } from '@/features/lecturer/mockData';
@@ -37,13 +38,16 @@ export default function DocumentLibraryScreen() {
   const showToast = useToastStore((s) => s.show);
   const showPreset = useToastStore((s) => s.showPreset);
 
-  const [folders, setFolders] = useState<LibraryFolderItem[]>(INITIAL_LIBRARY_FOLDERS);
-  const [documents, setDocuments] = useState<LibraryDocumentItem[]>(INITIAL_LIBRARY_DOCUMENTS);
+  const library = useLecturerLibrary();
+  const [folders, setFolders] = useEditable<LibraryFolderItem[]>(library.data.folders);
+  const [documents, setDocumentsFn] = useEditable<LibraryDocumentItem[]>(library.data.documents);
+  const setDocuments = (next: LibraryDocumentItem[]) => setDocumentsFn(() => next);
+  const [selectedInit] = useState(() => !APP_CONFIG.useMockApi);
   const [search, setSearch] = useState('');
   const [fileFilter, setFileFilter] = useState<FileFilter>('all');
   const [activeFolderName, setActiveFolderName] = useState<string | null>(null);
   const [sortNewest, setSortNewest] = useState(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>(['doc-1']);
+  const [selectedIds, setSelectedIds] = useState<string[]>(selectedInit ? [] : ['doc-1']);
   const [detailDoc, setDetailDoc] = useState<LibraryDocumentItem | null>(null);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [createFolderOpen, setCreateFolderOpen] = useState(false);

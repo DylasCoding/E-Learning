@@ -6,31 +6,37 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { INITIAL_ATTENDANCE_HISTORY } from '@/features/lecturer/mockData';
+import { APP_CONFIG } from '@/constants/config';
+import { vnMonth } from '@/features/live/format';
+import { useAttendanceHistory } from '@/features/live/lecturer';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const MONTHS: { key: '10' | '9' | '8'; label: string }[] = [
-  { key: '10', label: 'Tháng 10' },
-  { key: '9', label: 'Tháng 9' },
-  { key: '8', label: 'Tháng 8' },
-];
+// Offline fixtures cover Aug–Oct 2026; live data shows the current month and the two before it.
+const MONTHS: { key: string; label: string }[] = APP_CONFIG.useMockApi
+  ? [
+      { key: '10', label: 'Tháng 10' },
+      { key: '9', label: 'Tháng 9' },
+      { key: '8', label: 'Tháng 8' },
+    ]
+  : [0, -1, -2].map((d) => {
+      const key = String(Number(vnMonth(d).slice(5)));
+      return { key, label: `Tháng ${key}` };
+    });
 
 export default function LecturerAttendanceHistoryScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const classes = useMockDbStore((s) => s.classes);
-  const [month, setMonth] = useState<'10' | '9' | '8'>('10');
+  const [month, setMonth] = useState<string>(MONTHS[0].key);
 
   const cls = useMemo(
     () => classes.find((c) => c.id === id) ?? classes[0],
     [classes, id]
   );
 
-  const sessions = useMemo(
-    () => INITIAL_ATTENDANCE_HISTORY.filter((s) => s.month === month),
-    [month]
-  );
+  const { data: history } = useAttendanceHistory(cls?.id);
+  const sessions = useMemo(() => history.filter((s) => s.month === month), [history, month]);
 
   const stats = useMemo(() => {
     const present = sessions.reduce((acc, s) => acc + s.present, 0);
@@ -69,7 +75,7 @@ export default function LecturerAttendanceHistoryScreen() {
       >
         <Text className="text-[24px] font-bold text-[#0f172a]">Chuyên cần của lớp</Text>
         <Text className="text-[14px] text-[#475569]">
-          {cls.code} – {cls.name} · Năm học 2026–2027
+          {cls.code} – {cls.name} · {cls.semester}
         </Text>
 
         {/* Month Filter Chips */}

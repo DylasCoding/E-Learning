@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
+import { APP_CONFIG } from '@/constants/config';
+import { useQuizResults } from '@/features/live/lecturer';
 import {
   INITIAL_QUESTION_ANALYSIS,
   type QuestionAnalysisItem,
@@ -19,7 +21,29 @@ const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
  * F081 — Phân tích câu hỏi (Mặc định · 40 lượt làm)
  */
 export default function QuestionAnalysisScreen() {
-  const { title } = useLocalSearchParams<{ id?: string; title?: string }>();
+  const { id, title } = useLocalSearchParams<{ id?: string; title?: string }>();
+  const live = !APP_CONFIG.useMockApi;
+  const { data: results } = useQuizResults(id);
+  const attempts = results?.rows.length ?? 0;
+  // Each question: share of correct answers and how often each option was picked.
+  const items: QuestionAnalysisItem[] = live
+    ? (results?.analysis ?? []).map((q, i) => {
+        const rate = q.finished ? Math.round((q.correct / q.finished) * 100) : 0;
+        const totalPicks = Object.values(q.picks ?? {}).reduce((a, b) => a + b, 0) || 1;
+        return {
+          id: `qa-${i + 1}`,
+          code: `C${i + 1}`,
+          title: q.prompt,
+          correctRate: rate,
+          distribution: (q.options?.length ? q.options : (q.key ?? [])).map((o) => ({
+            option: o,
+            pct: Math.round(((q.picks?.[o] ?? 0) / totalPicks) * 100),
+            isCorrect: q.key?.includes(o),
+          })),
+          suggestion: rate < 50 ? 'Nhiều sinh viên trả lời sai, nên giảng lại nội dung này.' : undefined,
+        };
+      })
+    : INITIAL_QUESTION_ANALYSIS;
   const [selectedQuestion, setSelectedQuestion] = useState<QuestionAnalysisItem | null>(null);
 
   const quizTitle = title || 'Kiểm tra · Tư duy thiết kế';
@@ -50,12 +74,12 @@ export default function QuestionAnalysisScreen() {
             Biết chỗ cần giảng lại.
           </Text>
           <Text className="text-[13px] text-[#475569]">
-            {quizTitle} · 20 câu · 40 lượt làm
+            {quizTitle} · {live ? items.length : 20} câu · {live ? attempts : 40} lượt làm
           </Text>
         </View>
 
         <View className="self-start flex-row items-center gap-1.5 rounded-full bg-[#dbeafe] px-4 py-2">
-          <Text className="text-[13px] font-semibold text-[#2563eb]">UI/UX · UX01</Text>
+          <Text className="text-[13px] font-semibold text-[#2563eb]">{live ? (results?.pill.split(' · ')[0] ?? '') : 'UI/UX · UX01'}</Text>
           <ChevronDown size={14} color={NetHocColors.primary} />
         </View>
 
@@ -78,7 +102,7 @@ export default function QuestionAnalysisScreen() {
           </View>
 
           <View className="gap-3.5">
-            {INITIAL_QUESTION_ANALYSIS.map((item) => {
+            {items.map((item) => {
               const isWeak = item.correctRate < 70;
               return (
                 <Pressable

@@ -8,13 +8,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { INITIAL_TRACKING_SUBMISSIONS } from '@/features/lecturer/phase7MockData';
+import { APP_CONFIG } from '@/constants/config';
+import { ddmm, hhmm } from '@/features/live/format';
+import { useGradingQueue, type QueueItem } from '@/features/live/lecturer';
+import { useMockDbStore } from '@/mocks/db';
 import { useDevScenarioStore, useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
 
-const CLASS_FILTERS = ['Tất cả lớp', 'UX01', 'FG01'] as const;
+const ALL_CLASSES = 'Tất cả lớp';
 const SORT_FILTERS = ['Hạn sớm nhất', 'Mới nộp nhất'] as const;
 
 /**
@@ -24,25 +27,51 @@ export default function LecturerGradingQueueTab() {
   const scenario = useDevScenarioStore((s) => s.scenario);
   const showToast = useToastStore((s) => s.show);
 
-  const [classFilter, setClassFilter] = useState<(typeof CLASS_FILTERS)[number]>('Tất cả lớp');
+  const { data: queue } = useGradingQueue();
+  const classes = useMockDbStore((s) => s.classes);
+  const live = !APP_CONFIG.useMockApi;
+  const CLASS_FILTERS = [
+    ALL_CLASSES,
+    ...(live
+      ? classes.filter((c) => c.status === 'active').map((c) => c.code)
+      : ['UX01', 'FG01']),
+  ];
+  const [classFilter, setClassFilter] = useState<string>(ALL_CLASSES);
+  const [loadedAt] = useState(() => new Date().toISOString());
   const [sortBy, setSortBy] = useState<(typeof SORT_FILTERS)[number]>('Hạn sớm nhất');
   const [simulateEmpty, setSimulateEmpty] = useState(false);
   const [sheetOpen, setSheetOpen] = useState<'class' | 'sort' | 'menu' | null>(null);
 
   const pendingItems = useMemo(() => {
     if (scenario === 'empty' || simulateEmpty) return [];
-    return INITIAL_TRACKING_SUBMISSIONS.filter((item) => {
+    const items = queue.filter((item) => {
       const needsGrade = item.status === 'submitted' || item.status === 'late';
       if (!needsGrade) return false;
-      if (classFilter !== 'Tất cả lớp' && item.classCode !== classFilter) return false;
+      if (classFilter !== ALL_CLASSES && item.classCode !== classFilter) return false;
       return true;
     });
-  }, [scenario, simulateEmpty, classFilter]);
+    return sortBy === 'Mới nộp nhất' ? [...items].reverse() : items;
+  }, [scenario, simulateEmpty, classFilter, queue, sortBy]);
 
-  const uxQueue = pendingItems.filter((i) => i.classCode === 'UX01');
-  const fgQueue = pendingItems.filter((i) => i.classCode === 'FG01');
+  // One card per assignment, earliest deadline first.
+  const groups = useMemo(() => {
+    const map = new Map<string, QueueItem[]>();
+    for (const item of pendingItems) map.set(item.assignmentId, [...(map.get(item.assignmentId) ?? []), item]);
+    return [...map.values()].sort((a, b) => (a[0].dueAt || '').localeCompare(b[0].dueAt || ''));
+  }, [pendingItems]);
   const isEmpty = pendingItems.length === 0;
-  const totalCountDisplay = isEmpty ? 0 : classFilter === 'UX01' ? 12 : classFilter === 'FG01' ? 8 : 20;
+  const totalCountDisplay = isEmpty
+    ? 0
+    : live
+      ? pendingItems.length
+      : classFilter === 'UX01'
+        ? 12
+        : classFilter === 'FG01'
+          ? 8
+          : 20;
+  const summaryLine = live
+    ? groups.map((g) => `${g.length} bài ${g[0].assignmentTitle} · ${g[0].classCode}`).join(', ')
+    : '12 bài UI/UX · UX01 và 8 bài Figma · FG01';
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -71,7 +100,7 @@ export default function LecturerGradingQueueTab() {
             {isEmpty ? 'Đã chấm xong hết!' : 'Ưu tiên bài gần hạn.'}
           </Text>
           <Text className="text-[13px] text-[#475569]">
-            Tất cả lớp học phần · Cập nhật 16/10, 09:41
+            Tất cả lớp học phần · Cập nhật {live ? `${ddmm(loadedAt)}, ${hhmm(loadedAt)}` : '16/10, 09:41'}
           </Text>
         </View>
 
@@ -130,30 +159,29 @@ export default function LecturerGradingQueueTab() {
                   {totalCountDisplay} bài đang chờ bạn
                 </Text>
                 <Text className="text-[13px] leading-[19px] text-[#475569]">
-                  12 bài UI/UX · UX01 và 8 bài Figma · FG01. Điểm chỉ lưu nội bộ cho tới khi bạn
-                  trả bài.
+                  {summaryLine}. Điểm chỉ lưu nội bộ cho tới khi bạn trả bài.
                 </Text>
               </View>
 
-              {/* Group 1: UX01 */}
-              {uxQueue.length > 0 ? (
-                <View className="gap-3 rounded-[20px] bg-white p-4">
-                  <View className="self-start rounded-full bg-[#fef3c7] px-3 py-1">
-                    <Text className="text-[12px] font-bold text-[#a45309]">
-                      12 chờ chấm · Hạn 14/10
+              {groups.map((group, gi) => (
+                <View key={group[0].assignmentId} className="gap-3 rounded-[20px] bg-white p-4">
+                  <View className={`self-start rounded-full px-3 py-1 ${gi === 0 ? 'bg-[#fef3c7]' : 'bg-[#dbeafe]'}`}>
+                    <Text className={`text-[12px] font-bold ${gi === 0 ? 'text-[#a45309]' : 'text-[#2563eb]'}`}>
+                      {group.length} chờ chấm
+                      {group[0].dueAt ? ` · Hạn ${ddmm(group[0].dueAt)}` : ''}
                     </Text>
                   </View>
 
                   <View className="gap-0.5">
                     <Text className="text-[17px] font-bold text-[#0f172a]">
-                      Phác thảo chân dung người dùng
+                      {group[0].assignmentTitle}
                     </Text>
                     <Text className="text-[13px] text-[#475569]">
-                      Thiết kế UI/UX căn bản · UX01
+                      {group[0].courseLabel} · {group[0].classCode}
                     </Text>
                   </View>
 
-                  {uxQueue.map((item, idx) => (
+                  {group.map((item, idx) => (
                     <Pressable
                       key={item.id}
                       onPress={() =>
@@ -163,7 +191,7 @@ export default function LecturerGradingQueueTab() {
                         })
                       }
                       className={`flex-row items-center gap-3 py-2.5 ${
-                        idx < uxQueue.length - 1 ? 'border-b border-[#f1f5f9]' : ''
+                        idx < group.length - 1 ? 'border-b border-[#f1f5f9]' : ''
                       }`}>
                       <View className="h-[40px] w-[40px] items-center justify-center rounded-full bg-[#dbeafe]">
                         <Text className="text-[13px] font-bold text-[#2563eb]">
@@ -176,6 +204,7 @@ export default function LecturerGradingQueueTab() {
                         </Text>
                         <Text className="text-[12px] text-[#475569]">
                           {item.studentCode} · {item.submittedAt}
+                          {item.status === 'late' ? ' · Muộn' : ''}
                         </Text>
                       </View>
                       <Text
@@ -187,52 +216,7 @@ export default function LecturerGradingQueueTab() {
                     </Pressable>
                   ))}
                 </View>
-              ) : null}
-
-              {/* Group 2: FG01 */}
-              {fgQueue.length > 0 ? (
-                <View className="gap-3 rounded-[20px] bg-white p-4">
-                  <View className="self-start rounded-full bg-[#dbeafe] px-3 py-1">
-                    <Text className="text-[12px] font-bold text-[#2563eb]">
-                      8 chờ chấm · Hạn 18/10
-                    </Text>
-                  </View>
-
-                  <View className="gap-0.5">
-                    <Text className="text-[17px] font-bold text-[#0f172a]">
-                      Auto layout cơ bản
-                    </Text>
-                    <Text className="text-[13px] text-[#475569]">Figma từ con số 0 · FG01</Text>
-                  </View>
-
-                  {fgQueue.map((item) => (
-                    <Pressable
-                      key={item.id}
-                      onPress={() =>
-                        router.push({
-                          pathname: ROUTES.LECTURER_ASSIGNMENTS.GRADE_ESSAY,
-                          params: { id: item.id },
-                        })
-                      }
-                      className="flex-row items-center gap-3 py-2">
-                      <View className="h-[40px] w-[40px] items-center justify-center rounded-full bg-[#dbeafe]">
-                        <Text className="text-[13px] font-bold text-[#2563eb]">
-                          {item.initials}
-                        </Text>
-                      </View>
-                      <View className="flex-1 gap-0.5">
-                        <Text className="text-[14px] font-bold text-[#0f172a]">
-                          {item.studentName}
-                        </Text>
-                        <Text className="text-[12px] text-[#475569]">
-                          {item.studentCode} · {item.submittedAt}
-                        </Text>
-                      </View>
-                      <Text className="text-[13px] font-bold text-[#2563eb]">Chấm ›</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
+              ))}
             </>
           )}
         </View>

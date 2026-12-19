@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { useQuizDraftStore } from '@/features/live/quiz';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
@@ -34,6 +35,10 @@ export default function QuizSetupScreen() {
       showPreset('required');
       return;
     }
+    const tries = attempts === 'Không giới hạn' ? 10 : Number.parseInt(attempts, 10) || 1;
+    const minutes = Math.min(240, Math.max(1, Number.parseInt(durationMinutes, 10) || 30));
+    useQuizDraftStore.getState().setSetup(title.trim(), minutes, tries);
+    useQuizDraftStore.getState().setQuestions([]);
     router.push({
       pathname: ROUTES.LECTURER_ASSIGNMENTS.QUIZ_QUESTIONS,
       params: { title: title.trim(), duration: durationMinutes.trim() },

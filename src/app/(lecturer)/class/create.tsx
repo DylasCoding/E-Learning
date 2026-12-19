@@ -8,6 +8,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
+import { HttpClientError } from '@/services/api';
 import { useAuthStore, useToastStore } from '@/store';
 
 const COVER_SAMPLE = require('../../../../assets/figma/lecturer-class-cover.png');
@@ -74,7 +75,7 @@ export default function LecturerCreateClassScreen() {
     ]);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const nextErrors: { name?: string; subject?: string } = {};
     if (!name.trim()) nextErrors.name = 'Vui lòng nhập tên lớp.';
     if (!subject.trim()) nextErrors.subject = 'Vui lòng chọn học phần.';
@@ -86,7 +87,9 @@ export default function LecturerCreateClassScreen() {
     }
 
     const scheduleSummary = schedules.map((s) => `${s.day} ${s.time}`).join(' · ');
-    const created = createClass({
+    let created;
+    try {
+      created = await createClass({
       name: name.trim(),
       subject: subject.trim(),
       semester: `HK1 · ${year}`,
@@ -94,7 +97,11 @@ export default function LecturerCreateClassScreen() {
       scheduleText: scheduleSummary,
       lecturerId: user?.role === 'lecturer' ? user.id : 'lec-1',
       lecturerName: user?.role === 'lecturer' ? user.fullName : 'ThS. Trần Quốc Bảo',
-    });
+      });
+    } catch (err) {
+      showToast(err instanceof HttpClientError ? err.message : 'Không tạo được lớp học.', 'error');
+      return;
+    }
 
     router.replace({
       pathname: ROUTES.LECTURER_CLASS.CREATE_SUCCESS,
@@ -309,7 +316,7 @@ export default function LecturerCreateClassScreen() {
       {/* Fixed Primary Action */}
       <View className="bg-[#f8fafc] px-5 pt-3 pb-5">
         <Pressable
-          onPress={handleSubmit}
+          onPress={() => void handleSubmit()}
           className="h-[52px] rounded-[12px] bg-[#2563eb] items-center justify-center"
         >
           <Text className="text-[14px] font-semibold text-white">Tạo lớp</Text>

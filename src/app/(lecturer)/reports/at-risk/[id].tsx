@@ -6,7 +6,11 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
-import { INITIAL_AT_RISK_STUDENTS } from '@/features/lecturer/phase7MockData';
+import { APP_CONFIG } from '@/constants/config';
+import { useAtRiskStudents } from '@/features/live/lecturer';
+import { useMockDbStore } from '@/mocks/db';
+import { openDirectConversation } from '@/mocks/remote';
+import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 
@@ -20,13 +24,30 @@ export default function AtRiskStudentsScreen() {
 
   const [filter, setFilter] = useState<AtRiskFilter>('all');
 
-  const classId = id || 'cls-ux01';
+  const live = !APP_CONFIG.useMockApi;
+  const classes = useMockDbStore((s) => s.classes);
+  const classId = live ? (id ?? classes.find((c) => c.status === 'active')?.id ?? '') : id || 'cls-ux01';
+  const { data: atRisk } = useAtRiskStudents(classId || undefined);
+  const showToast = useToastStore((s) => s.show);
 
   const visibleStudents = useMemo(() => {
     if (filter === 'empty') return [];
-    if (filter === 'all') return INITIAL_AT_RISK_STUDENTS;
-    return INITIAL_AT_RISK_STUDENTS.filter((s) => s.category === filter);
-  }, [filter]);
+    if (filter === 'all') return atRisk;
+    return atRisk.filter((s) => s.category === filter);
+  }, [filter, atRisk]);
+
+  const openChat = async (studentId: string) => {
+    if (!live) {
+      router.push({ pathname: ROUTES.SHARED.CHAT_DIRECT, params: { id: studentId === 'stu-2' ? 'conv-3' : 'conv-1' } });
+      return;
+    }
+    try {
+      const conversationId = await openDirectConversation(classId, studentId);
+      router.push({ pathname: ROUTES.SHARED.CHAT_DIRECT, params: { id: conversationId } });
+    } catch {
+      showToast('Không mở được cuộc trò chuyện.', 'error');
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -144,12 +165,7 @@ export default function AtRiskStudentsScreen() {
                 </View>
 
                 <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: ROUTES.SHARED.CHAT_DIRECT,
-                      params: { id: stu.id === 'stu-2' ? 'conv-3' : 'conv-1' },
-                    })
-                  }
+                  onPress={() => void openChat(stu.id)}
                   className="h-[48px] items-center justify-center rounded-[12px] bg-[#2563eb]">
                   <Text className="text-[14px] font-semibold text-white">Nhắn tin</Text>
                 </Pressable>

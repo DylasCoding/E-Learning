@@ -8,7 +8,8 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Card, EmptyState } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_GRADES } from '@/features/grades';
+import { rankOf } from '@/features/live/format';
+import { useStudentGrades } from '@/features/live/student';
 import { useDevScenarioStore } from '@/store';
 
 const SEMESTERS = ['Học kỳ I · 2026–2027', 'Học kỳ II · 2025–2026'] as const;
@@ -20,8 +21,11 @@ export default function GradesOverviewScreen() {
   const [semIdx, setSemIdx] = useState(0);
   const scenario = useDevScenarioStore((s) => s.scenario);
 
-  const isEmpty = scenario === 'empty';
-  const overallAvg = 8.2;
+  const { data: grades } = useStudentGrades();
+  const MOCK_CLASS_GRADES = grades;
+  const isEmpty = scenario === 'empty' || grades.length === 0;
+  const scored = grades.filter((g) => g.average > 0);
+  const overallAvg = scored.length ? scored.reduce((sum, g) => sum + g.average, 0) / scored.length : 0;
 
   return (
     <ScreenContainer className="bg-background">
@@ -98,10 +102,10 @@ export default function GradesOverviewScreen() {
                 <Text className="text-[40px] font-bold tracking-[-1px] text-primary">
                   {overallAvg.toFixed(1).replace('.', ',')}
                 </Text>
-                <Badge label="Giỏi" tone="success" />
+                <Badge label={rankOf(overallAvg)} tone="success" />
               </View>
               <Text className="text-[12px] text-ink-secondary">
-                {MOCK_CLASS_GRADES.length} lớp có điểm · Cập nhật ngày 16/10
+                {scored.length} lớp có điểm
               </Text>
             </View>
 

@@ -8,7 +8,11 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
+import { APP_CONFIG } from '@/constants/config';
 import { UX_QUIZ_QUESTIONS } from '@/features/assignments';
+import { ddmmyyyy, hhmm } from '@/features/live/format';
+import { useQuizInfo } from '@/features/live/student';
+import { useMockDbStore } from '@/mocks';
 import { cn } from '@/utils';
 
 type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
@@ -20,7 +24,14 @@ type QuizAccessStatus = 'open' | 'upcoming' | 'closed';
 export default function QuizIntroScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
-  const [status, setStatus] = useState<QuizAccessStatus>('open');
+  const live = !APP_CONFIG.useMockApi;
+  const { data: info } = useQuizInfo(quizId);
+  const [demoStatus, setStatus] = useState<QuizAccessStatus>('open');
+  const outOfAttempts = Boolean(info && info.attemptsUsed >= info.attemptsAllowed);
+  const status: QuizAccessStatus = live ? (outOfAttempts ? 'closed' : (info?.status ?? 'upcoming')) : demoStatus;
+  const lecturerName = useMockDbStore(
+    (st) => st.classes.find((c) => c.name === info?.className)?.lecturerName
+  );
 
   const statusMeta = {
     open: { label: 'Đang mở', tone: 'success' as const },
@@ -52,15 +63,17 @@ export default function QuizIntroScreen() {
           <View className="gap-2 pt-1">
             <Badge label={statusMeta.label} tone={statusMeta.tone} />
             <Text className="text-[26px] font-bold tracking-[-0.5px] text-ink-primary">
-              Kiểm tra · Tư duy thiết kế
+              {live ? (info?.title ?? 'Bài kiểm tra') : 'Kiểm tra · Tư duy thiết kế'}
             </Text>
             <Text className="text-[13px] text-ink-secondary">
-              Thiết kế UI/UX căn bản · GV Lý Quỳnh Trân
+              {live
+                ? [info?.className, lecturerName ? `GV ${lecturerName}` : ''].filter(Boolean).join(' · ')
+                : 'Thiết kế UI/UX căn bản · GV Lý Quỳnh Trân'}
             </Text>
           </View>
 
           {/* Demo state toggle for 3 F037 frames */}
-          <View className="flex-row gap-2">
+          <View className={live ? 'hidden' : 'flex-row gap-2'}>
             {(
               [
                 { key: 'open', label: 'Đang mở' },
@@ -96,9 +109,9 @@ export default function QuizIntroScreen() {
             </View>
             <View className="flex-row items-center gap-10">
               <Text className="text-[26px] font-bold text-ink-primary">
-                {UX_QUIZ_QUESTIONS.length} câu
+                {live ? (info?.count ?? 0) : UX_QUIZ_QUESTIONS.length} câu
               </Text>
-              <Text className="text-[26px] font-bold text-ink-primary">25 phút</Text>
+              <Text className="text-[26px] font-bold text-ink-primary">{live ? (info?.duration ?? 0) : 25} phút</Text>
             </View>
           </View>
 
@@ -107,9 +120,14 @@ export default function QuizIntroScreen() {
             {[
               { k: 'Điểm tối đa', v: '10 điểm' },
               { k: 'Điểm đạt', v: '5,0 / 10' },
-              { k: 'Số lần làm', v: '1 lần · Chưa sử dụng' },
-              { k: 'Mở bài', v: '08:00 · 15/10/2026' },
-              { k: 'Đóng bài', v: '22:00 · 15/10/2026' },
+              {
+                k: 'Số lần làm',
+                v: live && info
+                  ? `${info.attemptsAllowed} lần · ${info.attemptsUsed ? `Đã dùng ${info.attemptsUsed}` : 'Chưa sử dụng'}`
+                  : '1 lần · Chưa sử dụng',
+              },
+              { k: 'Mở bài', v: live && info ? `${hhmm(info.opensAt)} · ${ddmmyyyy(info.opensAt)}` : '08:00 · 15/10/2026' },
+              { k: 'Đóng bài', v: live && info ? `${hhmm(info.dueAt)} · ${ddmmyyyy(info.dueAt)}` : '22:00 · 15/10/2026' },
             ].map((row) => (
               <View key={row.k} className="flex-row gap-3">
                 <Text className="w-24 text-[13px] text-ink-secondary">{row.k}</Text>
@@ -135,6 +153,8 @@ export default function QuizIntroScreen() {
                 ? 'Bắt đầu làm bài'
                 : status === 'upcoming'
                   ? 'Chưa tới giờ mở bài'
+                  : outOfAttempts
+                  ? 'Đã hết lượt làm bài'
                   : 'Bài kiểm tra đã đóng'
             }
             disabled={status !== 'open'}

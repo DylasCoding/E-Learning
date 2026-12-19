@@ -6,9 +6,11 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { AppHeader, Badge, Button, Card, TextField } from '@/components/ui';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { useMockDbStore } from '@/mocks';
+import { HttpClientError } from '@/services/api';
 import { useToastStore } from '@/store';
 
 type JoinResultState = 'idle' | 'invalid' | 'pending' | 'rejected' | 'joined';
@@ -18,7 +20,7 @@ type JoinResultState = 'idle' | 'invalid' | 'pending' | 'rejected' | 'joined';
  */
 export default function JoinClassScreen() {
   const params = useLocalSearchParams<{ code?: string }>();
-  const [code, setCode] = useState(params.code ?? 'AI2026');
+  const [code, setCode] = useState(params.code ?? (APP_CONFIG.useMockApi ? 'AI2026' : ''));
   const [resultState, setResultState] = useState<JoinResultState>('idle');
 
   const classes = useMockDbStore((s) => s.classes);
@@ -28,19 +30,29 @@ export default function JoinClassScreen() {
   const normalized = code.trim().toUpperCase();
   const previewClass = classes.find((c) => c.code.toUpperCase() === normalized);
 
-  const handleConfirmJoin = () => {
-    if (normalized === 'WAIT01') {
+  const handleConfirmJoin = async () => {
+    if (APP_CONFIG.useMockApi && normalized === 'WAIT01') {
       setResultState('pending');
       return;
     }
-    if (normalized === 'REJ000') {
+    if (APP_CONFIG.useMockApi && normalized === 'REJ000') {
       setResultState('rejected');
       return;
     }
 
-    const res = joinClassByCode(normalized);
+    let res;
+    try {
+      res = await joinClassByCode(normalized);
+    } catch (err) {
+      showToast(err instanceof HttpClientError ? err.message : 'Không tham gia được lớp.', 'error');
+      return;
+    }
     if (res.status === 'not_found') {
       setResultState('invalid');
+      return;
+    }
+    if (res.status === 'pending') {
+      setResultState('pending');
       return;
     }
 
@@ -204,7 +216,7 @@ export default function JoinClassScreen() {
           <Button
             label="Xác nhận tham gia"
             disabled={normalized.length < 6}
-            onPress={handleConfirmJoin}
+            onPress={() => void handleConfirmJoin()}
           />
         )}
       </ScrollView>

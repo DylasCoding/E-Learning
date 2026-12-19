@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { NetHocColors } from '@/constants/theme';
 import { ROUTES } from '@/constants/routes';
+import { APP_CONFIG } from '@/constants/config';
+import { useGradingQueue } from '@/features/live/lecturer';
 import { useMockDbStore } from '@/mocks/db';
 import { useAuthStore, useDevScenarioStore } from '@/store';
 
@@ -15,7 +17,7 @@ const BELL_ICON = require('../../../../assets/figma/icon-bell.svg');
 const PENCIL_BLUE_ICON = require('../../../../assets/figma/tab-pencil-blue.svg');
 const CALENDAR_BLUE_ICON = require('../../../../assets/figma/icon-calendar-blue.svg');
 
-const TODAY_SCHEDULE = [
+const FIXTURE_SCHEDULE = [
   {
     id: 'sch-1',
     classId: 'cls-rn02',
@@ -55,6 +57,10 @@ export default function LecturerHomeScreen() {
   const leaveRequests = useMockDbStore((s) => s.leaveRequests);
   const assignments = useMockDbStore((s) => s.assignments);
   const notifications = useMockDbStore((s) => s.notifications);
+  const calendarEvents = useMockDbStore((s) => s.calendarEvents);
+  const live = !APP_CONFIG.useMockApi;
+  const { data: gradingQueue } = useGradingQueue();
+  const [renderedAt] = useState(() => Date.now());
 
   const [slowFinished, setSlowFinished] = useState(false);
   const [welcomeToastVisible, setWelcomeToastVisible] = useState(true);
@@ -83,10 +89,37 @@ export default function LecturerHomeScreen() {
     (n) => n.targetRole === 'lecturer' && !n.read
   ).length;
   const lecturerAssignments = assignments.filter((a) => lecturerClassIds.has(a.classId));
-  const pendingGradingCount = Math.max(
-    12,
-    lecturerAssignments.reduce((sum, a) => sum + (a.status === 'graded' ? 0 : a.submittedCount), 0)
-  );
+  const pendingGradingCount = live
+    ? gradingQueue.length
+    : Math.max(
+        12,
+        lecturerAssignments.reduce((sum, a) => sum + (a.status === 'graded' ? 0 : a.submittedCount), 0)
+      );
+
+  // Today's meetings in Vietnam time, from the synced calendar.
+  const today = new Date(renderedAt + 7 * 3600_000);
+  const nowTime = `${String(today.getUTCHours()).padStart(2, '0')}:${String(today.getUTCMinutes()).padStart(2, '0')}`;
+  const TODAY_SCHEDULE = live
+    ? calendarEvents
+        .filter(
+          (e) =>
+            lecturerClassIds.has(e.classId) &&
+            e.day === today.getUTCDate() &&
+            e.month === today.getUTCMonth() + 1 &&
+            e.year === today.getUTCFullYear()
+        )
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+        .map((e) => ({
+          id: e.id,
+          classId: e.classId,
+          title: `${classes.find((c) => c.id === e.classId)?.name ?? e.classLabel} · ${e.classCode}`,
+          time: `${e.startTime}–${e.endTime}`,
+          detail: [e.location, e.title].filter(Boolean).join(' · '),
+          done: e.endTime <= nowTime,
+        }))
+    : FIXTURE_SCHEDULE;
+  const doneSessions = TODAY_SCHEDULE.filter((s) => s.done).length;
+  const totalSessions = TODAY_SCHEDULE.length;
 
   const lecturerFullName = user?.role === 'lecturer' ? user.fullName : 'ThS. Trần Quốc Bảo';
   const nameWords = lecturerFullName.replace(/^(ThS\.|TS\.|PGS\.|GS\.|GV)\s*/i, '').trim().split(/\s+/);
@@ -99,6 +132,16 @@ export default function LecturerHomeScreen() {
     .toUpperCase();
 
   const recentClass = activeClasses[0];
+  // Share of the recent class's submissions that already have a grade.
+  const recentPending = gradingQueue.filter((q) => q.classId === recentClass?.id).length;
+  const recentSubmitted = lecturerAssignments
+    .filter((a) => a.classId === recentClass?.id && a.type === 'essay')
+    .reduce((n, a) => n + a.submittedCount, 0);
+  const gradedPct = live
+    ? recentSubmitted
+      ? Math.round(((recentSubmitted - recentPending) / recentSubmitted) * 100)
+      : 0
+    : 70;
 
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top']}>
@@ -185,17 +228,23 @@ export default function LecturerHomeScreen() {
 
                 <View className="flex-row items-baseline gap-1">
                   <Text className="text-[24px] font-bold text-[#0f172a] leading-[30px]">
-                    {isEmpty ? '0' : '2'}
+                    {isEmpty ? '0' : live ? doneSessions : '2'}
                   </Text>
                   <Text className="text-[12px] text-[#475569]">
-                    {isEmpty ? 'tiết' : '/ 4 tiết'}
+                    {isEmpty ? 'tiết' : live ? `/ ${totalSessions} buổi` : '/ 4 tiết'}
                   </Text>
                 </View>
 
                 <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
                   <View
                     className="h-full rounded-full bg-[#2563eb]"
-                    style={{ width: isEmpty ? '0%' : '50%' }}
+                    style={{
+                      width: isEmpty
+                        ? '0%'
+                        : live
+                          ? `${totalSessions ? Math.round((doneSessions / totalSessions) * 100) : 0}%`
+                          : '50%',
+                    }}
                   />
                 </View>
               </Pressable>
@@ -289,6 +338,11 @@ export default function LecturerHomeScreen() {
               <View className="gap-3">
                 <Text className="text-[19px] font-bold text-[#0f172a]">Lịch dạy hôm nay</Text>
 
+                {TODAY_SCHEDULE.length === 0 ? (
+                  <View className="rounded-[20px] bg-white p-4">
+                    <Text className="text-[13px] text-[#475569]">Hôm nay không có buổi dạy nào.</Text>
+                  </View>
+                ) : null}
                 {TODAY_SCHEDULE.map((item) => (
                   <Pressable
                     key={item.id}
@@ -359,9 +413,9 @@ export default function LecturerHomeScreen() {
                     </Text>
 
                     <View className="gap-1.5">
-                      <Text className="text-[12px] text-[#475569]">Đã chấm 70%</Text>
+                      <Text className="text-[12px] text-[#475569]">Đã chấm {gradedPct}%</Text>
                       <View className="h-[6px] rounded-full bg-[#e2e8f0] overflow-hidden">
-                        <View className="h-full rounded-full bg-[#2563eb] w-[70%]" />
+                        <View className="h-full rounded-full bg-[#2563eb]" style={{ width: `${gradedPct}%` }} />
                       </View>
                     </View>
                   </View>

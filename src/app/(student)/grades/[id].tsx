@@ -4,14 +4,16 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge } from '@/components/ui';
-import { MOCK_CLASS_GRADES } from '@/features/grades';
+import { useStudentGrades } from '@/features/live/student';
 
 /**
  * F046 — Chi tiết điểm một lớp
  */
 export default function ClassGradeDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const cls = MOCK_CLASS_GRADES.find((c) => c.id === id) ?? MOCK_CLASS_GRADES[0];
+  const { data: grades } = useStudentGrades();
+  const cls = grades.find((c) => c.id === id) ?? grades[0];
+  if (!cls) return <ScreenContainer className="bg-background" />;
 
   return (
     <ScreenContainer className="bg-background">

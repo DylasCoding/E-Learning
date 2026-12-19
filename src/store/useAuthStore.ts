@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 
+import { APP_CONFIG } from '@/constants/config';
 import type { AuthUser } from '@/features/auth';
 import { useMockDbStore, type UserRole } from '@/mocks/db';
+import { api, registerSessionBridge } from '@/services/api';
+import { revokeSession, rotateSession, toAuthUser, type BackendUser } from '@/services/api/session';
 import { appStorage, STORAGE_KEYS } from '@/services/storage';
 
 export interface OnboardingDraft {
@@ -171,7 +174,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   updateCurrentUser: async (patch) => {
     const state = get();
     if (!state.user) return;
-    const nextUser = { ...state.user, ...patch };
+    let nextUser = { ...state.user, ...patch };
+    if (!APP_CONFIG.useMockApi) {
+      const body: Record<string, string> = {};
+      if (patch.fullName) body.fullName = patch.fullName.trim();
+      if (patch.phone !== undefined) body.phone = patch.phone.trim();
+      if (patch.department !== undefined) body.department = patch.department.trim();
+      if (patch.studentCode !== undefined && state.user.role === 'student')
+        body.studentCode = patch.studentCode.trim();
+      if (patch.school && patch.school !== state.user.school) body.schoolRequest = patch.school.trim();
+      if (Object.keys(body).length) {
+        const saved = toAuthUser(await api.patch<BackendUser>('/users/me', body));
+        nextUser = { ...nextUser, ...saved, avatarUrl: nextUser.avatarUrl };
+      }
+    }
     useMockDbStore.getState().updateUser(nextUser.id, patch);
     set({ user: nextUser });
     await persistSession({
@@ -183,6 +199,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    if (!APP_CONFIG.useMockApi) await revokeSession();
     const next: PersistedSession = {
       user: null,
       accessToken: null,
@@ -193,3 +210,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await persistSession(next);
   },
 }));
+
+// Lets the HTTP client attach the bearer token and rotate it when it expires (10 minutes).
+registerSessionBridge({
+  getAccessToken: () => useAuthStore.getState().accessToken,
+  refresh: async () => {
+    const rotated = await rotateSession();
+    if (!rotated) return null;
+    const state = useAuthStore.getState();
+    const user = state.user ? { ...state.user, ...rotated.user, avatarUrl: state.user.avatarUrl } : rotated.user;
+    useAuthStore.setState({ accessToken: rotated.accessToken, user });
+    await persistSession({
+      user,
+      accessToken: rotated.accessToken,
+      hasSeenIntro: state.hasSeenIntro,
+      hasCompletedOnboarding: state.hasCompletedOnboarding,
+    });
+    return rotated.accessToken;
+  },
+  onExpired: () => {
+    void useAuthStore.getState().logout();
+  },
+});

@@ -8,13 +8,18 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_GRADES } from '@/features/grades';
+import { useStudentGrades } from '@/features/live/student';
 
 /**
  * F047 — Tiến độ học tập (Donut chart 75% + tiến độ từng lớp) khớp Figma node 759:25024
  */
 export default function LearningProgressScreen() {
-  const pct = 75;
+  const { data: MOCK_CLASS_GRADES } = useStudentGrades();
+  const submitted = MOCK_CLASS_GRADES.reduce((n, c) => n + c.submitted, 0);
+  const total = MOCK_CLASS_GRADES.reduce((n, c) => n + c.totalAssignments, 0);
+  const onTime = MOCK_CLASS_GRADES.reduce((n, c) => n + c.onTime, 0);
+  const late = MOCK_CLASS_GRADES.reduce((n, c) => n + c.late, 0);
+  const pct = total ? Math.round((submitted / total) * 100) : 0;
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - pct / 100);
@@ -89,19 +94,19 @@ export default function LearningProgressScreen() {
             <View className="flex-1 gap-3.5">
               <View className="flex-row items-center gap-2.5">
                 <View className="h-5 w-5 rounded-[6px] bg-primary" />
-                <Text className="text-[14px] text-ink-secondary">18 bài đã nộp</Text>
+                <Text className="text-[14px] text-ink-secondary">{submitted} bài đã nộp</Text>
               </View>
               <View className="flex-row items-center gap-2.5">
                 <View className="h-5 w-5 rounded-[6px] bg-primary-soft" />
-                <Text className="text-[14px] text-ink-secondary">6 bài cần làm</Text>
+                <Text className="text-[14px] text-ink-secondary">{Math.max(0, total - submitted)} bài cần làm</Text>
               </View>
             </View>
           </View>
         </View>
 
         <View className="flex-row gap-2.5">
-          <Badge label="15 bài đúng hạn" tone="success" />
-          <Badge label="3 bài trễ hạn" tone="warning" />
+          <Badge label={`${onTime} bài đúng hạn`} tone="success" />
+          <Badge label={`${late} bài trễ hạn`} tone="warning" />
         </View>
 
         <Text className="pt-1 text-[18px] font-bold text-ink-primary">Theo từng lớp</Text>

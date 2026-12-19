@@ -8,7 +8,10 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { useAssignmentFlowStore, UX_QUIZ_QUESTIONS } from '@/features/assignments';
+import { APP_CONFIG } from '@/constants/config';
+import { useAssignmentFlowStore, UX_QUIZ_QUESTIONS as FIXTURE_QUESTIONS } from '@/features/assignments';
+import { ddmmyyyy, hhmm } from '@/features/live/format';
+import { useQuizInfo } from '@/features/live/student';
 import { cn, formatDuration } from '@/utils';
 
 /**
@@ -18,9 +21,18 @@ import { cn, formatDuration } from '@/utils';
 export default function QuizResultScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
-  const [waitingMode, setWaitingMode] = useState(false);
-
   const lastResult = useAssignmentFlowStore((s) => s.lastQuizResult);
+  const { data: info } = useQuizInfo(quizId);
+  const submittedLabel =
+    lastResult && !APP_CONFIG.useMockApi
+      ? `${hhmm(lastResult.submittedAt)} · ${ddmmyyyy(lastResult.submittedAt)}`
+      : (lastResult?.submittedAt ?? '08:28:36 · 15/10/2026');
+  const liveQuestions = useAssignmentFlowStore((s) => s.lastQuizQuestions);
+  const UX_QUIZ_QUESTIONS = liveQuestions ?? FIXTURE_QUESTIONS;
+  // A live attempt has score -1 until the lecturer releases results.
+  const pending = lastResult?.score === -1;
+  const [demoWaiting, setWaitingMode] = useState(false);
+  const waitingMode = pending || demoWaiting;
 
   const score = lastResult?.score ?? 8.0;
   const correctCount = lastResult?.correctCount ?? 4;
@@ -48,7 +60,7 @@ export default function QuizResultScreen() {
 
         <Pressable
           onPress={() => setWaitingMode((w) => !w)}
-          className="rounded-full border border-border bg-surface px-2.5 py-1">
+          className={APP_CONFIG.useMockApi ? 'rounded-full border border-border bg-surface px-2.5 py-1' : 'hidden'}>
           <Text className="text-[11px] font-semibold text-ink-secondary">
             {waitingMode ? 'Xem có điểm' : 'Test chờ công bố'}
           </Text>
@@ -68,7 +80,7 @@ export default function QuizResultScreen() {
                   ? 'Bạn đã làm rất tốt!'
                   : 'Cần ôn tập thêm nhé!'}
             </Text>
-            <Text className="text-[14px] text-ink-secondary">Kiểm tra · Tư duy thiết kế</Text>
+            <Text className="text-[14px] text-ink-secondary">{info?.title ?? 'Kiểm tra · Tư duy thiết kế'}</Text>
           </View>
 
           {waitingMode ? (
@@ -134,12 +146,14 @@ export default function QuizResultScreen() {
               <View className="flex-row gap-3">
                 <Text className="w-32 text-[13px] text-ink-secondary">Nộp lúc</Text>
                 <Text className="flex-1 text-[13px] font-semibold text-ink-primary">
-                  {lastResult?.submittedAt ?? '08:28:36 · 15/10/2026'}
+                  {submittedLabel}
                 </Text>
               </View>
               <View className="flex-row gap-3">
                 <Text className="w-32 text-[13px] text-ink-secondary">Lần làm</Text>
-                <Text className="flex-1 text-[13px] font-semibold text-ink-primary">1 / 1</Text>
+                <Text className="flex-1 text-[13px] font-semibold text-ink-primary">
+                  {info ? `${info.attemptsUsed} / ${info.attemptsAllowed}` : '1 / 1'}
+                </Text>
               </View>
             </View>
           </View>

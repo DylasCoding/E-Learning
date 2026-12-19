@@ -2,17 +2,30 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Clock, Flag, WifiOff } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout';
 import { Badge, BottomSheet, Button, ConfirmModal } from '@/components/ui';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import {
   gradeQuiz,
   useAssignmentFlowStore,
   UX_QUIZ_QUESTIONS,
+  type QuizQuestion,
+  type QuizSubmissionState,
 } from '@/features/assignments';
+import {
+  fromApiAnswers,
+  saveQuizAnswers,
+  submitQuizAttempt,
+  toApiAnswers,
+  toQuizQuestions,
+  useQuizAttempt,
+  type ApiAttempt,
+} from '@/features/live/student';
+import { HttpClientError } from '@/services/api';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
 import { cn } from '@/utils';
@@ -32,10 +45,55 @@ function formatTimer(sec: number): string {
 export default function QuizTakeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const quizId = id ?? 'asg-2';
+  const { data: attempt, error, loading } = useQuizAttempt(quizId);
 
+  if (APP_CONFIG.useMockApi) {
+    return <QuizTakeBody quizId={quizId} title="Tư duy thiết kế" questions={UX_QUIZ_QUESTIONS} totalSeconds={TOTAL_SECONDS} initialRemaining={TOTAL_SECONDS - 48} />;
+  }
+  if (!attempt) {
+    return (
+      <ScreenContainer className="items-center justify-center gap-4 bg-background px-6">
+        {loading ? <ActivityIndicator color={NetHocColors.primary} /> : null}
+        <Text className="text-center text-[15px] text-ink-secondary">
+          {loading ? 'Đang chuẩn bị bài làm…' : (error ?? 'Không mở được bài kiểm tra.')}
+        </Text>
+        {!loading ? <Button label="Quay lại" onPress={() => router.back()} /> : null}
+      </ScreenContainer>
+    );
+  }
+  // Remaining time follows the server: the attempt expires at its deadline.
+  const remaining = Math.max(0, Math.floor((new Date(attempt.expiresAt).getTime() - new Date(attempt.serverTime).getTime()) / 1000));
+  return (
+    <QuizTakeBody
+      key={attempt.id}
+      quizId={quizId}
+      title={attempt.title}
+      questions={toQuizQuestions(attempt.questions)}
+      totalSeconds={attempt.duration * 60}
+      initialRemaining={remaining}
+      attempt={attempt}
+    />
+  );
+}
+
+interface QuizTakeBodyProps {
+  quizId: string;
+  title: string;
+  questions: QuizQuestion[];
+  totalSeconds: number;
+  initialRemaining: number;
+  attempt?: ApiAttempt;
+}
+
+function QuizTakeBody({ quizId, title, questions, totalSeconds, initialRemaining, attempt }: QuizTakeBodyProps) {
+  const UX_QUIZ_QUESTIONS = questions;
+  const TOTAL_SECONDS = totalSeconds;
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [remainingSec, setRemainingSec] = useState(TOTAL_SECONDS - 48);
-  const [answers, setAnswers] = useState<Record<string, string[] | string>>({});
+  const [remainingSec, setRemainingSec] = useState(initialRemaining);
+  const [submitting, setSubmitting] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string[] | string>>(() =>
+    attempt ? fromApiAnswers(attempt.questions, attempt.answers) : {}
+  );
   const [flagged, setFlagged] = useState<string[]>([]);
   const [navigatorOpen, setNavigatorOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -101,9 +159,50 @@ export default function QuizTakeScreen() {
     showToast(isFlagged ? 'Đã bỏ đánh dấu câu hỏi' : 'Đã đánh dấu xem lại câu này', 'info');
   };
 
-  const finalizeSubmit = () => {
+  // Saves answers on the server when moving between questions (live mode).
+  const persist = () => {
+    if (attempt) void saveQuizAnswers(attempt.id, toApiAnswers(attempt.questions, answers)).catch(() => undefined);
+  };
+
+  const finalizeSubmit = async () => {
     setConfirmOpen(false);
     setTimeoutOpen(false);
+    if (attempt) {
+      if (submitting) return;
+      setSubmitting(true);
+      try {
+        const done = await submitQuizAttempt(quizId, attempt.id, toApiAnswers(attempt.questions, answers));
+        const reviewed = toQuizQuestions(done.questions);
+        const skipped = reviewed.filter((q) => {
+          const a = answers[q.id];
+          return !a || (Array.isArray(a) ? !a.length : !a.trim());
+        }).length;
+        const correct = done.questions.filter((q, i) => {
+          const given = done.answers[i] ?? [];
+          if (!q.key) return false;
+          if (q.type === 'short') return Boolean(given[0]) && q.key.some((k) => k.trim().toLowerCase() === given[0].trim().toLowerCase());
+          return given.length === q.key.length && given.every((g) => q.key!.includes(g));
+        }).length;
+        const result: QuizSubmissionState = {
+          answers,
+          flagged,
+          elapsedSeconds: Math.round((Date.now() - new Date(done.startedAt).getTime()) / 1000),
+          // -1 means the lecturer has not released results yet.
+          score: done.score ?? -1,
+          correctCount: correct,
+          wrongCount: reviewed.length - skipped - correct,
+          skippedCount: skipped,
+          submittedAt: new Date().toISOString(),
+        };
+        setLastQuizResult(result, reviewed);
+        router.replace({ pathname: ROUTES.STUDENT_ASSIGNMENTS.QUIZ_RESULT, params: { id: quizId } });
+      } catch (err) {
+        showToast(err instanceof HttpClientError ? err.message : 'Không nộp được bài.', 'error');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     const result = gradeQuiz(answers, flagged, TOTAL_SECONDS - remainingSec);
     setLastQuizResult(result);
     submitAssignment(quizId, undefined, result.score);
@@ -127,20 +226,22 @@ export default function QuizTakeScreen() {
               contentFit="contain"
             />
           </Pressable>
-          <Text className="text-[16px] font-bold text-ink-primary">Tư duy thiết kế</Text>
+          <Text className="text-[16px] font-bold text-ink-primary" numberOfLines={1}>
+            {title}
+          </Text>
         </View>
 
         <View className="flex-row items-center gap-1.5">
           <Pressable
             onPress={() => setOfflineDemo((v) => !v)}
-            className="rounded-full border border-border bg-surface px-2.5 py-1">
+            className={attempt ? 'hidden' : 'rounded-full border border-border bg-surface px-2.5 py-1'}>
             <Text className="text-[10px] font-semibold text-ink-secondary">
               {offlineDemo ? 'Online' : 'Test mất mạng'}
             </Text>
           </Pressable>
           <Pressable
             onPress={() => setRemainingSec(isLowTime ? 1400 : 85)}
-            className="rounded-full border border-border bg-surface px-2.5 py-1">
+            className={attempt ? 'hidden' : 'rounded-full border border-border bg-surface px-2.5 py-1'}>
             <Text className="text-[10px] font-semibold text-ink-secondary">
               {isLowTime ? 'Đủ giờ' : 'Sắp hết giờ'}
             </Text>
@@ -301,7 +402,10 @@ export default function QuizTakeScreen() {
         <View className="flex-row items-center justify-between">
           <Pressable
             disabled={currentIdx === 0}
-            onPress={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+            onPress={() => {
+              persist();
+              setCurrentIdx((i) => Math.max(0, i - 1));
+            }}
             className={currentIdx === 0 ? 'opacity-35' : ''}>
             <Text className="text-[14px] font-semibold text-primary">‹ Câu trước</Text>
           </Pressable>
@@ -316,6 +420,7 @@ export default function QuizTakeScreen() {
         <Button
           label={isLast ? 'Nộp bài kiểm tra' : 'Câu tiếp theo →'}
           onPress={() => {
+            persist();
             if (isLast) {
               setConfirmOpen(true);
             } else {
@@ -391,7 +496,7 @@ export default function QuizTakeScreen() {
         }
         confirmLabel="Nộp bài ngay"
         cancelLabel="Làm tiếp"
-        onConfirm={finalizeSubmit}
+        onConfirm={() => void finalizeSubmit()}
         onCancel={() => setConfirmOpen(false)}
       />
 
@@ -402,8 +507,8 @@ export default function QuizTakeScreen() {
         description="Hệ thống sẽ tự động lưu và nộp toàn bộ câu trả lời hiện tại của bạn."
         confirmLabel="Xem kết quả"
         cancelLabel="Đóng"
-        onConfirm={finalizeSubmit}
-        onCancel={finalizeSubmit}
+        onConfirm={() => void finalizeSubmit()}
+        onCancel={() => void finalizeSubmit()}
       />
     </ScreenContainer>
   );

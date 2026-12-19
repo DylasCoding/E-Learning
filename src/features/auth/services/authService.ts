@@ -2,6 +2,7 @@ import { APP_CONFIG } from '@/constants/config';
 import { useMockDbStore } from '@/mocks/db';
 import { simulateNetwork } from '@/mocks/delay';
 import { apiClient, API_ENDPOINTS, HttpClientError } from '@/services/api';
+import { saveRefreshToken, toAuthUser, type BackendUser } from '@/services/api/session';
 import type { ApiResponse } from '@/types';
 
 import type { AuthSession, AuthUser, LoginPayload, RegisterPayload } from '../types';
@@ -9,7 +10,17 @@ import type { AuthSession, AuthUser, LoginPayload, RegisterPayload } from '../ty
 export const authService = {
   async login(payload: LoginPayload): Promise<ApiResponse<AuthSession>> {
     if (!APP_CONFIG.useMockApi) {
-      return apiClient.post<ApiResponse<AuthSession>>(API_ENDPOINTS.AUTH.LOGIN, payload);
+      const res = await apiClient.post<
+        ApiResponse<{ user: BackendUser; tokens: { accessToken: string; refreshToken?: string } }>
+      >(API_ENDPOINTS.AUTH.LOGIN, { email: payload.email.trim(), password: payload.password }, { token: null, skipRefresh: true });
+      await saveRefreshToken(res.data.tokens.refreshToken);
+      return {
+        success: true,
+        data: {
+          user: toAuthUser(res.data.user),
+          tokens: { accessToken: res.data.tokens.accessToken, refreshToken: '' },
+        },
+      };
     }
 
     await simulateNetwork();
@@ -50,9 +61,15 @@ export const authService = {
     };
   },
 
-  async register(payload: RegisterPayload): Promise<ApiResponse<AuthSession>> {
+  /** The real API returns no session: the student must verify the email link first. */
+  async register(payload: RegisterPayload): Promise<ApiResponse<Partial<AuthSession>>> {
     if (!APP_CONFIG.useMockApi) {
-      return apiClient.post<ApiResponse<AuthSession>>(API_ENDPOINTS.AUTH.REGISTER, payload);
+      await apiClient.post(
+        API_ENDPOINTS.AUTH.REGISTER,
+        { fullName: payload.fullName.trim(), email: payload.email.trim(), password: payload.password },
+        { token: null, skipRefresh: true }
+      );
+      return { success: true, data: {} };
     }
 
     await simulateNetwork();
@@ -101,7 +118,8 @@ export const authService = {
 
   async requestPasswordReset(email: string): Promise<ApiResponse<{ sent: boolean }>> {
     if (!APP_CONFIG.useMockApi) {
-      return apiClient.post<ApiResponse<{ sent: boolean }>>('/auth/forgot-password', { email });
+      await apiClient.post('/auth/forgot-password', { email }, { token: null, skipRefresh: true });
+      return { success: true, data: { sent: true }, message: 'Đã gửi liên kết đặt lại mật khẩu.' };
     }
 
     await simulateNetwork();
@@ -110,7 +128,8 @@ export const authService = {
 
   async getCurrentUser(token: string): Promise<ApiResponse<AuthUser>> {
     if (!APP_CONFIG.useMockApi) {
-      return apiClient.get<ApiResponse<AuthUser>>(API_ENDPOINTS.AUTH.ME, { token });
+      const res = await apiClient.get<ApiResponse<BackendUser>>(API_ENDPOINTS.AUTH.ME, { token });
+      return { success: true, data: toAuthUser(res.data) };
     }
 
     await simulateNetwork(150);

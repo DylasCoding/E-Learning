@@ -7,11 +7,9 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
-import {
-  getInitials,
-  INITIAL_CLASS_STUDENTS,
-  type LecturerStudentItem,
-} from '@/features/lecturer/mockData';
+import { decideEnrollment, removeStudent, useClassStudents, useEditable } from '@/features/live/lecturer';
+import { remote } from '@/features/live/useLive';
+import { getInitials, type LecturerStudentItem } from '@/features/lecturer/mockData';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
@@ -26,7 +24,8 @@ export default function LecturerStudentsScreen() {
     [classes, id]
   );
 
-  const [students, setStudents] = useState<LecturerStudentItem[]>(INITIAL_CLASS_STUDENTS);
+  const roster = useClassStudents(cls?.id);
+  const [students, setStudents] = useEditable(roster.data);
   const [tab, setTab] = useState<'all' | 'pending'>('all');
   const [query, setQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<LecturerStudentItem | null>(null);
@@ -57,17 +56,20 @@ export default function LecturerStudentsScreen() {
       prev.map((s) => (s.id === student.id ? { ...s, status: 'active' } : s))
     );
     showToast(`Đã duyệt ${student.name} vào lớp.`, 'success');
+    remote(() => decideEnrollment(cls.id, student.id, 'active'), 'Không duyệt được sinh viên.', roster.reload);
   };
 
   const handleReject = (student: LecturerStudentItem) => {
     setStudents((prev) => prev.filter((s) => s.id !== student.id));
     showToast(`Đã từ chối yêu cầu của ${student.name}.`, 'info');
+    remote(() => decideEnrollment(cls.id, student.id, 'rejected'), 'Không từ chối được yêu cầu.', roster.reload);
   };
 
   const handleRemove = (student: LecturerStudentItem) => {
     setStudents((prev) => prev.filter((s) => s.id !== student.id));
     setSelectedStudent(null);
     showToast(`Đã xóa ${student.name} khỏi danh sách lớp.`, 'info');
+    remote(() => removeStudent(cls.id, student.id), 'Không xoá được sinh viên.', roster.reload);
   };
 
   if (!cls) return null;

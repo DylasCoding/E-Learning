@@ -26,7 +26,7 @@ import {
 } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { MOCK_CLASS_MEMBERS } from '@/features/classes';
+import { useClassMembers } from '@/features/live/student';
 import { ClassLessonsContent } from '@/features/lessons';
 import { useMockDbStore } from '@/mocks';
 import { useToastStore } from '@/store';
@@ -51,6 +51,7 @@ export default function StudentClassDetailScreen() {
   const showToast = useToastStore((s) => s.show);
 
   const cls = classes.find((c) => c.id === id) ?? classes[0];
+  const { data: MOCK_CLASS_MEMBERS } = useClassMembers(cls?.id);
   const classAnnouncements = announcements.filter((a) => a.classId === cls.id);
   const classAssignments = assignments.filter((a) => a.classId === cls.id);
 
@@ -252,7 +253,7 @@ export default function StudentClassDetailScreen() {
                   <Avatar name={m.name} size="md" />
                   <View className="flex-1">
                     <Text className="text-[15px] font-semibold text-ink-primary">{m.name}</Text>
-                    <Text className="text-[12px] text-ink-secondary">{m.email}</Text>
+                    {m.email ? <Text className="text-[12px] text-ink-secondary">{m.email}</Text> : null}
                   </View>
                   <Badge label="Giảng viên" tone="primary" />
                 </Card>
@@ -269,7 +270,7 @@ export default function StudentClassDetailScreen() {
                   <View className="flex-1">
                     <Text className="text-[14px] font-semibold text-ink-primary">{m.name}</Text>
                     <Text className="text-[12px] text-ink-secondary">
-                      {m.code} · {m.email}
+                      {[m.code, m.email].filter(Boolean).join(' · ') || 'Sinh viên'}
                     </Text>
                   </View>
                 </Card>

@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 
 import { ScreenContainer } from '@/components/layout';
 import { BrandHeader, Button, TextField } from '@/components/ui';
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
 import { authService } from '@/features/auth';
@@ -16,8 +17,9 @@ import { useAuthStore, useToastStore } from '@/store';
  * FA01 & FA01b — Đăng nhập (khớp từng chi tiết Figma node 759:25526)
  */
 export default function LoginScreen() {
-  const [email, setEmail] = useState('anhnm.23itb@vku.udn.vn');
-  const [password, setPassword] = useState('password123');
+  // Fixture credentials are only prefilled in offline mock mode.
+  const [email, setEmail] = useState(APP_CONFIG.useMockApi ? 'anhnm.23itb@vku.udn.vn' : '');
+  const [password, setPassword] = useState(APP_CONFIG.useMockApi ? 'password123' : '');
   const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 

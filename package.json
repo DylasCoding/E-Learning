@@ -42,6 +42,7 @@
   },
   "scripts": {
     "start": "expo start",
+    "dev": "node scripts/dev.cjs",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",

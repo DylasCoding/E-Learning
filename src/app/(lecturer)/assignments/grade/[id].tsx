@@ -16,10 +16,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import {
-  formatScoreVi,
-  INITIAL_TRACKING_SUBMISSIONS,
-} from '@/features/lecturer/phase7MockData';
+import { APP_CONFIG } from '@/constants/config';
+import { formatScoreVi } from '@/features/lecturer/phase7MockData';
+import { gradeSubmission, useAssignmentDetail, useGradingQueue } from '@/features/live/lecturer';
+import { remote } from '@/features/live/useLive';
 import { useMockDbStore } from '@/mocks/db';
 import { useToastStore } from '@/store';
 
@@ -69,10 +69,9 @@ export default function GradeEssaySubmissionScreen() {
   const gradeAssignment = useMockDbStore((s) => s.gradeAssignment);
   const showToast = useToastStore((s) => s.show);
 
-  const gradableList = useMemo(
-    () => INITIAL_TRACKING_SUBMISSIONS.filter((s) => s.status !== 'missing'),
-    []
-  );
+  const live = !APP_CONFIG.useMockApi;
+  const { data: queue } = useGradingQueue();
+  const gradableList = useMemo(() => queue.filter((s) => s.status !== 'missing'), [queue]);
   const initialIdx = Math.max(
     0,
     gradableList.findIndex((s) => s.id === id)
@@ -89,6 +88,8 @@ export default function GradeEssaySubmissionScreen() {
   const [savedState, setSavedState] = useState(false);
 
   const current = gradableList[studentIdx] ?? gradableList[0];
+  const { data: detail } = useAssignmentDetail(live ? current?.assignmentId : undefined);
+  const submission = detail?.submissions.find((s) => s.id === current?.id);
 
   const rubricTotal = useMemo(
     () => rubric.reduce((sum, r) => sum + r.score, 0),
@@ -112,7 +113,13 @@ export default function GradeEssaySubmissionScreen() {
   };
 
   const handleSaveScore = () => {
+    if (!current) return;
     gradeAssignment('asg-1', computedScore, 'Đã chấm và lưu điểm nội bộ', 'graded');
+    const feedback =
+      gradingMode === 'rubric'
+        ? rubric.map((r) => `${r.label}: ${formatScoreVi(r.score)}/${r.max}. ${r.comment}`).join('\n')
+        : 'Đã chấm điểm.';
+    remote(() => gradeSubmission(current.id, computedScore, feedback, current.assignmentId), 'Không lưu được điểm.');
     setSavedState(true);
     showToast(`Đã lưu điểm ${formatScoreVi(computedScore)}/10 cho ${current.studentName}`, 'success');
   };
@@ -123,6 +130,17 @@ export default function GradeEssaySubmissionScreen() {
     setSavedState(false);
     setPage(1);
   };
+
+  if (!current) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-[#f8fafc] px-6" edges={['top']}>
+        <Text className="text-center text-[15px] text-[#475569]">Không còn bài nào chờ chấm.</Text>
+        <Pressable onPress={() => router.back()} className="rounded-full bg-[#2563eb] px-5 py-3">
+          <Text className="text-[14px] font-semibold text-white">Quay lại</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top']}>
@@ -151,7 +169,7 @@ export default function GradeEssaySubmissionScreen() {
             {current.studentName}
           </Text>
           <Text className="text-[12px] text-[#475569]">
-            {current.studentCode} · UI/UX · {current.classCode} · {current.assignmentTitle}
+            {current.studentCode} · {current.classCode} · {current.assignmentTitle}
           </Text>
         </View>
 
@@ -163,14 +181,30 @@ export default function GradeEssaySubmissionScreen() {
                 savedState ? 'text-[#15803d]' : 'text-[#a45309]'
               }`}>
               {savedState
-                ? `Đã lưu · Chưa trả · ${studentIdx + 1}/12`
-                : `Đang chấm · ${studentIdx + 1}/12`}
+                ? `Đã lưu · Chưa trả · ${studentIdx + 1}/${gradableList.length}`
+                : `Đang chấm · ${studentIdx + 1}/${gradableList.length}`}
             </Text>
           </View>
           <Text className="text-[12px] text-[#475569]">
-            {current.status === 'late' ? '15/10 · 08:30 · Muộn' : '14/10 · 21:15 · Đúng hạn'}
+            {live
+              ? `${current.submittedAt} · ${current.status === 'late' ? 'Muộn' : 'Đúng hạn'}`
+              : current.status === 'late'
+                ? '15/10 · 08:30 · Muộn'
+                : '14/10 · 21:15 · Đúng hạn'}
           </Text>
         </View>
+
+        {live && submission ? (
+          <View className="gap-2 rounded-[16px] border border-[#e2e8f0] bg-white p-4">
+            <Text className="text-[13px] font-bold text-[#0f172a]">Nội dung bài nộp</Text>
+            <Text className="text-[14px] leading-[20px] text-[#334155]">{submission.content}</Text>
+            {submission.link ? (
+              <Text className="text-[13px] text-[#2563eb]" numberOfLines={1}>
+                {submission.link}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* 3 Submission Format Tabs */}
         <View className="flex-row border-b border-[#e2e8f0]">
@@ -204,7 +238,11 @@ export default function GradeEssaySubmissionScreen() {
         {/* File meta line */}
         <View className="flex-row items-center justify-between">
           <Text className="text-[12px] text-[#475569]">
-            {current.fileName || 'MinhAnh_Persona.pdf'} · {current.fileSize || '1,2 MB'} · Mở toàn
+            {live
+              ? submission?.files?.length
+                ? `${submission.files.length} tệp đính kèm`
+                : 'Bài nộp dạng văn bản, không có tệp'
+              : `${current.fileName || 'MinhAnh_Persona.pdf'} · ${current.fileSize || '1,2 MB'}`} · Mở toàn
             màn ↗
           </Text>
         </View>

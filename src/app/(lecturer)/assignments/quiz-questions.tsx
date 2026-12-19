@@ -5,7 +5,9 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { APP_CONFIG } from '@/constants/config';
 import { ROUTES } from '@/constants/routes';
+import { blankQuestion, useQuizDraftStore } from '@/features/live/quiz';
 import {
   INITIAL_QUIZ_QUESTIONS,
   type QuizQuestionItem,
@@ -33,8 +35,14 @@ export default function QuizQuestionsEditorScreen() {
   const quizTitle = title || 'Kiểm tra · Tư duy thiết kế';
   const extraFromBank = Number(addedCount || '0');
 
-  const [questions, setQuestions] = useState<QuizQuestionItem[]>(INITIAL_QUIZ_QUESTIONS);
-  const [editingId, setEditingId] = useState<string>('q-4');
+  const live = !APP_CONFIG.useMockApi;
+  // Live mode starts from the draft (bank picks included) or one blank question.
+  const [questions, setQuestions] = useState<QuizQuestionItem[]>(() => {
+    if (!live) return INITIAL_QUIZ_QUESTIONS;
+    const draft = useQuizDraftStore.getState().questions;
+    return draft.length ? draft : [blankQuestion(1)];
+  });
+  const [editingId, setEditingId] = useState<string>(live ? questions[0].id : 'q-4');
   const [showAll, setShowAll] = useState(false);
 
   const activeQuestion = questions.find((q) => q.id === editingId) ?? questions[0];
@@ -110,7 +118,33 @@ export default function QuizQuestionsEditorScreen() {
     showPreset('saveq', `Đã lưu câu hỏi ${activeQuestion.order}`);
   };
 
-  const totalQuestionsDisplay = 20 + Math.max(0, questions.length - 4) + extraFromBank;
+  const totalQuestionsDisplay = live
+    ? questions.length
+    : 20 + Math.max(0, questions.length - 4) + extraFromBank;
+
+  // Applies the open editor to the list and hands the quiz to the assignment screen.
+  const continueToAssign = () => {
+    const parsedPoints = Number(pointsText.replace(',', '.')) || 1;
+    const finalQuestions = questions.map((q) =>
+      q.id === activeQuestion.id ? { ...q, type: qType, prompt: prompt.trim() || q.prompt, options, points: parsedPoints } : q
+    );
+    if (live) {
+      const invalid = finalQuestions.find((q) => !q.options.some((o) => o.correct));
+      if (invalid) {
+        showPreset('required', `Câu ${invalid.order} chưa có đáp án đúng`);
+        return;
+      }
+      useQuizDraftStore.getState().setQuestions(finalQuestions);
+    }
+    router.push({
+      pathname: ROUTES.LECTURER_ASSIGNMENTS.ASSIGN,
+      params: {
+        title: quizTitle,
+        type: 'quiz',
+        meta: `${live ? 'Trắc nghiệm' : 'Thiết kế UI/UX căn bản · Trắc nghiệm'} · ${totalQuestionsDisplay} câu · 10 điểm`,
+      },
+    });
+  };
   const correctKeys = options
     .filter((o) => o.correct)
     .map((o) => o.key)
@@ -195,12 +229,14 @@ export default function QuizQuestionsEditorScreen() {
             <Text className="text-[14px] font-bold text-[#2563eb]">+ Câu mới</Text>
           </Pressable>
           <Pressable
-            onPress={() =>
+            onPress={() => {
+              // Keep what is already written; bank picks are appended to the draft.
+              if (live) useQuizDraftStore.getState().setQuestions(questions);
               router.push({
                 pathname: ROUTES.LECTURER_ASSIGNMENTS.QUESTION_BANK,
                 params: { quizTitle },
-              })
-            }
+              });
+            }}
             hitSlop={8}>
             <Text className="text-[14px] font-bold text-[#2563eb]">Từ ngân hàng ›</Text>
           </Pressable>
@@ -321,16 +357,7 @@ export default function QuizQuestionsEditorScreen() {
           <Text className="text-[14px] font-semibold text-white">Lưu câu hỏi</Text>
         </Pressable>
         <Pressable
-          onPress={() =>
-            router.push({
-              pathname: ROUTES.LECTURER_ASSIGNMENTS.ASSIGN,
-              params: {
-                title: quizTitle,
-                type: 'quiz',
-                meta: `Thiết kế UI/UX căn bản · Trắc nghiệm · ${totalQuestionsDisplay} câu · 10 điểm`,
-              },
-            })
-          }
+          onPress={continueToAssign}
           className="h-[48px] items-center justify-center rounded-full border border-[#2563eb] bg-white">
           <Text className="text-[14px] font-semibold text-[#2563eb]">Tiếp tục · Giao bài</Text>
         </Pressable>

@@ -7,7 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import { INITIAL_TRACKING_SUBMISSIONS } from '@/features/lecturer/phase7MockData';
+import { APP_CONFIG } from '@/constants/config';
+import { ddmmyyyy, hhmm } from '@/features/live/format';
+import { useSubmissionTracking } from '@/features/live/lecturer';
 import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
@@ -19,25 +21,53 @@ type TrackingTab = 'submitted' | 'missing' | 'late';
  * F076 — Theo dõi nộp bài (Mặc định · Tab Chưa nộp + TOAST remind)
  */
 export default function AssignmentTrackingScreen() {
-  const { title } = useLocalSearchParams<{ id?: string; title?: string }>();
+  const { id, title } = useLocalSearchParams<{ id?: string; title?: string }>();
+  const live = !APP_CONFIG.useMockApi;
+  const { data: tracking } = useSubmissionTracking(id);
   const showPreset = useToastStore((s) => s.showPreset);
   const showToast = useToastStore((s) => s.show);
 
   const [activeTab, setActiveTab] = useState<TrackingTab>('missing');
   const [remindedIds, setRemindedIds] = useState<string[]>([]);
 
-  const assignmentTitle = title || 'Phác thảo chân dung người dùng';
+  const assignmentTitle = title || tracking[0]?.assignmentTitle || 'Phác thảo chân dung người dùng';
 
   const uxSubmissions = useMemo(
-    () => INITIAL_TRACKING_SUBMISSIONS.filter((s) => s.assignmentId === 'lasg-1'),
-    []
+    () => (live ? tracking : tracking.filter((s) => s.assignmentId === 'lasg-1')),
+    [tracking, live]
   );
 
   const rows = useMemo(() => {
     if (activeTab === 'missing') return uxSubmissions.filter((s) => s.status === 'missing');
     if (activeTab === 'late') return uxSubmissions.filter((s) => s.status === 'late');
-    return uxSubmissions.filter((s) => s.status === 'submitted' || s.status === 'graded');
+    return uxSubmissions.filter((s) => s.status === 'submitted' || s.status === 'graded' || s.status === 'returned');
   }, [activeTab, uxSubmissions]);
+
+  // Counts for the summary card and tabs (fixture figures describe a class of 40).
+  const total = uxSubmissions.length;
+  const missingCount = uxSubmissions.filter((s) => s.status === 'missing').length;
+  const lateCount = uxSubmissions.filter((s) => s.status === 'late').length;
+  const gradedCount = uxSubmissions.filter((s) => s.status === 'graded' || s.status === 'returned').length;
+  const submittedCount = total - missingCount;
+  const stats = live
+    ? {
+        meta: tracking[0] ? `${tracking[0].courseLabel}${tracking[0].dueAt ? ` · Hạn ${ddmmyyyy(tracking[0].dueAt)}, ${hhmm(tracking[0].dueAt)}` : ''}` : '',
+        pill: tracking[0] ? `${tracking[0].classCode} · ${total} sinh viên` : '',
+        submitted: `${submittedCount}/${total}`,
+        pending: String(submittedCount - gradedCount),
+        graded: String(gradedCount),
+        breakdown: `${submittedCount} bài = ${submittedCount - lateCount} đúng hạn + ${lateCount} nộp muộn`,
+        tabs: { submitted: submittedCount - lateCount, missing: missingCount, late: lateCount },
+      }
+    : {
+        meta: 'Thiết kế UI/UX căn bản · Hạn 14/10/2026, 23:59',
+        pill: 'UI/UX · UX01 · 40 sinh viên',
+        submitted: '32/40',
+        pending: '12',
+        graded: '20',
+        breakdown: '32 bài = 29 đúng hạn + 3 nộp muộn',
+        tabs: { submitted: 29, missing: 8, late: 3 },
+      };
 
   const handleRemindOne = (studentId: string, studentName: string) => {
     setRemindedIds((prev) => (prev.includes(studentId) ? prev : [...prev, studentId]));
@@ -68,14 +98,14 @@ export default function AssignmentTrackingScreen() {
             {assignmentTitle}
           </Text>
           <Text className="text-[13px] text-[#475569]">
-            Thiết kế UI/UX căn bản · Hạn 14/10/2026, 23:59
+            {stats.meta}
           </Text>
         </View>
 
         {/* Class Pill */}
         <View className="self-start flex-row items-center gap-2 rounded-full bg-[#dbeafe] px-4 py-2">
           <Text className="text-[13px] font-semibold text-[#2563eb]">
-            UI/UX · UX01 · 40 sinh viên
+            {stats.pill}
           </Text>
           <ChevronDown size={14} color={NetHocColors.primary} />
         </View>
@@ -84,20 +114,20 @@ export default function AssignmentTrackingScreen() {
         <View className="gap-3 rounded-[20px] bg-[#dbeafe] p-4">
           <View className="flex-row">
             <View className="flex-1 gap-0.5">
-              <Text className="text-[24px] font-bold text-[#2563eb]">32/40</Text>
+              <Text className="text-[24px] font-bold text-[#2563eb]">{stats.submitted}</Text>
               <Text className="text-[12px] text-[#475569]">Đã nộp</Text>
             </View>
             <View className="flex-1 gap-0.5">
-              <Text className="text-[24px] font-bold text-[#2563eb]">12</Text>
+              <Text className="text-[24px] font-bold text-[#2563eb]">{stats.pending}</Text>
               <Text className="text-[12px] text-[#475569]">Chờ chấm</Text>
             </View>
             <View className="flex-1 gap-0.5">
-              <Text className="text-[24px] font-bold text-[#2563eb]">20</Text>
+              <Text className="text-[24px] font-bold text-[#2563eb]">{stats.graded}</Text>
               <Text className="text-[12px] text-[#475569]">Đã chấm</Text>
             </View>
           </View>
           <Text className="text-[12px] text-[#475569]">
-            32 bài = 29 đúng hạn + 3 nộp muộn
+            {stats.breakdown}
           </Text>
         </View>
 
@@ -105,9 +135,9 @@ export default function AssignmentTrackingScreen() {
         <View className="flex-row border-b border-[#e2e8f0]">
           {(
             [
-              { key: 'submitted', label: 'Đã nộp · 29' },
-              { key: 'missing', label: 'Chưa nộp · 8' },
-              { key: 'late', label: 'Nộp muộn · 3' },
+              { key: 'submitted', label: `Đã nộp · ${stats.tabs.submitted}` },
+              { key: 'missing', label: `Chưa nộp · ${stats.tabs.missing}` },
+              { key: 'late', label: `Nộp muộn · ${stats.tabs.late}` },
             ] as const
           ).map((t) => {
             const active = activeTab === t.key;

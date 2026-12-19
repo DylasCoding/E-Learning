@@ -7,7 +7,8 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { NetHocColors } from '@/constants/theme';
-import { STUDENT_BADGES, type AchievementBadge } from '@/features/grades';
+import { type AchievementBadge } from '@/features/grades';
+import { useStudentBadges } from '@/features/live/student';
 import { cn } from '@/utils';
 
 function BadgeIcon({ name, earned }: { name: AchievementBadge['iconName']; earned: boolean }) {
@@ -36,6 +37,7 @@ export default function BadgesScreen() {
   const [filter, setFilter] = useState<'all' | 'earned' | 'locked'>('all');
   const [celebrateOpen, setCelebrateOpen] = useState(false);
 
+  const { data: STUDENT_BADGES } = useStudentBadges();
   const earnedList = STUDENT_BADGES.filter((b) => b.earned);
   const lockedList = STUDENT_BADGES.filter((b) => !b.earned);
   const visible =

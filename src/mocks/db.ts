@@ -836,10 +836,10 @@ interface MockDbStore extends MockDbSnapshot {
   resetDb: () => void;
   addUser: (user: MockUser) => void;
   updateUser: (userId: string, patch: Partial<MockUser>) => void;
-  joinClassByCode: (code: string) => {
+  joinClassByCode: (code: string) => Promise<{
     status: 'joined' | 'pending' | 'already_joined' | 'not_found';
     cls?: MockClass;
-  };
+  }>;
   leaveClass: (classId: string) => void;
   createClass: (input: {
     name: string;
@@ -849,7 +849,7 @@ interface MockDbStore extends MockDbSnapshot {
     scheduleText?: string;
     lecturerId?: string;
     lecturerName?: string;
-  }) => MockClass;
+  }) => Promise<MockClass>;
   updateClass: (classId: string, patch: Partial<Pick<MockClass, 'name' | 'code' | 'subject' | 'room' | 'scheduleText'>>) => void;
   archiveClass: (classId: string) => void;
   createAnnouncement: (classId: string, authorName: string, title: string, content: string, scheduled?: string, pinned?: boolean) => void;
@@ -918,7 +918,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       users: state.users.map((u) => (u.id === userId ? { ...u, ...patch } : u)),
     })),
 
-  joinClassByCode: (code) => {
+  joinClassByCode: async (code) => {
     const normalized = code.trim().toUpperCase();
     const target = get().classes.find((c) => c.code.toUpperCase() === normalized);
     if (!target) return { status: 'not_found' };
@@ -947,7 +947,7 @@ export const useMockDbStore = create<MockDbStore>((set, get) => ({
       ),
     })),
 
-  createClass: ({ name, subject, semester, room, scheduleText, lecturerId, lecturerName }) => {
+  createClass: async ({ name, subject, semester, room, scheduleText, lecturerId, lecturerName }) => {
     const code = Math.random().toString(36).slice(2, 8).toUpperCase();
     const defaultLecturer = get().users.find((u) => u.role === 'lecturer');
     const created: MockClass = {

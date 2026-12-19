@@ -8,22 +8,22 @@ import { ScreenContainer } from '@/components/layout';
 import { Badge, Button } from '@/components/ui';
 import { ROUTES } from '@/constants/routes';
 import { NetHocColors } from '@/constants/theme';
-import {
-  MOCK_CLASS_GRADES,
-  OCTOBER_2026_ATTENDANCE,
-  type AttendanceDayStatus,
-} from '@/features/grades';
+import { type AttendanceDayStatus } from '@/features/grades';
+import { APP_CONFIG } from '@/constants/config';
+import { vnMonth, vnParts } from '@/features/live/format';
+import { useStudentAttendance, useStudentGrades } from '@/features/live/student';
 import { cn } from '@/utils';
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
-// Oct 1, 2026 is Thursday -> 3 leading empty cells (T2, T3, T4)
-const CALENDAR_CELLS: (number | null)[] = [
-  null,
-  null,
-  null,
-  ...Array.from({ length: 31 }, (_, i) => i + 1),
-  null,
-];
+/** Month grid starting on Monday for a "YYYY-MM" month. */
+function calendarCells(month: string): (number | null)[] {
+  const [y, m] = month.split('-').map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}
 
 function getCellStyle(status: AttendanceDayStatus) {
   switch (status) {
@@ -45,7 +45,24 @@ function getCellStyle(status: AttendanceDayStatus) {
  */
 export default function MyAttendanceScreen() {
   const [classIdx, setClassIdx] = useState(0);
-  const selectedClass = MOCK_CLASS_GRADES[classIdx % MOCK_CLASS_GRADES.length];
+  const [monthDelta, setMonthDelta] = useState(0);
+  const { data: MOCK_CLASS_GRADES } = useStudentGrades();
+  const selectedClass = MOCK_CLASS_GRADES[classIdx % Math.max(MOCK_CLASS_GRADES.length, 1)];
+  // Offline fixtures describe October 2026; live data follows the current month.
+  const month = APP_CONFIG.useMockApi ? '2026-10' : vnMonth(monthDelta);
+  const { data: OCTOBER_2026_ATTENDANCE } = useStudentAttendance(selectedClass?.id, month);
+  const CALENDAR_CELLS = calendarCells(month);
+  const [year, monthNumber] = month.split('-').map(Number);
+  const [now] = useState(() => vnParts(Date.now()));
+  const todayDay = APP_CONFIG.useMockApi
+    ? 16
+    : now.year === year && now.month === monthNumber
+      ? now.day
+      : -1;
+  const marks = Object.values(OCTOBER_2026_ATTENDANCE);
+  const count = (status: AttendanceDayStatus) => marks.filter((m) => m === status).length;
+  const held = marks.filter((m) => m !== 'none').length;
+  if (!selectedClass) return <ScreenContainer className="bg-background" />;
 
   return (
     <ScreenContainer className="bg-background">
@@ -85,9 +102,15 @@ export default function MyAttendanceScreen() {
           {/* Month Calendar Card matching Figma F048 */}
           <View className="gap-4 rounded-[20px] bg-surface p-4">
             <View className="flex-row items-center justify-between px-1">
-              <ChevronLeft size={18} color={NetHocColors.primary} />
-              <Text className="text-[15px] font-bold text-ink-primary">Tháng 10, 2026</Text>
-              <ChevronRight size={18} color={NetHocColors.primary} />
+              <Pressable onPress={() => setMonthDelta((d) => d - 1)} hitSlop={10}>
+                <ChevronLeft size={18} color={NetHocColors.primary} />
+              </Pressable>
+              <Text className="text-[15px] font-bold text-ink-primary">
+                Tháng {monthNumber}, {year}
+              </Text>
+              <Pressable onPress={() => setMonthDelta((d) => d + 1)} hitSlop={10}>
+                <ChevronRight size={18} color={NetHocColors.primary} />
+              </Pressable>
             </View>
 
             <View className="flex-row">
@@ -107,7 +130,7 @@ export default function MyAttendanceScreen() {
                 }
                 const st = OCTOBER_2026_ATTENDANCE[day] ?? 'none';
                 const styles = getCellStyle(st);
-                const isToday = day === 16;
+                const isToday = day === todayDay;
 
                 return (
                   <View key={day} className="w-[14.28%] items-center py-1">
@@ -141,13 +164,13 @@ export default function MyAttendanceScreen() {
           <View className="gap-2.5 rounded-[18px] bg-surface p-4">
             <View className="flex-row items-center justify-between">
               <Text className="text-[13px] text-ink-secondary">Tổng số buổi đã diễn ra</Text>
-              <Text className="text-[14px] font-bold text-ink-primary">12 buổi</Text>
+              <Text className="text-[14px] font-bold text-ink-primary">{held} buổi</Text>
             </View>
             <View className="flex-row flex-wrap gap-x-8 gap-y-1.5">
-              <Text className="text-[13px] font-semibold text-ink-primary">8 có mặt</Text>
-              <Text className="text-[13px] font-semibold text-ink-primary">2 đi trễ</Text>
-              <Text className="text-[13px] font-semibold text-ink-primary">1 có phép</Text>
-              <Text className="text-[13px] font-semibold text-ink-primary">1 vắng</Text>
+              <Text className="text-[13px] font-semibold text-ink-primary">{count('present')} có mặt</Text>
+              <Text className="text-[13px] font-semibold text-ink-primary">{count('late')} đi trễ</Text>
+              <Text className="text-[13px] font-semibold text-ink-primary">{count('excused')} có phép</Text>
+              <Text className="text-[13px] font-semibold text-ink-primary">{count('absent')} vắng</Text>
             </View>
           </View>
         </ScrollView>

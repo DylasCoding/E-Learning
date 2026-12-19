@@ -5,7 +5,12 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ROUTES } from '@/constants/routes';
 import { useMockDbStore } from '@/mocks/db';
-import { getInitials, INITIAL_CLASS_STUDENTS } from '@/features/lecturer/mockData';
+import { APP_CONFIG } from '@/constants/config';
+import { getInitials } from '@/features/lecturer/mockData';
+import { saveStudentNote, useClassStudents, useStudentNote } from '@/features/live/lecturer';
+import { remote } from '@/features/live/useLive';
+import { openDirectConversation } from '@/mocks/remote';
+import { useToastStore } from '@/store';
 
 const BACK_ICON = require('@/assets/figma/icon-back.svg');
 const MORE_ICON = require('@/assets/figma/icon-more-vertical.svg');
@@ -14,17 +19,39 @@ export default function LecturerStudentProfileScreen() {
   const { id, classId } = useLocalSearchParams<{ id?: string; classId?: string }>();
   const classes = useMockDbStore((s) => s.classes);
 
-  const student = useMemo(
-    () => INITIAL_CLASS_STUDENTS.find((s) => s.id === id) ?? INITIAL_CLASS_STUDENTS[0],
-    [id]
-  );
-
   const cls = useMemo(
     () => classes.find((c) => c.id === classId) ?? classes[0],
     [classes, classId]
   );
+  const { data: students } = useClassStudents(cls?.id);
+  const student = useMemo(() => students.find((s) => s.id === id) ?? students[0], [students, id]);
+  const savedNote = useStudentNote(cls?.id, student?.id).data;
+  const [draftNote, setPrivateNote] = useState<string | null>(null);
+  const privateNote = draftNote ?? savedNote;
+  const showToast = useToastStore((s) => s.show);
 
-  const [privateNote, setPrivateNote] = useState(student.privateNote);
+  const saveNote = () => {
+    if (draftNote === null || draftNote === savedNote || !cls || !student) return;
+    remote(
+      () => saveStudentNote(cls.id, student.id, draftNote).then(() => showToast('Đã lưu ghi chú.', 'success')),
+      'Không lưu được ghi chú.'
+    );
+  };
+
+  const openChat = async () => {
+    if (APP_CONFIG.useMockApi || !cls || !student) {
+      router.push({ pathname: ROUTES.SHARED.CHAT_DIRECT, params: { id: 'conv-1' } });
+      return;
+    }
+    try {
+      const conversationId = await openDirectConversation(cls.id, student.id);
+      router.push({ pathname: ROUTES.SHARED.CHAT_DIRECT, params: { id: conversationId } });
+    } catch {
+      showToast('Không mở được cuộc trò chuyện.', 'error');
+    }
+  };
+
+  if (!student) return <SafeAreaView className="flex-1 bg-white" edges={['top']} />;
 
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top']}>
@@ -150,6 +177,7 @@ export default function LecturerStudentProfileScreen() {
             <TextInput
               value={privateNote}
               onChangeText={setPrivateNote}
+              onBlur={saveNote}
               multiline
               textAlignVertical="top"
               placeholder="Nhập ghi chú riêng về tiến độ học tập..."
@@ -163,9 +191,7 @@ export default function LecturerStudentProfileScreen() {
         {/* 2 Pill Actions matching Figma */}
         <View className="gap-3 mt-1">
           <Pressable
-            onPress={() =>
-              router.push({ pathname: ROUTES.SHARED.CHAT_DIRECT, params: { id: 'conv-1' } })
-            }
+            onPress={() => void openChat()}
             className="h-[52px] rounded-full bg-[#2563eb] items-center justify-center"
           >
             <Text className="text-[14px] font-semibold text-white">Nhắn tin</Text>
